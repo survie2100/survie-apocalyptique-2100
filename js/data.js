@@ -52,7 +52,7 @@ function createDefaultGameState() {
             }
         ],
         demenagement: { dernierDemenagementTimestamp: 0, finPenaliteTimestamp: 0 },
-        ressources: { nourriture: 100, eau: 100, metaux: 600, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
+        ressources: { nourriture: 100, eau: 100, metaux: 1200, metauxRares: 500, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
         productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
         batimentsCivils: [
             { id: "qg", nom: "Quartier général", image: "assets/images/bat_qg.png", niveau: 0, blague: "Maison 4 façades rafistolée avec un fier drapeau sur le toit.", effetTexte: "Débloque le Niv. max, +10 terrains/niv & -5% temps construction/niv", typeEffet: "qg", valeurEffet: 10, multCout: 1.75, coutMetaux: 150, coutMetauxRares: 20, coutTerrain: 2, coutEnergie: 0, coutCivils: 2 },
