@@ -1174,3 +1174,81 @@ min-height: 75vh;
 #auth-modal.hidden {
     display: none !important;
 }
+
+/* =========================================================
+   CORRECTIF FENÊTRE CRÉATION PERSONNAGE (AVATAR & CHAMPS)
+   ========================================================= */
+.portrait-preview-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 16px 0;
+    background: #141210;
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid #44403c;
+}
+
+.portrait-preview-box img {
+    width: 115px;
+    height: 115px;
+    border-radius: 50%;
+    border: 3px solid #f59e0b;
+    object-fit: cover;
+    object-position: center top;
+    background: #292524;
+    flex-shrink: 0;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.form-group label {
+    font-weight: bold;
+    color: #fbbf24;
+    font-size: 0.92rem;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 10px 12px;
+    background: #292524;
+    border: 1px solid #57534e;
+    color: #ffffff;
+    border-radius: 6px;
+    font-size: 0.95rem;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #f59e0b;
+}
+
+.sexe-selector {
+    display: flex;
+    gap: 10px;
+}
+
+.sexe-btn {
+    flex: 1;
+    padding: 9px;
+    background: #292524;
+    color: #a8a29e;
+    border: 1px solid #57534e;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.sexe-btn.active {
+    background: #d97706;
+    color: #ffffff;
+    border-color: #fbbf24;
+}

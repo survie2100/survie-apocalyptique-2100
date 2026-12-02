@@ -181,6 +181,25 @@ el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée un
 ])
 ])
 ]);
+    // Couper automatiquement la vidéo teaser dès que la page d'accueil se ferme
+    const landingObserver = new MutationObserver(function() {
+        if (landingPage.classList.contains("hidden")) {
+            teaserVideo.pause();
+            teaserVideo.muted = true;
+            btnUnmute.textContent = "🔊 Activer le son de la bande-annonce (25s)";
+        } else {
+            teaserVideo.currentTime = 0;
+            teaserVideo.play().catch(function() {});
+        }
+    });
+    landingObserver.observe(landingPage, { attributes: true, attributeFilter: ["class"] });
+
+    window.addEventListener("load", function() {
+        if (landingPage.classList.contains("hidden")) {
+            teaserVideo.pause();
+            teaserVideo.muted = true;
+        }
+    });
     // 2. MODALE CRÉATION PERSONNAGE
     const creationModal = el("div", { id: "creation-modal", className: "modal-overlay hidden" }, [
         el("div", { className: "modal-box" }, [
