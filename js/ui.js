@@ -33,18 +33,34 @@
 
     const estLocal = (window.location.protocol === "file:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
-    const teaserVideo = el("video", {
+        const teaserVideo = el("video", {
         id: "landing-teaser-video",
         src: "assets/video/teaser.mp4",
         controls: "true",
-        autoplay: "true",
         muted: "true",
         loop: "true",
         playsinline: "true"
     });
 
+    function stopTeaserVideo() {
+        teaserVideo.removeAttribute("autoplay");
+        teaserVideo.pause();
+        teaserVideo.muted = true;
+        teaserVideo.currentTime = 0;
+        const btn = document.getElementById("btn-teaser-unmute");
+        if (btn) btn.textContent = "🔊 Activer le son de la bande-annonce (25s)";
+    }
+
+    function startTeaserVideo() {
+        if (!landingPage.classList.contains("hidden")) {
+            teaserVideo.currentTime = 0;
+            teaserVideo.play().catch(function() {});
+        }
+    }
+
     const btnUnmute = el("button", {
         type: "button",
+        id: "btn-teaser-unmute",
         className: "random-btn",
         style: "padding:6px 10px;font-size:0.85rem;",
         text: "🔊 Activer le son de la bande-annonce (25s)",
@@ -182,24 +198,27 @@ el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée un
 ])
 ]);
     // Couper automatiquement la vidéo teaser dès que la page d'accueil se ferme
-    const landingObserver = new MutationObserver(function() {
+        const landingObserver = new MutationObserver(function() {
         if (landingPage.classList.contains("hidden")) {
-            teaserVideo.pause();
-            teaserVideo.muted = true;
-            btnUnmute.textContent = "🔊 Activer le son de la bande-annonce (25s)";
+            stopTeaserVideo();
         } else {
-            teaserVideo.currentTime = 0;
-            teaserVideo.play().catch(function() {});
+            startTeaserVideo();
         }
     });
     landingObserver.observe(landingPage, { attributes: true, attributeFilter: ["class"] });
 
-    window.addEventListener("load", function() {
-        if (landingPage.classList.contains("hidden")) {
-            teaserVideo.pause();
-            teaserVideo.muted = true;
+    // Coupure immédiate dès qu'un bouton de connexion ou création de compte est cliqué
+    landingPage.addEventListener("click", function(e) {
+        const t = e.target;
+        if (t && (t.classList.contains("start-game-btn") || t.classList.contains("google-btn") || t.textContent.indexOf("Mode Test") !== -1)) {
+            stopTeaserVideo();
         }
     });
+
+    setTimeout(function() {
+        if (landingPage.classList.contains("hidden")) stopTeaserVideo();
+        else startTeaserVideo();
+    }, 150);
     // 2. MODALE CRÉATION PERSONNAGE
     const creationModal = el("div", { id: "creation-modal", className: "modal-overlay hidden" }, [
         el("div", { className: "modal-box" }, [
