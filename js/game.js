@@ -33,17 +33,27 @@ function verifierPrerequis(id) {
 const pillardsParVille = {};
 const nomsCampsPillards = ["Planque des Rouillés", "Avant-poste de Bébert la Masse", "Bunker des Pneus Crevés", "Repaire des Ferrailleurs Fous", "Casse des Rats Mutants", "Barrage de la Clé à Molette"];
 
+function hashPillardSeed(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967296;
+}
+
 function getPillardsPourVille(pays, ville) {
     const cle = pays + "_" + ville;
     if (!pillardsParVille[cle]) {
-        const nbPillards = Math.floor(Math.random() * 3) + 1;
         const camps = {};
-        while (Object.keys(camps).length < nbPillards) {
-            const q = Math.floor(Math.random() * 20) + 1;
-            if (!camps[q]) {
+        for (let q = 1; q <= 20; q++) {
+            const rPres = hashPillardSeed(pays + "|" + ville + "|" + q + "|presence");
+            if (rPres < 0.15) {
+                const rChef = hashPillardSeed(pays + "|" + ville + "|" + q + "|chef");
+                const rCamp = hashPillardSeed(pays + "|" + ville + "|" + q + "|camp");
                 camps[q] = {
-                    chef: "Chef Pillard #" + (Math.floor(Math.random() * 90) + 10),
-                    camp: getItem(nomsCampsPillards, Math.floor(Math.random() * nomsCampsPillards.length)),
+                    chef: "Chef Pillard #" + (Math.floor(rChef * 90) + 10),
+                    camp: getItem(nomsCampsPillards, Math.floor(rCamp * nomsCampsPillards.length)),
                     estBot: true,
                     ressources: { nourriture: 800, eau: 800, metaux: 1500, metauxRares: 150, carburant: 300 },
                     unites: { fous: 12, combattant: 5, soldat: 3, artilleur: 2, buggy: 1 },

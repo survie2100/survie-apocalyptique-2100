@@ -1,4 +1,4 @@
-const EUROPE_DATA = {
+const europeData = {
     "Allemagne": ["Berlin", "Hambourg", "Munich", "Cologne", "Francfort"],
     "Albanie": ["Tirana", "Durrës", "Vlorë", "Elbasan", "Shkodër"],
     "Andorre": ["Andorre-la-Vieille", "Escaldes-Engordany", "Encamp", "Sant Julià", "La Massana"],
@@ -45,19 +45,6 @@ const EUROPE_DATA = {
     "Ukraine": ["Kiev", "Kharkiv", "Odessa", "Dnipro", "Lviv"]
 };
 
-const PILLARD_CAMP_NAMES = [
-    "Avant-poste des Corbeaux",
-    "Bunker Rouillé",
-    "Refuge des Charognards",
-    "Casse des Ferrailleurs",
-    "Bastion de Cendre",
-    "Campement des Loups",
-    "Dépôt Contaminé",
-    "Repaire des Écorcheurs",
-    "Station Abandonnée",
-    "Forteresse de Béton"
-];
-
 function hashQuartierSeed(str) {
     let h = 2166136261;
     for (let i = 0; i < str.length; i++) {
@@ -67,145 +54,54 @@ function hashQuartierSeed(str) {
     return (h >>> 0) / 4294967296;
 }
 
-function getPaysList() {
-    return Object.keys(EUROPE_DATA).sort(function(a, b) {
-        return a.localeCompare(b, "fr");
-    });
-}
+function getPillardsPourVille(pays, ville) {
+    const camps = {};
+    const nomsCamps = [
+        "Avant-poste des Corbeaux", "Bunker Rouillé", "Refuge des Charognards",
+        "Casse des Ferrailleurs", "Bastion de Cendre", "Campement des Loups",
+        "Dépôt Contaminé", "Repaire des Écorcheurs", "Station Abandonnée", "Forteresse de Béton"
+    ];
+    const chefs = [
+        "Chef Vane", "Korg le Ferrailleur", "Mara la Borgne", "Capitaine Krall",
+        "Jax le Pillard", "Vex de la Cendre", "Général Rax", "Sœur Nyx"
+    ];
 
-function getVillesPays(pays) {
-    return EUROPE_DATA[pays] || ["Capitale"];
-}
+    for (let i = 1; i <= 20; i++) {
+        const rPres = hashQuartierSeed(pays + "|" + ville + "|" + i + "|presence");
+        if (rPres < 0.35) {
+            const rCamp = hashQuartierSeed(pays + "|" + ville + "|" + i + "|camp");
+            const rChef = hashQuartierSeed(pays + "|" + ville + "|" + i + "|chef");
+            const rLvl = hashQuartierSeed(pays + "|" + ville + "|" + i + "|lvl");
+            const lvl = 1 + Math.floor(rLvl * 4);
 
-function getAllOccupiedSlots() {
-    const occupied = {};
-    if (typeof getAccounts !== "function") return occupied;
-    const accounts = getAccounts();
-    const bandes = (typeof getBandes === "function") ? getBandes() : {};
-
-    Object.keys(accounts).forEach(function(email) {
-        const acc = accounts[email];
-        if (!acc || !acc.gameState || !acc.gameState.profileCreated) return;
-        const gs = acc.gameState;
-        const bandeObj = (gs.bandeId && bandes[gs.bandeId]) ? bandes[gs.bandeId] : null;
-        const bandeTag = bandeObj ? "[" + bandeObj.tag + "]" : "-";
-
-        (gs.quartiers || []).forEach(function(q, qIdx) {
-            const key = q.pays + "|" + q.ville + "|" + q.quartier;
-            occupied[key] = {
-                type: "joueur",
-                email: email,
-                pseudo: gs.pseudo || "Survivant",
-                campName: q.nom || ("Quartier #" + q.quartier),
-                bandeId: gs.bandeId || null,
-                bandeTag: bandeTag,
-                quartierIndex: qIdx,
-                protectionUntil: gs.protectionUntil || 0
+            camps[i] = {
+                camp: nomsCamps[Math.floor(rCamp * nomsCamps.length)],
+                chef: chefs[Math.floor(rChef * chefs.length)] + " (Niv." + lvl + ")",
+                niveau: lvl,
+                ressources: {
+                    nourriture: 150 * lvl,
+                    eau: 150 * lvl,
+                    metaux: 250 * lvl,
+                    metauxRares: 25 * lvl,
+                    carburant: 80 * lvl
+                },
+                unites: {
+                    fous: 4 * lvl,
+                    combattant: 2 * lvl,
+                    soldat: lvl >= 2 ? (lvl - 1) * 2 : 0,
+                    artilleur: lvl >= 3 ? (lvl - 2) : 0,
+                    buggy: lvl >= 3 ? (lvl - 2) : 0
+                },
+                defenses: {
+                    tour_garde: lvl,
+                    mitrailleuse_toit: lvl >= 2 ? (lvl - 1) : 0,
+                    bunker_sol: lvl >= 3 ? 1 : 0,
+                    canon_aa: lvl >= 4 ? 1 : 0,
+                    radar: lvl >= 4 ? 1 : 0,
+                    missile: lvl >= 4 ? 1 : 0
+                }
             };
-        });
-    });
-
-    return occupied;
-}
-
-function getQuartiersVille(pays, ville) {
-    const occupied = getAllOccupiedSlots();
-    const liste = [];
-
-    for (let num = 1; num <= 20; num++) {
-        const key = pays + "|" + ville + "|" + num;
-        if (occupied[key]) {
-            const occ = occupied[key];
-            liste.push({
-                quartier: num,
-                etat: "occupé",
-                type: "joueur",
-                email: occ.email,
-                pseudo: occ.pseudo,
-                campName: occ.campName,
-                bandeId: occ.bandeId,
-                bandeTag: occ.bandeTag,
-                protectionUntil: occ.protectionUntil
-            });
-        } else {
-            // Génération 100 % fixe (déterministe) selon Pays + Ville + Quartier
-            const rPresence = hashQuartierSeed(pays + "|" + ville + "|" + num + "|presence");
-            if (rPresence < 0.35) {
-                const rNom = hashQuartierSeed(pays + "|" + ville + "|" + num + "|nom");
-                const rLvl = hashQuartierSeed(pays + "|" + ville + "|" + num + "|lvl");
-                const nomIndex = Math.floor(rNom * PILLARD_CAMP_NAMES.length);
-                const niveauPillard = 1 + Math.floor(rLvl * 4);
-                liste.push({
-                    quartier: num,
-                    etat: "pillards",
-                    type: "pillards",
-                    email: null,
-                    pseudo: "Pillards (Niv. " + niveauPillard + ")",
-                    campName: PILLARD_CAMP_NAMES[nomIndex],
-                    bandeId: null,
-                    bandeTag: "[PNJ]",
-                    niveauPillard: niveauPillard,
-                    protectionUntil: 0
-                });
-            } else {
-                liste.push({
-                    quartier: num,
-                    etat: "libre",
-                    type: "libre",
-                    email: null,
-                    pseudo: "-",
-                    campName: "Zone inhabitée",
-                    bandeId: null,
-                    bandeTag: "-",
-                    protectionUntil: 0
-                });
-            }
         }
     }
-
-    return liste;
-}
-
-function getPaysDisponibilite(pays) {
-    const villes = getVillesPays(pays);
-    const total = villes.length * 20;
-    const occupied = getAllOccupiedSlots();
-    let pris = 0;
-
-    Object.keys(occupied).forEach(function(k) {
-        if (k.indexOf(pays + "|") === 0) pris++;
-    });
-
-    return {
-        total: total,
-        pris: pris,
-        libres: Math.max(0, total - pris)
-    };
-}
-
-function trouverPremierEmplacementLibre(pays) {
-    const villes = getVillesPays(pays);
-    const occupied = getAllOccupiedSlots();
-
-    for (let v = 0; v < villes.length; v++) {
-        const ville = villes[v];
-        for (let q = 1; q <= 20; q++) {
-            const key = pays + "|" + ville + "|" + q;
-            if (!occupied[key]) {
-                return { pays: pays, ville: ville, quartier: q };
-            }
-        }
-    }
-    return null;
-}
-
-function calculerDistanceEurope(orig, dest) {
-    if (!orig || !dest) return 100;
-    if (orig.pays === dest.pays && orig.ville === dest.ville) {
-        return Math.max(5, Math.abs((orig.quartier || 1) - (dest.quartier || 1)) * 5);
-    }
-    if (orig.pays === dest.pays) {
-        return 80 + Math.abs((orig.quartier || 1) - (dest.quartier || 1)) * 4;
-    }
-    return 350 + Math.abs((orig.quartier || 1) - (dest.quartier || 1)) * 10;
+    return camps;
 }
