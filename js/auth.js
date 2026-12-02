@@ -1,0 +1,253 @@
+let gameState = createDefaultGameState();
+let currentAccountEmail = null;
+let autoSaveCounter = 0;
+
+function switchAuthTab(tab) {
+    document.getElementById("tab-login").classList.toggle("active", tab === "login");
+    document.getElementById("tab-register").classList.toggle("active", tab === "register");
+    document.getElementById("form-login").classList.toggle("hidden", tab !== "login");
+    document.getElementById("form-register").classList.toggle("hidden", tab !== "register");
+}
+
+function getAllAccounts() {
+    try { return JSON.parse(localStorage.getItem("survie2100_accounts") || "{}"); }
+    catch (e) { return {}; }
+}
+
+function saveAllAccounts(accounts) {
+    localStorage.setItem("survie2100_accounts", JSON.stringify(accounts));
+}
+
+function saveCurrentPlayerState() {
+    if (!currentAccountEmail) return;
+    const accounts = getAllAccounts();
+    if (accounts[currentAccountEmail]) {
+        accounts[currentAccountEmail].gameState = gameState;
+        saveAllAccounts(accounts);
+    }
+}
+
+function handleRegister() {
+    const email = document.getElementById("reg-email").value.trim().toLowerCase();
+    const pass = document.getElementById("reg-pass").value;
+    const confirmPass = document.getElementById("reg-pass-confirm").value;
+    if (!email || email.indexOf("@") === -1) { alert("Veuillez entrer une adresse e-mail valide !"); return; }
+    if (pass.length < 6) { alert("Le mot de passe doit contenir au moins 6 caractères !"); return; }
+    if (pass !== confirmPass) { alert("Les deux mots de passe ne correspondent pas !"); return; }
+    const accounts = getAllAccounts();
+    if (accounts[email]) { alert("Un compte existe déjà avec cette adresse. Connectez-vous !"); switchAuthTab("login"); return; }
+    const nouvelEtat = createDefaultGameState();
+    nouvelEtat.protectionFinTimestamp = Date.now() + (3 * 24 * 3600 * 1000);
+    accounts[email] = { password: pass, provider: "email", personnageCree: false, gameState: nouvelEtat };
+    saveAllAccounts(accounts);
+    ouvrirSessionJoueur(email);
+}
+
+function handleLogin() {
+    const email = document.getElementById("login-email").value.trim().toLowerCase();
+    const pass = document.getElementById("login-pass").value;
+    const accounts = getAllAccounts();
+    const compte = accounts[email];
+    if (!compte || compte.provider !== "email" || compte.password !== pass) { alert("Adresse e-mail ou mot de passe incorrect !"); return; }
+    ouvrirSessionJoueur(email);
+}
+
+function handleGoogleAuth() {
+    const emailGoogle = prompt("Connexion avec un compte Google :\nEntrez votre adresse Gmail :", "survivant@gmail.com");
+    if (!emailGoogle) return;
+    const emailClean = emailGoogle.trim().toLowerCase();
+    if (emailClean.indexOf("@") === -1) { alert("Adresse Gmail invalide !"); return; }
+    const accounts = getAllAccounts();
+    if (!accounts[emailClean]) {
+        const nouvelEtat = createDefaultGameState();
+        nouvelEtat.protectionFinTimestamp = Date.now() + (3 * 24 * 3600 * 1000);
+        accounts[emailClean] = { password: null, provider: "google", personnageCree: false, gameState: nouvelEtat };
+        saveAllAccounts(accounts);
+    }
+    ouvrirSessionJoueur(emailClean);
+}
+
+function handleDevQuickLogin() {
+    const devEmail = "test_dev@survie2100.local";
+    const accounts = getAllAccounts();
+    if (!accounts[devEmail]) {
+        const etatTest = createDefaultGameState();
+        etatTest.joueur.pseudo = "Testeur_Dev";
+        accounts[devEmail] = {
+            password: null,
+            provider: "dev",
+            personnageCree: true,
+            gameState: etatTest
+        };
+        saveAllAccounts(accounts);
+    }
+    ouvrirSessionJoueur(devEmail);
+}
+
+function ouvrirSessionJoueur(email) {
+    currentAccountEmail = email;
+    localStorage.setItem("survie2100_active_user", email);
+    const accounts = getAllAccounts();
+    const compte = accounts[email];
+    document.getElementById("auth-modal").classList.add("hidden");
+
+    const estAdmin = (email === "test_dev@survie2100.local");
+    const btnTestRes = document.getElementById("btn-test-res");
+    const btnFinishTimers = document.getElementById("btn-finish-timers");
+    const btnResetAdmin = document.getElementById("btn-reset-admin");
+    if (btnTestRes) btnTestRes.style.display = estAdmin ? "" : "none";
+    if (btnFinishTimers) btnFinishTimers.style.display = estAdmin ? "" : "none";
+    if (btnResetAdmin) btnResetAdmin.style.display = estAdmin ? "" : "none";
+
+    if (compte.personnageCree && compte.gameState) {
+        const def = createDefaultGameState();
+        gameState = Object.assign(def, compte.gameState);
+        if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
+        if (!Array.isArray(gameState.courrier)) gameState.courrier = def.courrier;
+        if (!gameState.filesProduction) gameState.filesProduction = { batiments: [], recherche: null, armee: null, defense: null };
+        if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = [];
+
+        const bQg = (gameState.batimentsCivils || []).find(function(b) { return b.id === "qg"; });
+        if (bQg) bQg.coutEnergie = 0;
+
+                def.recherches.forEach(function(rDef) {
+            const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
+            if (!existante) {
+                gameState.recherches.unshift(rDef);
+            } else {
+                existante.image = rDef.image;
+                existante.effetTexte = rDef.effetTexte;
+            }
+        });
+
+        document.getElementById("creation-modal").classList.add("hidden");
+        appliquerProfilJoueurUI();
+        renderTout();
+    } else {
+        gameState = compte.gameState || createDefaultGameState();
+        initCreationModal();
+        document.getElementById("creation-modal").classList.remove("hidden");
+    }
+}
+
+function handleLogout() {
+    saveCurrentPlayerState();
+    currentAccountEmail = null;
+    localStorage.removeItem("survie2100_active_user");
+    document.getElementById("creation-modal").classList.add("hidden");
+    document.getElementById("auth-modal").classList.remove("hidden");
+}
+
+function handleAdminAddTestResources() {
+    if (currentAccountEmail !== "test_dev@survie2100.local") return;
+    gameState.ressources.nourriture += 50000;
+    gameState.ressources.eau += 50000;
+    gameState.ressources.metaux += 99999;
+    gameState.ressources.metauxRares += 9999;
+    gameState.ressources.carburant += 10000;
+    saveCurrentPlayerState();
+    updateUI();
+}
+
+function handleAdminFinishTimers() {
+    if (currentAccountEmail !== "test_dev@survie2100.local") return;
+    const fp = gameState.filesProduction || { batiments: [], recherche: null, armee: null, defense: null };
+
+    while (fp.batiments && fp.batiments.length > 0) {
+        const actif = fp.batiments.shift();
+        const liste = (actif.categorie === "civil") ? gameState.batimentsCivils : gameState.batimentsMilitaires;
+        const bat = liste.find(function(b) { return b.id === actif.id; });
+        if (bat) {
+            bat.niveau++;
+            const mult = bat.multCout || 1.6;
+            bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
+            if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
+        }
+    }
+
+    if (fp.recherche) {
+        const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
+        if (rech) {
+            rech.niveau++;
+            rech.coutMetaux = Math.floor(rech.coutMetaux * 1.65);
+            rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * 1.55);
+        }
+        fp.recherche = null;
+    }
+
+    if (fp.armee) {
+        const listeA = (fp.armee.type === "sol") ? gameState.unitesSol : gameState.vehicules;
+        const objA = listeA.find(function(x) { return x.id === fp.armee.id; });
+        if (objA) objA.quantite += fp.armee.restants;
+        fp.armee = null;
+    }
+
+    if (fp.defense) {
+        const defObj = gameState.defenses.find(function(x) { return x.id === fp.defense.id; });
+        if (defObj) defObj.quantite += fp.defense.restants;
+        fp.defense = null;
+    }
+
+    if (Array.isArray(gameState.deplacementsEnCours) && gameState.deplacementsEnCours.length > 0) {
+        const now = Date.now();
+        gameState.deplacementsEnCours.forEach(function(tr) {
+            tr.arriveeTimestamp = now - 1000;
+            tr.retourTimestamp = now - 1000;
+        });
+        traiterDeplacementsTempsReel();
+    }
+
+    saveCurrentPlayerState();
+    renderTout();
+}
+
+function handleAdminResetWorld() {
+    if (currentAccountEmail !== "test_dev@survie2100.local") return;
+    if (!confirm("⚠️ ADMIN : Réinitialiser complètement le monde et votre compte actuel (bâtiments, recherches, armée, ressources, trajets, chantiers, courrier, bandes) ?")) return;
+
+    Object.keys(pillardsParVille).forEach(function(cle) {
+        delete pillardsParVille[cle];
+    });
+    localStorage.removeItem("survie2100_bandes");
+    localStorage.removeItem("survie2100_alliance_chats");
+
+    const pseudoActuel = (gameState && gameState.joueur) ? gameState.joueur.pseudo : "Testeur_Dev";
+    const sexeActuel = (gameState && gameState.joueur) ? gameState.joueur.sexe : "H";
+    const avatarActuel = (gameState && gameState.joueur) ? gameState.joueur.avatarVariant : 1;
+
+    gameState = createDefaultGameState();
+    gameState.joueur.pseudo = pseudoActuel;
+    gameState.joueur.sexe = sexeActuel;
+    gameState.joueur.avatarVariant = avatarActuel;
+
+    saveCurrentPlayerState();
+    appliquerProfilJoueurUI();
+    renderTout();
+    alert("✅ Monde, quartier et bandes réinitialisés à zéro !");
+}
+
+function getTempsRestantProtection() {
+    const fin = gameState.protectionFinTimestamp || 0;
+    const resteMs = fin - Date.now();
+    if (resteMs <= 0) return null;
+    const totalSec = Math.floor(resteMs / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return (h < 10 ? "0" + h : h) + "h " + (m < 10 ? "0" + m : m) + "m " + (s < 10 ? "0" + s : s) + "s";
+}
+
+function verifierEtRompreProtection(cibleNom, estBot) {
+if (!estBot && getTempsRestantProtection()) {
+const ok = confirm(
+"ATTENTION : Vous êtes sous protection anti-agression débutant (" + getTempsRestantProtection() + " restantes).\n\n" +
+"Agir contre un autre joueur (" + cibleNom + ") ANNULERA DÉFINITIVEMENT votre bouclier de protection !\n\nContinuer ?"
+);
+if (!ok) return false;
+gameState.protectionFinTimestamp = 0;
+saveCurrentPlayerState();
+updateUI();
+updateMap();
+}
+return true;
+}

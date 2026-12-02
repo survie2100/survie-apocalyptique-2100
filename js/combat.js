@@ -1,0 +1,624 @@
+let currentTarget = null;
+
+function formatDureeSecondes(secTotal) {
+    const s = Math.max(0, Math.floor(secTotal));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return (h > 0 ? (h < 10 ? "0" + h : h) + "h " : "") + (m < 10 ? "0" + m : m) + "m " + (sec < 10 ? "0" + sec : sec) + "s";
+}
+
+function ouvrirCombatModal(target) {
+    currentTarget = target;
+    document.getElementById("combat-modal-target").textContent = "Cible : " + target.nom + " (" + target.pays + " - " + target.ville + " #" + target.quartier + ")";
+    document.getElementById("combat-report-box").classList.add("hidden");
+    document.getElementById("combat-report-box").textContent = "";
+
+    const selDiv = document.getElementById("raid-units-selector");
+    selDiv.innerHTML = "";
+
+    gameState.unitesSol.forEach(function(u) {
+        if (u.id === "espion") return;
+        const row = document.createElement("div"); row.className = "raid-unit-row";
+        const lbl = document.createElement("label"); lbl.textContent = u.nom + " (Dispo : " + u.quantite + ")";
+        const inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.max = String(u.quantite); inp.value = "0";
+        inp.id = "raid-inp-" + u.id;
+        inp.oninput = recalculerLogistiqueRaid;
+        row.appendChild(lbl); row.appendChild(inp);
+        selDiv.appendChild(row);
+    });
+
+    gameState.vehicules.forEach(function(v) {
+        const row = document.createElement("div"); row.className = "raid-unit-row";
+        const lbl = document.createElement("label"); lbl.textContent = v.nom + " (Dispo : " + v.quantite + ")";
+        const inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.max = String(v.quantite); inp.value = "0";
+        inp.id = "raid-inp-" + v.id;
+        inp.oninput = recalculerLogistiqueRaid;
+        row.appendChild(lbl); row.appendChild(inp);
+        selDiv.appendChild(row);
+    });
+
+    const esp = gameState.unitesSol.find(function(u) { return u.id === "espion"; });
+    const tourNiv = getBatMilLevel("tour_observation");
+    document.getElementById("spy-info-text").textContent = "Espionnes disponibles : " + (esp ? esp.quantite : 0) + " | Tour d'observation Niv. " + tourNiv + " (+" + (tourNiv * 10) + "% réussite, " + (1 + Math.floor(tourNiv / 2)) + " espionnage(s) simultané(s)).";
+
+    const mis = gameState.defenses.find(function(d) { return d.id === "missile"; });
+    document.getElementById("missile-info-text").textContent = "Missiles en silo : " + (mis ? mis.quantite : 0) + ". Chaque missile ennemi a 50% de chance d'être intercepté individuellement par un missile adverse.";
+
+    switchCombatTab("raid");
+    recalculerLogistiqueRaid();
+    recalculerLogistiqueSpy();
+    document.getElementById("combat-modal").classList.remove("hidden");
+}
+
+function fermerCombatModal() {
+    document.getElementById("combat-modal").classList.add("hidden");
+}
+
+function switchCombatTab(tab) {
+    document.getElementById("ctab-raid").classList.toggle("active", tab === "raid");
+    document.getElementById("ctab-spy").classList.toggle("active", tab === "spy");
+    document.getElementById("ctab-missile").classList.toggle("active", tab === "missile");
+    document.getElementById("cpanel-raid").classList.toggle("hidden", tab !== "raid");
+    document.getElementById("cpanel-spy").classList.toggle("hidden", tab !== "spy");
+    document.getElementById("cpanel-missile").classList.toggle("hidden", tab !== "missile");
+}
+
+function getFacteurDistance(target) {
+    const j = gameState.joueur;
+    if (target.pays !== j.pays) return 3.0;
+    if (target.ville !== j.ville) return 1.8;
+    const diffQuartier = Math.max(1, Math.abs((target.quartier || 1) - (j.quartier || 1)));
+    return 1.0 + (diffQuartier * 0.03);
+}
+
+function recalculerLogistiqueRaid() {
+    if (!currentTarget) return null;
+    let totalInf = 0;
+    let vitInfMin = 9999;
+    let capTransport = 0;
+    let vitVehMin = 9999;
+    let fretTotal = 0;
+    let consoBaseVeh = 0;
+    let nbVehicules = 0;
+
+    const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
+    const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
+
+    gameState.unitesSol.forEach(function(u) {
+        if (u.id === "espion") return;
+        const inp = document.getElementById("raid-inp-" + u.id);
+        const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            totalInf += q;
+            fretTotal += u.fret * q;
+            const vEff = Math.round(u.vitesse * bonusVitInf);
+            if (vEff < vitInfMin) vitInfMin = vEff;
+        }
+    });
+
+    gameState.vehicules.forEach(function(v) {
+        const inp = document.getElementById("raid-inp-" + v.id);
+        const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            nbVehicules += q;
+            capTransport += v.transportCap * q;
+            fretTotal += v.fret * q;
+            consoBaseVeh += v.consoCarburant * q;
+            const vEff = Math.round(v.vitesse * bonusVitVeh);
+            if (vEff < vitVehMin) vitVehMin = vEff;
+        }
+    });
+
+    let vitesseConvoi = 0;
+    let raisonVitesse = "";
+    if (totalInf === 0 && nbVehicules === 0) {
+        vitesseConvoi = 0;
+    } else if (nbVehicules === 0) {
+        vitesseConvoi = vitInfMin;
+        raisonVitesse = " (Marche à pied : troupe au sol la plus lente)";
+    } else if (totalInf <= capTransport) {
+        vitesseConvoi = vitVehMin;
+        raisonVitesse = " (Convoi motorisé : véhicule le plus lent)";
+    } else {
+        vitesseConvoi = vitInfMin;
+        raisonVitesse = " (Places véhicules insuffisantes : troupe au sol la plus lente)";
+    }
+
+    const speedPct = parseInt(document.getElementById("raid-speed-pct").value, 10) || 100;
+    const dist = getFacteurDistance(currentTarget);
+    const vitEffective = Math.round(vitesseConvoi * (speedPct / 100));
+    const tempsAllerSec = vitEffective > 0 ? Math.max(10, Math.round((dist * 1800) / vitEffective)) : 0;
+    const fuelReq = Math.ceil(consoBaseVeh * dist * 2 * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
+
+    document.getElementById("logi-transport").textContent = "Capacité transport infanterie : " + totalInf + " soldats / " + capTransport + " places véhicules" + raisonVitesse;
+    document.getElementById("logi-fret").textContent = "Capacité de pillage (Fret) : " + fretTotal + " ressources";
+    document.getElementById("logi-vitesse").textContent = "Vitesse effective du convoi : " + vitEffective + " (" + speedPct + " %)";
+    document.getElementById("logi-temps").textContent = vitEffective > 0
+        ? ("Temps Aller : " + formatDureeSecondes(tempsAllerSec) + " | Temps Aller-Retour : " + formatDureeSecondes(tempsAllerSec * 2))
+        : "Temps Aller : - | Temps Aller-Retour : -";
+    document.getElementById("logi-fuel").textContent = "Carburant requis (Aller-Retour) : " + fuelReq + " Carburant";
+    return { totalInf: totalInf, nbVehicules: nbVehicules, fuelReq: fuelReq, speedPct: speedPct, vitEffective: vitEffective, tempsAllerSec: tempsAllerSec };
+}
+
+function recalculerLogistiqueSpy() {
+    if (!currentTarget) return null;
+    const esp = gameState.unitesSol.find(function(u) { return u.id === "espion"; });
+    const qty = 1;
+    const speedPct = parseInt(document.getElementById("spy-speed-pct").value, 10) || 100;
+    const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
+    const vitBase = esp ? esp.vitesse : 120;
+    const vitEffective = Math.round(vitBase * bonusVitInf * (speedPct / 100));
+    const dist = getFacteurDistance(currentTarget);
+    const tempsAllerSec = Math.max(8, Math.round((dist * 1500) / Math.max(1, vitEffective)));
+    const fuelReq = Math.ceil(5 * dist * 2 * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
+
+    document.getElementById("spy-logi-temps").textContent = "Temps Aller : " + formatDureeSecondes(tempsAllerSec) + " | Temps Aller-Retour : " + formatDureeSecondes(tempsAllerSec * 2);
+    document.getElementById("spy-logi-fuel").textContent = "Carburant requis (Aller-Retour) : " + fuelReq + " Carburant";
+    return { qty: qty, speedPct: speedPct, vitEffective: vitEffective, tempsAllerSec: tempsAllerSec, fuelReq: fuelReq };
+}
+
+function executerEspionnage() {
+    if (!currentTarget) return;
+    const logi = recalculerLogistiqueSpy();
+    const esp = gameState.unitesSol.find(function(u) { return u.id === "espion"; });
+    if (!esp || esp.quantite < 1) { alert("Vous n'avez aucune Espionne disponible !"); return; }
+
+    const tourNiv = getBatMilLevel("tour_observation");
+    const maxSpySimultanes = 1 + Math.floor(tourNiv / 2);
+    const spyEnCours = (gameState.deplacementsEnCours || []).filter(function(d) { return d.type === "espionnage"; }).length;
+    if (spyEnCours >= maxSpySimultanes) {
+        alert("Limite d'espionnages simultanés atteinte (" + maxSpySimultanes + "). Améliorez votre Tour d'observation !");
+        return;
+    }
+
+    if (gameState.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
+    if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
+
+    gameState.ressources.carburant -= logi.fuelReq;
+    esp.quantite -= 1;
+
+    const now = Date.now();
+    const trajet = {
+        id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+        type: "espionnage",
+        labelMission: "Espionnage (1 Espionne)",
+        phase: "Aller",
+        origine: gameState.joueur.ville + " #" + gameState.joueur.quartier,
+        destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
+        cible: JSON.parse(JSON.stringify(currentTarget)),
+        speedPct: logi.speedPct,
+        fuel: logi.fuelReq,
+        dureeAllerMs: logi.tempsAllerSec * 1000,
+        debutTimestamp: now,
+        arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
+retourTimestamp: now + (logi.tempsAllerSec * 2000),
+espionsQty: 1,
+butin: null,
+resoluAller: false
+};
+gameState.deplacementsEnCours.push(trajet);
+saveCurrentPlayerState();
+renderTout();
+fermerCombatModal();
+alert("Espionne envoyée en infiltration ! Suivez le trajet sur la Vue d'ensemble.");
+}
+function executerRaid() {
+if (!currentTarget) return;
+const logi = recalculerLogistiqueRaid();
+if (!logi || (logi.totalInf === 0 && logi.nbVehicules === 0)) { alert("Sélectionnez au moins une unité ou un véhicule !"); return; }
+if (gameState.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
+if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
+gameState.ressources.carburant -= logi.fuelReq;
+const unitesEnvoyees = [];
+gameState.unitesSol.forEach(function(u) {
+if (u.id === "espion") return;
+const inp = document.getElementById("raid-inp-" + u.id);
+const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+if (q > 0) {
+u.quantite -= q;
+unitesEnvoyees.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q });
+}
+});
+gameState.vehicules.forEach(function(v) {
+const inp = document.getElementById("raid-inp-" + v.id);
+const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+if (q > 0) {
+v.quantite -= q;
+unitesEnvoyees.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q });
+}
+});
+const now = Date.now();
+const trajet = {
+id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+type: "attaque",
+labelMission: "Attaque / Pillage",
+phase: "Aller",
+origine: gameState.joueur.ville + " #" + gameState.joueur.quartier,
+destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
+cible: JSON.parse(JSON.stringify(currentTarget)),
+speedPct: logi.speedPct,
+fuel: logi.fuelReq,
+dureeAllerMs: logi.tempsAllerSec * 1000,
+debutTimestamp: now,
+arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
+retourTimestamp: now + (logi.tempsAllerSec * 2000),
+unites: unitesEnvoyees,
+butin: null,
+resoluAller: false
+};
+gameState.deplacementsEnCours.push(trajet);
+saveCurrentPlayerState();
+renderTout();
+fermerCombatModal();
+alert("Convoi d'attaque en route ! Suivez sa progression sur la Vue d'ensemble.");
+}
+function resoudreImpactRaid(trajet) {
+    const cible = trajet.cible;
+    const atkForce = [];
+    const bonusAtkInf = 1 + getRechLevel("rech_tir") * 0.1;
+    const bonusDefInf = 1 + getRechLevel("rech_muscu") * 0.1;
+    const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
+    const bonusAtkVeh = 1 + getRechLevel("rech_munitions") * 0.1;
+    const bonusDefVeh = 1 + getRechLevel("rech_blindage") * 0.1;
+    const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
+
+    trajet.unites.forEach(function(item) {
+        if (item.categorie === "sol") {
+            const u = gameState.unitesSol.find(function(x) { return x.id === item.id; });
+            if (u) atkForce.push({ id: u.id, nom: u.nom, type: "inf", categorie: "sol", qty: item.qty, atk: u.attaque * bonusAtkInf, def: u.defence * bonusDefInf, vit: u.vitesse * bonusVitInf, cadence: u.cadence, fret: u.fret });
+        } else {
+            const v = gameState.vehicules.find(function(x) { return x.id === item.id; });
+            if (v) atkForce.push({ id: v.id, nom: v.nom, type: "veh", categorie: "veh", qty: item.qty, atk: v.attaque * bonusAtkVeh, def: v.defence * bonusDefVeh, vit: v.vitesse * bonusVitVeh, cadence: v.cadence, fret: v.fret });
+        }
+    });
+
+    const defForce = [];
+    let murailleNiv = 0;
+    let aRadar = false;
+    let resCible = null;
+    let botRef = null;
+    let joueurCibleState = null;
+
+    if (cible.estBot) {
+        const camps = getPillardsPourVille(cible.pays, cible.ville);
+        botRef = camps[cible.quartier] || cible.botData;
+        resCible = botRef.ressources;
+        Object.keys(botRef.unites).forEach(function(uId) {
+            const q = botRef.unites[uId];
+            const ref = gameState.unitesSol.find(function(x) { return x.id === uId; }) || gameState.vehicules.find(function(x) { return x.id === uId; });
+            if (ref && q > 0) defForce.push({ id: ref.id, nom: ref.nom, type: ref.transportCap ? "veh" : "inf", qty: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
+        });
+        Object.keys(botRef.defenses).forEach(function(dId) {
+            const q = botRef.defenses[dId];
+            if (dId === "radar" && q > 0) aRadar = true;
+            if (dId === "missile") return;
+            const ref = gameState.defenses.find(function(x) { return x.id === dId; });
+            if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, type: "def", qty: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
+        });
+    } else {
+        const accounts = getAllAccounts();
+        if (accounts[cible.email] && accounts[cible.email].gameState) {
+            joueurCibleState = accounts[cible.email].gameState;
+            resCible = joueurCibleState.ressources;
+            const bMur = (joueurCibleState.batimentsMilitaires || []).find(function(b) { return b.id === "muraille"; });
+            murailleNiv = bMur ? bMur.niveau : 0;
+            (joueurCibleState.unitesSol || []).forEach(function(u) {
+                if (u.quantite > 0 && u.id !== "espion") defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, atk: u.attaque, def: u.defence, vit: u.vitesse, cadence: u.cadence, refObj: u });
+            });
+            (joueurCibleState.vehicules || []).forEach(function(v) {
+                if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, atk: v.attaque, def: v.defence, vit: v.vitesse, cadence: v.cadence, refObj: v });
+            });
+            (joueurCibleState.defenses || []).forEach(function(d) {
+                if (d.id === "radar" && d.quantite > 0) aRadar = true;
+                if (d.id === "missile") return;
+                if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, atk: d.attaque, def: d.defence, vit: d.vitesse, cadence: d.cadence, refObj: d });
+            });
+        }
+    }
+
+    const journalCombat = [];
+    journalCombat.push("=== RAPPORT DE COMBAT DÉTAILLÉ (MAX 20 TOURS) ===");
+    journalCombat.push("Attaquant : " + gameState.joueur.pseudo + " (" + trajet.origine + ")");
+    journalCombat.push("Défenseur : " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ")");
+    if (aRadar) {
+        atkForce.forEach(function(u) { u.def *= 0.95; });
+        journalCombat.push("• Brouillage Radar défenseur actif : -5 % de défense pour l'attaquant.");
+    }
+    if (murailleNiv > 0) {
+        defForce.forEach(function(u) { u.def *= (1 + murailleNiv * 0.2); });
+        journalCombat.push("• Muraille défenseur Niv. " + murailleNiv + " : +" + (murailleNiv * 20) + " % de défense pour le camp.");
+    }
+
+    journalCombat.push("\n--- FORCES EN PRÉSENCE ---");
+    journalCombat.push("Attaquant : " + atkForce.map(function(u) { return u.qty + "x " + u.nom; }).join(", "));
+    journalCombat.push("Défenseur : " + (defForce.length > 0 ? defForce.map(function(u) { return u.qty + "x " + u.nom; }).join(", ") : "Aucune défense"));
+
+    let tour = 0;
+    while (tour < 20 && atkForce.some(function(x) { return x.qty > 0; }) && defForce.some(function(x) { return x.qty > 0; })) {
+        tour++;
+        journalCombat.push("\n========== TOUR " + tour + " ==========");
+        const acteurs = [];
+        atkForce.forEach(function(u) { if (u.qty > 0) acteurs.push({ camp: "atk", unit: u }); });
+        defForce.forEach(function(u) { if (u.qty > 0) acteurs.push({ camp: "def", unit: u }); });
+        acteurs.sort(function(a, b) { return b.unit.vit - a.unit.vit; });
+
+        acteurs.forEach(function(act) {
+            const u = act.unit;
+            if (u.qty <= 0) return;
+
+            const campAdverse = (act.camp === "atk") ? defForce : atkForce;
+            const ciblesVivantes = campAdverse.filter(function(x) { return x.qty > 0; });
+            if (ciblesVivantes.length === 0) return;
+
+            const coups = Math.max(1, u.cadence || 1);
+            const tagCamp = (act.camp === "atk") ? "[ATK]" : "[DEF]";
+            const tagCible = (act.camp === "atk") ? "[DEF]" : "[ATK]";
+
+            for (let c = 0; c < coups; c++) {
+                const ciblesActuelles = campAdverse.filter(function(x) { return x.qty > 0; });
+                if (ciblesActuelles.length === 0) break;
+
+                const cibleRand = getItem(ciblesActuelles, Math.floor(Math.random() * ciblesActuelles.length));
+                let mult = 1.0;
+                if (u.id === "soldat" && (cibleRand.id === "fous" || cibleRand.id === "combattant")) mult *= 1.1;
+                if (u.id === "artilleur" && cibleRand.type === "veh") mult *= 1.5;
+                if (u.id === "buggy" && cibleRand.type === "inf") mult *= 1.3;
+                if (u.id === "helicoptere" && cibleRand.type === "inf") mult *= 2.0;
+                if (u.id === "canon_aa" && cibleRand.id === "helicoptere") mult *= 1.5;
+                if (u.id === "mitrailleuse_toit" && cibleRand.type === "inf") mult *= 1.1;
+                if (cibleRand.id === "artilleur" && u.type === "inf") mult *= 1.1;
+                if (cibleRand.id === "helicoptere" && u.id === "tank") mult *= 1.5;
+                if (cibleRand.id === "bunker_sol" && u.type === "inf") mult *= 0.9;
+
+                const dmg = Math.round((u.atk * u.qty * mult) / coups);
+                cibleRand.poolDegats = (cibleRand.poolDegats || 0) + dmg;
+                const pertes = Math.min(cibleRand.qty, Math.floor(cibleRand.poolDegats / Math.max(1, cibleRand.def)));
+                if (pertes > 0) {
+                    cibleRand.qty -= pertes;
+                    cibleRand.poolDegats -= pertes * cibleRand.def;
+                }
+
+                journalCombat.push(
+                    tagCamp + " " + u.qty + "x " + u.nom + " attaque " + tagCible + " " + cibleRand.nom +
+                    " -> " + dmg + " dégâts" + (mult !== 1.0 ? " (x" + mult.toFixed(1) + ")" : "") +
+                    (pertes > 0 ? (" | -" + pertes + " détruit(s) (reste " + cibleRand.qty + ")") : "")
+                );
+            }
+        });
+    }
+
+    let fretSurvivant = 0;
+    const survivantsList = [];
+    atkForce.forEach(function(a) {
+        if (a.qty > 0) {
+            fretSurvivant += a.fret * a.qty;
+            survivantsList.push({ id: a.id, nom: a.nom, categorie: a.categorie, qty: a.qty });
+        }
+    });
+    trajet.unites = survivantsList;
+
+    const defRestants = defForce.reduce(function(sum, x) { return sum + x.qty; }, 0);
+    const atkRestants = atkForce.reduce(function(sum, x) { return sum + x.qty; }, 0);
+
+    if (cible.estBot && botRef) {
+        defForce.forEach(function(d) {
+            if (typeof botRef.unites[d.id] !== "undefined") botRef.unites[d.id] = d.qty;
+            if (typeof botRef.defenses[d.id] !== "undefined") botRef.defenses[d.id] = d.qty;
+        });
+    } else if (joueurCibleState) {
+        defForce.forEach(function(d) { if (d.refObj) d.refObj.quantite = d.qty; });
+    }
+
+    let butin = { nourriture: 0, eau: 0, metaux: 0, carburant: 0 };
+    let resultatFinalTexte = "";
+    if (atkRestants === 0) {
+        resultatFinalTexte = "💀 DÉFAITE TOTALE (Tour " + tour + ") : Toutes vos troupes ont été éliminées au combat. Aucun trajet de retour.";
+    } else if (defRestants === 0 && fretSurvivant > 0 && resCible) {
+        let capReste = fretSurvivant;
+        butin.nourriture = Math.min(Math.floor(resCible.nourriture * 0.5), Math.floor(capReste / 4));
+        resCible.nourriture -= butin.nourriture; capReste -= butin.nourriture;
+        butin.eau = Math.min(Math.floor(resCible.eau * 0.5), Math.floor(capReste / 3));
+        resCible.eau -= butin.eau; capReste -= butin.eau;
+        butin.metaux = Math.min(Math.floor(resCible.metaux * 0.5), Math.floor(capReste / 2));
+        resCible.metaux -= butin.metaux; capReste -= butin.metaux;
+        butin.carburant = Math.min(Math.floor(resCible.carburant * 0.5), capReste);
+        resCible.carburant -= butin.carburant;
+        trajet.butin = butin;
+        resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route retour : " + atkRestants + "\n" +
+"Butin embarqué (déchargé à l'arrivée au camp) :\n" +
+"+ " + butin.nourriture + " Nourriture | + " + butin.eau + " Eau | + " + butin.metaux + " Métaux | + " + butin.carburant + " Carburant";
+} else if (defRestants === 0) {
+resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route retour : " + atkRestants + " (aucun butin disponible).";
+} else {
+resultatFinalTexte = "🤝 MATCH NUL (Limite des 20 tours atteinte) : Il reste des troupes des deux côtés (Attaquant : " + atkRestants + " | Défenseur : " + defRestants + "). Vos survivants entament le trajet du retour sans butin.";
+}
+journalCombat.push("\n=== RÉSULTAT FINAL ===");
+journalCombat.push(resultatFinalTexte);
+const texteRapportComplet = journalCombat.join("\n");
+ajouterRapportCourrier("Rapport de combat : " + cible.nom, texteRapportComplet);
+if (!cible.estBot && joueurCibleState) {
+if (!Array.isArray(joueurCibleState.courrier)) joueurCibleState.courrier = [];
+joueurCibleState.courrier.unshift({
+id: "rep_def_" + Date.now(),
+categorie: "rapport",
+expediteur: "Tour de Guet",
+sujet: "Vous avez été attaqué par " + gameState.joueur.pseudo + " !",
+contenu: texteRapportComplet,
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+});
+const accounts = getAllAccounts();
+if (accounts[cible.email]) {
+accounts[cible.email].gameState = joueurCibleState;
+saveAllAccounts(accounts);
+}
+if (gameState.bande && joueurCibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
+declencherGuerreAllianceAutomatique(
+gameState.bande.id,
+joueurCibleState.bande.id,
+"🚨 AGRESSION : " + gameState.joueur.pseudo + " [" + gameState.bande.tag + "] a attaqué " + joueurCibleState.joueur.pseudo + " [" + joueurCibleState.bande.tag + "] !"
+);
+}
+}
+}
+
+function resoudreImpactEspionnage(trajet) {
+const cible = trajet.cible;
+const tourAtk = getBatMilLevel("tour_observation");
+let tourDef = 0;
+let resCible = { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 };
+let lignesArmee = [];
+let lignesDefenses = [];
+if (cible.estBot) {
+const camps = getPillardsPourVille(cible.pays, cible.ville);
+const botRef = camps[cible.quartier] || cible.botData;
+resCible = botRef.ressources;
+tourDef = 1;
+Object.keys(botRef.unites || {}).forEach(function(uId) {
+const q = botRef.unites[uId];
+if (q > 0) {
+const ref = gameState.unitesSol.find(function(x) { return x.id === uId; }) || gameState.vehicules.find(function(x) { return x.id === uId; });
+lignesArmee.push("- " + (ref ? ref.nom : uId) + " : " + q);
+}
+});
+Object.keys(botRef.defenses || {}).forEach(function(dId) {
+const q = botRef.defenses[dId];
+if (q > 0) {
+const ref = gameState.defenses.find(function(x) { return x.id === dId; });
+lignesDefenses.push("- " + (ref ? ref.nom : dId) + " : " + q);
+}
+});
+} else {
+const accounts = getAllAccounts();
+if (accounts[cible.email] && accounts[cible.email].gameState) {
+const st = accounts[cible.email].gameState;
+resCible = st.ressources;
+const bTour = (st.batimentsMilitaires || []).find(function(b) { return b.id === "tour_observation"; });
+tourDef = bTour ? bTour.niveau : 0;
+(st.unitesSol || []).forEach(function(u) {
+if (u.quantite > 0) lignesArmee.push("- " + u.nom + " : " + u.quantite);
+});
+(st.vehicules || []).forEach(function(v) {
+if (v.quantite > 0) lignesArmee.push("- " + v.nom + " : " + v.quantite);
+});
+(st.defenses || []).forEach(function(d) {
+if (d.quantite > 0) lignesDefenses.push("- " + d.nom + " : " + d.quantite);
+});
+}
+}
+const chance = Math.min(95, Math.max(10, 55 + (tourAtk * 10) - (tourDef * 20)));
+const reussi = (Math.random() * 100) <= chance;
+if (reussi) {
+const msg = "Infiltration réussie sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") — Chances : " + chance + "%.\n\n" +
+"📦 RESSOURCES REPÉRÉES :\n" +
+"- Nourriture : " + Math.floor(resCible.nourriture) + "\n" +
+"- Eau : " + Math.floor(resCible.eau) + "\n" +
+"- Métaux : " + Math.floor(resCible.metaux) + "\n" +
+"- Métaux rares : " + Math.floor(resCible.metauxRares) + "\n" +
+"- Carburant : " + Math.floor(resCible.carburant) + "\n\n" +
+"🛡️ DÉFENSES EN PLACE :\n" + (lignesDefenses.length > 0 ? lignesDefenses.join("\n") : "- Aucune défense") + "\n\n" +
+"⚔️ ARMÉE STATIONNÉE :\n" + (lignesArmee.length > 0 ? lignesArmee.join("\n") : "- Aucune troupe") + "\n\n" +
+"Votre Espionne rentre au camp.";
+ajouterRapportCourrier("Rapport d'espionnage : " + cible.nom, msg);
+} else {
+const capturee = Math.random() < 0.5;
+if (capturee) {
+trajet.espionsQty = 0;
+const msg = "Échec de l'infiltration sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") — Chances : " + chance + "%.\n" +
+"❌ Votre Espionne a été repérée, capturée et définitivement perdue !";
+ajouterRapportCourrier("Espionne capturée : " + cible.nom, msg);
+} else {
+trajet.espionsQty = 1;
+const msg = "Échec de l'infiltration sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") — Chances : " + chance + "%.\n" +
+"🏃 Votre Espionne a été repérée mais a réussi à s'échapper ! Elle rentre au camp bredouille.";
+ajouterRapportCourrier("Espionnage raté (Fuite) : " + cible.nom, msg);
+}
+}
+}
+function executerTirMissiles() {
+if (!currentTarget) return;
+if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
+const misAtk = gameState.defenses.find(function(d) { return d.id === "missile"; });
+const nbTires = Math.max(1, parseInt(document.getElementById("missile-count-input").value, 10) || 1);
+if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo !"); return; }
+misAtk.quantite -= nbTires;
+let interceptes = 0;
+let touches = 0;
+let logDetails = [];
+if (currentTarget.estBot) {
+const botDefs = currentTarget.botData.defenses;
+for (let m = 1; m <= nbTires; m++) {
+if ((botDefs.missile || 0) > 0) {
+botDefs.missile -= 1;
+if (Math.random() < 0.5) {
+interceptes++;
+logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
+} else {
+touches++;
+logDetails.push("Missile #" + m + " : L'interception a échoué -> IMPACT !");
+}
+} else {
+touches++;
+logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT !");
+}
+}
+if (touches > 0) {
+let degatsRestants = touches * 500;
+["tour_garde", "mitrailleuse_toit", "bunker_sol", "canon_aa", "radar"].forEach(function(dKey) {
+while ((botDefs[dKey] || 0) > 0 && degatsRestants >= 120) {
+botDefs[dKey] -= 1;
+degatsRestants -= 120;
+}
+});
+}
+} else {
+const cibleState = currentTarget.state;
+const misDef = (cibleState.defenses || []).find(function(d) { return d.id === "missile"; });
+for (let m = 1; m <= nbTires; m++) {
+if (misDef && misDef.quantite > 0) {
+misDef.quantite -= 1;
+if (Math.random() < 0.5) {
+interceptes++;
+logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
+} else {
+touches++;
+logDetails.push("Missile #" + m + " : L'interception a échoué -> IMPACT !");
+}
+} else {
+touches++;
+logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT !");
+}
+}
+if (touches > 0) {
+let degatsRestants = touches * 500;
+(cibleState.defenses || []).forEach(function(dObj) {
+if (dObj.id === "missile") return;
+while (dObj.quantite > 0 && degatsRestants >= dObj.defence) {
+dObj.quantite -= 1;
+degatsRestants -= dObj.defence;
+}
+});
+}
+const accounts = getAllAccounts();
+if (accounts[currentTarget.email]) {
+accounts[currentTarget.email].gameState = cibleState;
+saveAllAccounts(accounts);
+}
+if (gameState.bande && cibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
+declencherGuerreAllianceAutomatique(
+gameState.bande.id,
+cibleState.bande.id,
+"🚨 FRAPPE DE MISSILES : " + gameState.joueur.pseudo + " [" + gameState.bande.tag + "] a bombardé " + cibleState.joueur.pseudo + " [" + cibleState.bande.tag + "] !"
+);
+}
+}
+const texteRapport = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
+"Interceptés : " + interceptes + " | Impacts au but : " + touches + "\n\n" + logDetails.join("\n");
+ajouterRapportCourrier("Frappe de missiles : " + currentTarget.nom, texteRapport);
+saveCurrentPlayerState();
+renderDefenses();
+const report = document.getElementById("combat-report-box");
+report.classList.remove("hidden");
+report.textContent = texteRapport;
+}
