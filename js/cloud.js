@@ -1,6 +1,6 @@
 // SYNCHRONISATION MULTIJOUEUR EN LIGNE (SUPABASE GRATUIT)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlrZmtlZnZpa2Fsd3FtaHNzeG1oIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNDUzNjksImV4cCI6MjExMTgyMTM2OX0.Rs_YygCJoVJQgfqXZvVuTGQJTCXiVYp_yvVqeJbV990";
 
 const CLOUD_KEYS = ["survie2100_accounts", "survie2100_bandes", "survie2100_alliance_chats"];
 let cloudSyncEnCours = false;
