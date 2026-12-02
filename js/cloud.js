@@ -36,7 +36,17 @@ async function cloudPullAll() {
                     if (localObj[currentAccountEmail]) {
                         const monLocal = localObj[currentAccountEmail];
                         const monDistant = distObj[currentAccountEmail];
-                        // Récupérer les nouveaux courriers reçus d'autres joueurs en ligne
+                        // Vérifier si un cadeau serveur a été crédité sur Supabase
+                        if (monDistant && monDistant.cadeauBeta1 && !monLocal.cadeauBeta1 && monLocal.gameState && monLocal.gameState.quartiers && monLocal.gameState.quartiers[0]) {
+                            monLocal.gameState.quartiers[0].ressources.metaux += 1000;
+                            monLocal.gameState.quartiers[0].ressources.metauxRares += 500;
+                            monLocal.cadeauBeta1 = true;
+                            if (typeof gameState !== "undefined" && gameState && gameState.quartiers && gameState.quartiers[0]) {
+                                gameState.quartiers[0].ressources.metaux += 1000;
+                                gameState.quartiers[0].ressources.metauxRares += 500;
+                            }
+                            alert("🎁 Cadeau de bienvenue Bêta reçu : +1 000 Métaux et +500 Métaux rares !");
+                        }
                         if (monDistant && monDistant.gameState && Array.isArray(monDistant.gameState.courrier) && monLocal.gameState) {
                             if (!Array.isArray(monLocal.gameState.courrier)) monLocal.gameState.courrier = [];
                             const idsLocaux = monLocal.gameState.courrier.map(function(m) { return m.id; });
