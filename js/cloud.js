@@ -221,9 +221,10 @@ if (typeof gameState !== "undefined" && gameState && Array.isArray(gameState.cou
 await cloudPushRow("boite_" + monEmail.toLowerCase(), gameState.courrier);
 }
 }
-        if (aChange && monEmail) {
+                if (aChange && monEmail) {
             if (typeof updateUI === "function") updateUI();
             if (typeof renderCourrier === "function") renderCourrier();
+            if (typeof remplirDestinatairesCourrier === "function") remplirDestinatairesCourrier();
             if (typeof updateMap === "function") updateMap();
             if (typeof renderClassementSection === "function") renderClassementSection();
             if (typeof renderBandeSection === "function") renderBandeSection();
