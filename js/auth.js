@@ -103,6 +103,7 @@ function ouvrirSessionJoueur(email) {
         const def = createDefaultGameState();
         const ancienTick = compte.gameState.lastTickTimestamp || 0;
         gameState = Object.assign(def, compte.gameState);
+        gameState.joueur = Object.assign({}, def.joueur, compte.gameState.joueur || {});
         gameState.lastTickTimestamp = ancienTick;
 
         if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
@@ -224,7 +225,7 @@ function handleAdminResetWorld() {
     localStorage.removeItem("survie2100_alliance_chats");
 
     const pseudoActuel = (gameState && gameState.joueur) ? gameState.joueur.pseudo : "Testeur_Dev";
-    const sexeActuel = (gameState && gameState.joueur) ? gameState.joueur.sexe : "H";
+const sexeActuel = (gameState && gameState.joueur) ? gameState.joueur.sexe : "H";
 const avatarActuel = (gameState && gameState.joueur) ? gameState.joueur.avatarVariant : 1;
 gameState = createDefaultGameState();
 gameState.joueur.pseudo = pseudoActuel;

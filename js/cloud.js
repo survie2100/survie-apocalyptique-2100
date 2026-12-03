@@ -191,9 +191,9 @@ async function cloudPullAll() {
             } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
                 const localValStr = localStorage.getItem(row.cle);
                 const localVal = localValStr ? JSON.parse(localValStr) : {};
-                const fusion = Object.assign({}, row.valeur || {}, localVal);
-                const fusionStr = JSON.stringify(fusion);
-                if (fusionStr !== localValStr) {
+const fusion = Object.assign({}, row.valeur || {}, localVal);
+const fusionStr = JSON.stringify(fusion);
+if (fusionStr !== localValStr) {
 origLocalSetItem(row.cle, fusionStr);
 aChange = true;
 }
@@ -294,6 +294,9 @@ const obj = JSON.parse(v);
 const monEmail = getActiveEmailCloud();
 if (monEmail && obj[monEmail]) {
 cloudPushRow("joueur_" + monEmail, obj[monEmail]);
+if (obj[monEmail].gameState && Array.isArray(obj[monEmail].gameState.courrier)) {
+cloudPushRow("boite_" + monEmail.toLowerCase(), obj[monEmail].gameState.courrier);
+}
 }
 } catch (e) {}
 } else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
