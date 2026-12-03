@@ -221,20 +221,17 @@ if (typeof gameState !== "undefined" && gameState && Array.isArray(gameState.cou
 await cloudPushRow("boite_" + monEmail.toLowerCase(), gameState.courrier);
 }
 }
-if (aChange && monEmail) {
-if (typeof updateUI === "function") updateUI();
-if (nouveauCourrierRecu && typeof renderCourrier === "function") renderCourrier();
-const secCarte = document.getElementById("carte");
-if (secCarte && secCarte.classList.contains("active") && typeof updateMap === "function") updateMap();
-const secClassement = document.getElementById("classement");
-if (secClassement && secClassement.classList.contains("active") && typeof renderClassementSection === "function") renderClassementSection();
-const secBande = document.getElementById("bande");
-if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
-}
-} catch (e) {
-} finally {
-cloudSyncEnCours = false;
-}
+        if (aChange && monEmail) {
+            if (typeof updateUI === "function") updateUI();
+            if (typeof renderCourrier === "function") renderCourrier();
+            if (typeof updateMap === "function") updateMap();
+            if (typeof renderClassementSection === "function") renderClassementSection();
+            if (typeof renderBandeSection === "function") renderBandeSection();
+        }
+    } catch (e) {
+    } finally {
+        cloudSyncEnCours = false;
+    }
 }
 async function cloudPushRow(cle, valeurObj) {
 if (!cloudEstConfigure()) return;
