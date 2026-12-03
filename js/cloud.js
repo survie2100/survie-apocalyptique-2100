@@ -1,4 +1,4 @@
-// SYNCHRONISATION MULTIJOUEUR EN LIGNE (1 LIGNE PAR JOUEUR - ZÉRO CONFLIT)
+// SYNCHRONISATION MULTIJOUEUR EN LIGNE (1 LIGNE PAR JOUEUR + COURRIER/BANDES EN DIRECT)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
 
@@ -11,6 +11,29 @@ function cloudEstConfigure() {
 
 function getActiveEmailCloud() {
     return localStorage.getItem("survie2100_active_user") || (typeof currentAccountEmail !== "undefined" ? currentAccountEmail : null);
+}
+
+function fusionnerMessagesJoueur(monLocal, distAcc) {
+    let modifie = false;
+    if (!monLocal || !monLocal.gameState || !distAcc || !distAcc.gameState) return false;
+
+    ["courrier", "messages"].forEach(function(champ) {
+        if (Array.isArray(distAcc.gameState[champ])) {
+            if (!Array.isArray(monLocal.gameState[champ])) monLocal.gameState[champ] = [];
+            const idsLocaux = monLocal.gameState[champ].map(function(m) { return String(m.id); });
+            distAcc.gameState[champ].forEach(function(mDist) {
+                if (idsLocaux.indexOf(String(mDist.id)) === -1) {
+                    monLocal.gameState[champ].unshift(mDist);
+                    if (typeof gameState !== "undefined" && gameState) {
+                        if (!Array.isArray(gameState[champ])) gameState[champ] = [];
+                        gameState[champ].unshift(mDist);
+                    }
+                    modifie = true;
+                }
+            });
+        }
+    });
+    return modifie;
 }
 
 async function cloudPullAll() {
@@ -27,6 +50,7 @@ async function cloudPullAll() {
         const accountsObj = localAccountsStr ? JSON.parse(localAccountsStr) : {};
         const monEmail = getActiveEmailCloud();
         let aChange = false;
+        let nouveauCourrierRecu = false;
 
         rows.forEach(function(row) {
             if (row.cle.indexOf("joueur_") === 0) {
@@ -36,23 +60,9 @@ async function cloudPullAll() {
 
                 if (emailJoueur === monEmail) {
                     const monLocal = accountsObj[monEmail];
-                    if (monLocal && monLocal.gameState && distAcc.gameState) {
-                        ["courrier", "messages"].forEach(function(champ) {
-                            if (Array.isArray(distAcc.gameState[champ])) {
-                                if (!Array.isArray(monLocal.gameState[champ])) monLocal.gameState[champ] = [];
-                                const idsLocaux = monLocal.gameState[champ].map(function(m) { return m.id; });
-                                distAcc.gameState[champ].forEach(function(mDist) {
-                                    if (idsLocaux.indexOf(mDist.id) === -1) {
-                                        monLocal.gameState[champ].unshift(mDist);
-                                        if (typeof gameState !== "undefined" && gameState) {
-                                            if (!Array.isArray(gameState[champ])) gameState[champ] = [];
-                                            gameState[champ].unshift(mDist);
-                                        }
-                                        aChange = true;
-                                    }
-                                });
-                            }
-                        });
+                    if (fusionnerMessagesJoueur(monLocal, distAcc)) {
+                        aChange = true;
+                        nouveauCourrierRecu = true;
                     }
                 } else {
                     const avant = JSON.stringify(accountsObj[emailJoueur] || null);
@@ -84,8 +94,9 @@ async function cloudPullAll() {
             await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
         }
 
-        if (aChange && monEmail && typeof updateUI === "function") {
-            updateUI();
+        if (aChange && monEmail) {
+            if (typeof updateUI === "function") updateUI();
+            if (typeof updateCourrierBadge === "function") updateCourrierBadge();
             const secCarte = document.getElementById("carte");
             if (secCarte && secCarte.classList.contains("active") && typeof updateMap === "function") updateMap();
             const secClassement = document.getElementById("classement");
@@ -93,7 +104,13 @@ async function cloudPullAll() {
             const secBande = document.getElementById("bande");
             if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
             const secCourrier = document.getElementById("courrier");
-            if (secCourrier && secCourrier.classList.contains("active") && typeof renderCourrier === "function") renderCourrier();
+            if (secCourrier && secCourrier.classList.contains("active")) {
+                if (typeof renderCourrierSection === "function") renderCourrierSection();
+                else if (typeof renderCourrier === "function") renderCourrier();
+            }
+            if (nouveauCourrierRecu && typeof addLog === "function") {
+                addLog("📨 Nouveau message reçu dans votre Courrier !");
+            }
         }
     } catch (e) {
     } finally {
@@ -130,6 +147,7 @@ localStorage.setItem = function(k, v) {
             if (monEmail && obj[monEmail]) {
                 cloudPushRow("joueur_" + monEmail, obj[monEmail]);
             }
+            // Pousser immédiatement toute modification faite sur le compte d'un autre joueur (courrier, invitation bande, attaque)
             Object.keys(obj).forEach(function(em) {
                 if (em !== monEmail) {
                     cloudPushRow("joueur_" + em, obj[em]);
@@ -144,4 +162,4 @@ localStorage.setItem = function(k, v) {
 };
 
 cloudPullAll();
-setInterval(cloudPullAll, 5000);
+setInterval(cloudPullAll, 4000);
