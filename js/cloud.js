@@ -199,31 +199,60 @@ async function cloudPullAll() {
                 const nouvelles = (Array.isArray(row.valeur) ? row.valeur : []).filter(function(a) { return a && a.impactTimestamp > now; });
                 cloudAttaquesEntrantes = nouvelles;
                 renderIncomingAttacksBanner();
-                        } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
+                                   } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
                 const localValStr = localStorage.getItem(row.cle);
-                const localVal = localValStr ? JSON.parse(localValStr) : {};
-                const distVal = row.valeur || {};
-                const fusion = Object.assign({}, localVal, distVal);
+                const localVal = localValStr ? JSON.parse(localValStr) : new Object();
+                const distVal = row.valeur || new Object();
+                const fusion = Object.assign(new Object(), localVal, distVal);
 
                 if (row.cle === "survie2100_bandes") {
                     Object.keys(fusion).forEach(function(bId) {
                         const locB = localVal[bId];
                         const distB = distVal[bId];
                         if (locB && distB) {
-                            const membresMap = {};
-                            (locB.membres || []).forEach(function(m) { if (m && m.email) membresMap[m.email] = m; });
-                            (distB.membres || []).forEach(function(m) { if (m && m.email) membresMap[m.email] = m; });
-                            fusion[bId].membres = Object.keys(membresMap).map(function(em) { return membresMap[em]; });
+                            // Le Chef fait toujours foi pour la liste des membres, les rangs et la description
+                            fusion[bId].description = distB.description || locB.description;
+                            fusion[bId].rangs = distB.rangs || locB.rangs;
+                            fusion[bId].membres = distB.membres || locB.membres;
 
-                            const tchatMix = (locB.tchat || []).concat(distB.tchat || []);
-                            const seenMsg = {};
+                            // Fusionner le tchat de Bande (50 derniers messages)
+                            const tchatMix = (locB.tchat || new Array()).concat(distB.tchat || new Array());
+                            const seenMsg = new Object();
                             fusion[bId].tchat = tchatMix.filter(function(msg) {
-                                const k = (msg.heure || "") + "|" + (msg.auteur || "") + "|" + (msg.texte || "");
+                                const k = (msg.id || ((msg.heure || "") + "|" + (msg.auteur || "") + "|" + (msg.texte || "")));
                                 if (seenMsg[k]) return false;
                                 seenMsg[k] = true;
                                 return true;
                             }).slice(-50);
                         }
+                    });
+
+                    // Synchroniser automatiquement mon rôle (ex: Officier) si le Chef vient de le changer
+                    if (typeof gameState !== "undefined" && gameState && gameState.bande && fusion[gameState.bande.id]) {
+                        const maB = fusion[gameState.bande.id];
+                        const moiMem = (maB.membres || new Array()).find(function(m) { return m.email === monEmail; });
+                        if (moiMem) {
+                            const rObj = (maB.rangs || new Array()).find(function(r) { return r.id === moiMem.rangId; });
+                            const nouveauRole = (moiMem.email === maB.chefEmail) ? "Chef" : (rObj ? rObj.nom : "Membre");
+                            if (gameState.bande.role !== nouveauRole) {
+                                gameState.bande.role = nouveauRole;
+                                if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
+                                    accountsObj[monEmail].gameState.bande.role = nouveauRole;
+                                }
+                                aChange = true;
+                            }
+                        }
+                    }
+                } else if (row.cle === "survie2100_alliance_chats") {
+                    Object.keys(fusion).forEach(function(kAlli) {
+                        const mixA = (localVal[kAlli] || new Array()).concat(distVal[kAlli] || new Array());
+                        const seenA = new Object();
+                        fusion[kAlli] = mixA.filter(function(msg) {
+                            const k = (msg.id || ((msg.heure || "") + "|" + (msg.auteur || "") + "|" + (msg.texte || "")));
+                            if (seenA[k]) return false;
+                            seenA[k] = true;
+                            return true;
+                        }).slice(-50);
                     });
                 }
 

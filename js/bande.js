@@ -808,11 +808,54 @@ activeBandeChatTab = mode;
 renderBandeSection();
 }
 function envoyerMessageTchatBande() {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.tchat) {
-alert("Vous n'avez pas l'autorisation d'écrire dans le tchat.");
-return;
+    const b = getMaBandeObj();
+    const perms = getMesPermissionsBande();
+    if (!b || !perms || !perms.tchat) {
+        alert("Vous n'avez pas l'autorisation d'écrire dans le tchat.");
+        return;
+    }
+    const inp = document.getElementById("bande-chat-input");
+    if (!inp) return;
+    const texte = (inp.value || "").trim();
+    if (!texte) return;
+    const bandes = getAllBandes();
+    const heureStr = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const msgId = "chat_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+
+    if (activeBandeChatTab === "alliance") {
+        const coal = getCoalitionIds(b.id, bandes);
+        if (coal.length <= 1) {
+            alert("Vous n'avez aucune Bande alliée pour le moment.");
+            return;
+        }
+        const logs = getAllAlliancesLogs();
+        const key = getAllianceChatKey(b.id, bandes);
+        if (!Array.isArray(logs[key])) logs[key] = new Array();
+        logs[key].push({
+            id: msgId,
+            auteur: gameState.joueur.pseudo + " [" + b.tag + "]",
+            rang: perms.rangNom,
+            texte: texte,
+            heure: heureStr
+        });
+        if (logs[key].length > 50) logs[key] = logs[key].slice(logs[key].length - 50);
+        saveAllAlliancesLogs(logs);
+    } else {
+        if (!Array.isArray(bandes[b.id].tchat)) bandes[b.id].tchat = new Array();
+        bandes[b.id].tchat.push({
+            id: msgId,
+            auteur: gameState.joueur.pseudo,
+            rang: perms.rangNom,
+            texte: texte,
+            heure: heureStr
+        });
+        if (bandes[b.id].tchat.length > 50) {
+            bandes[b.id].tchat = bandes[b.id].tchat.slice(bandes[b.id].tchat.length - 50);
+        }
+        saveAllBandes(bandes);
+    }
+    inp.value = "";
+    renderBandeSection();
 }
 const inp = document.getElementById("bande-chat-input");
 if (!inp) return;
