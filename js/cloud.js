@@ -1,4 +1,4 @@
-// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER DIRECT + ALERTE ATTAQUE)
+// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER DIRECT + AMIS + ALERTE ATTAQUE)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
 
@@ -17,7 +17,6 @@ function getActiveEmailCloud() {
     return localStorage.getItem("survie2100_active_user") || (typeof currentAccountEmail !== "undefined" ? currentAccountEmail : null);
 }
 
-// ENVOI DIRECT D'UN MESSAGE / INVITATION / ÉCHANGE À UN JOUEUR SUR SUPABASE
 async function cloudPosterCourrierDirect(destEmail, messageObj) {
     if (!cloudEstConfigure() || !destEmail || !messageObj) return;
     const cle = "boite_" + destEmail.trim().toLowerCase();
@@ -119,7 +118,7 @@ async function cloudPullAll() {
                         aChange = true;
                     }
                 }
-                        } else if (monEmail && row.cle === "boite_" + monEmail.toLowerCase()) {
+            } else if (monEmail && row.cle === "boite_" + monEmail.toLowerCase()) {
                 const boiteDist = Array.isArray(row.valeur) ? row.valeur : [];
                 if (typeof gameState !== "undefined" && gameState) {
                     if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
@@ -131,9 +130,15 @@ async function cloudPullAll() {
                         const mid = String(mDist.id);
                         if (idsLocaux.indexOf(mid) === -1 && !cloudMessagesTraites[mid]) {
                             cloudMessagesTraites[mid] = true;
+                            if (mDist.sousType === "ami_accepte" && mDist.amiEmail) {
+                                if (!Array.isArray(gameState.amis)) gameState.amis = [];
+                                if (gameState.amis.indexOf(mDist.amiEmail) === -1) gameState.amis.push(mDist.amiEmail);
+                                gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== mDist.amiEmail; });
+                            }
                             gameState.courrier.unshift(mDist);
                             if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
                                 accountsObj[monEmail].gameState.courrier = gameState.courrier;
+                                accountsObj[monEmail].gameState.amis = gameState.amis;
                             }
                             aChange = true;
                             nouveauCourrierRecu = true;
@@ -196,22 +201,19 @@ async function cloudPushRow(cle, valeurObj) {
                 "apikey": SUPABASE_ANON_KEY,
                 "Content-Type": "application/json",
                 "Prefer": "resolution=merge-duplicates"
-            },
-            body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
-        });
-    } catch (e) {}
+},
+body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
+});
+} catch (e) {}
 }
-
 function initSupabaseRealtime() {
-    if (!cloudEstConfigure()) return;
-    if (realtimeSocket && (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING)) return;
-
-    const wsUrl = SUPABASE_URL.replace("https://", "wss://") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_ANON_KEY) + "&vsn=1.0.0";
-    try {
-        realtimeSocket = new WebSocket(wsUrl);
-        let refCounter = 1;
-
-        realtimeSocket.onopen = function() {
+if (!cloudEstConfigure()) return;
+if (realtimeSocket && (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING)) return;
+const wsUrl = SUPABASE_URL.replace("https://", "wss://") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_ANON_KEY) + "&vsn=1.0.0";
+try {
+realtimeSocket = new WebSocket(wsUrl);
+let refCounter = 1;
+realtimeSocket.onopen = function() {
 realtimeSocket.send(JSON.stringify({
 topic: "realtime:public:survie_kv",
 event: "phx_join",

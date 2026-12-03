@@ -169,7 +169,7 @@ function validerCreationPersonnage() {
         const q = Math.floor(Math.random() * 20) + 1;
         if (!getPillardsPourVille(paysChoisi, v)[q]) { villeAssignee = v; quartierAssigne = q; break; }
     }
-    gameState.joueur = { pseudo: pseudoInput, sexe: creationState.sexe, avatarVariant: creationState.variantIndex, pays: paysChoisi, ville: villeAssignee, quartier: quartierAssigne };
+    gameState.joueur = { pseudo: pseudoInput, sexe: creationState.sexe, avatarVariant: creationState.variantIndex, pays: paysChoisi, ville: villeAssignee, quartier: quartierAssigne, nomCamp: "" };
     gameState.protectionFinTimestamp = Date.now() + (3 * 24 * 3600 * 1000);
     activeColonyId = "main";
     if (currentAccountEmail) {
@@ -182,13 +182,12 @@ function validerCreationPersonnage() {
     }
     appliquerProfilJoueurUI();
     renderTout();
-    document.getElementById("creation-modal").classList.add("hidden");
+document.getElementById("creation-modal").classList.add("hidden");
 }
-
 function appliquerProfilJoueurUI() {
-    activeColonyId = "main";
-    const j = gameState.joueur;
-    document.getElementById("player-name").textContent = j.pseudo;
+activeColonyId = "main";
+const j = gameState.joueur;
+document.getElementById("player-name").textContent = j.pseudo;
 document.getElementById("player-sexe-badge").textContent = (j.sexe === "F") ? "Femme" : "Homme";
 document.getElementById("player-location").textContent = j.pays + " - " + j.ville + " - Quartier #" + j.quartier;
 const avatarImg = document.getElementById("player-avatar-img");
@@ -203,239 +202,214 @@ if (selectVille) { selectVille.value = j.ville; updateMap(); }
 }
 }
 function toggleYieldPanel() {
-    const panel = document.getElementById("yield-panel");
-    const btn = document.getElementById("btn-toggle-yield");
-    if (!panel || !btn) return;
-    const estCache = panel.classList.toggle("hidden");
-    btn.textContent = estCache ? "Afficher le rendement des ressources (Heure / Jour)" : "Masquer le rendement des ressources";
-    if (!estCache) renderYieldTable();
+const panel = document.getElementById("yield-panel");
+const btn = document.getElementById("btn-toggle-yield");
+if (!panel || !btn) return;
+const estCache = panel.classList.toggle("hidden");
+btn.textContent = estCache ? "Afficher le rendement des ressources (Heure / Jour)" : "Masquer le rendement des ressources";
+if (!estCache) renderYieldTable();
 }
-
 function getBonusRechRessource(resKey) {
-    const mapRech = { nourriture: "rech_vivres", eau: "rech_eau", metaux: "rech_fonderie", metauxRares: "rech_detecteur", carburant: "rech_petrole" };
-    return getRechLevel(mapRech[resKey]) * 10;
+const mapRech = { nourriture: "rech_vivres", eau: "rech_eau", metaux: "rech_fonderie", metauxRares: "rech_detecteur", carburant: "rech_petrole" };
+return getRechLevel(mapRech[resKey]) * 10;
 }
-
 function renderYieldTable() {
-    const tbody = document.getElementById("yield-table-body");
-    const ctx = getActiveQuartierContext();
-    if (!tbody || !ctx) return;
-    const listeRessources = [
-        { key: "nourriture", label: "Nourriture" },
-        { key: "eau", label: "Eau" },
-        { key: "metaux", label: "Métaux" },
-        { key: "metauxRares", label: "Métaux rares" },
-        { key: "carburant", label: "Carburant" }
-    ];
-    tbody.innerHTML = "";
-    listeRessources.forEach(function(res) {
-        const baseH = ctx.productionBaseHoraire[res.key] || 0;
-        let batH = 0;
-        ctx.batimentsCivils.forEach(function(bat) {
-            if (bat.niveau > 0 && bat.typeEffet === "prod_" + res.key) batH += bat.valeurEffet * bat.niveau;
-        });
-        const bonusPct = getBonusRechRessource(res.key);
-        const totalH = Math.round((baseH + batH) * (1 + bonusPct / 100) * 10) / 10;
-        const totalJ = Math.round(totalH * 24);
-
-        const tr = document.createElement("tr");
-        const tdNom = document.createElement("td"); tdNom.textContent = res.label;
-        const tdBase = document.createElement("td"); tdBase.textContent = "+" + baseH + " / h";
-        const tdBat = document.createElement("td"); tdBat.textContent = "+" + batH + " / h";
-        const tdRech = document.createElement("td"); tdRech.textContent = "+" + bonusPct + " %";
-        const tdTotH = document.createElement("td"); tdTotH.className = "yield-total"; tdTotH.textContent = "+" + totalH + " / h";
-        const tdTotJ = document.createElement("td"); tdTotJ.className = "yield-total"; tdTotJ.textContent = "+" + totalJ + " / jour";
-
-        tr.appendChild(tdNom); tr.appendChild(tdBase); tr.appendChild(tdBat); tr.appendChild(tdRech); tr.appendChild(tdTotH); tr.appendChild(tdTotJ);
-        tbody.appendChild(tr);
-    });
+const tbody = document.getElementById("yield-table-body");
+const ctx = getActiveQuartierContext();
+if (!tbody || !ctx) return;
+const listeRessources = [
+{ key: "nourriture", label: "Nourriture" },
+{ key: "eau", label: "Eau" },
+{ key: "metaux", label: "Métaux" },
+{ key: "metauxRares", label: "Métaux rares" },
+{ key: "carburant", label: "Carburant" }
+];
+tbody.innerHTML = "";
+listeRessources.forEach(function(res) {
+const baseH = ctx.productionBaseHoraire[res.key] || 0;
+let batH = 0;
+ctx.batimentsCivils.forEach(function(bat) {
+if (bat.niveau > 0 && bat.typeEffet === "prod_" + res.key) batH += bat.valeurEffet * bat.niveau;
+});
+const bonusPct = getBonusRechRessource(res.key);
+const totalH = Math.round((baseH + batH) * (1 + bonusPct / 100) * 10) / 10;
+const totalJ = Math.round(totalH * 24);
+const tr = document.createElement("tr");
+const tdNom = document.createElement("td"); tdNom.textContent = res.label;
+const tdBase = document.createElement("td"); tdBase.textContent = "+" + baseH + " / h";
+const tdBat = document.createElement("td"); tdBat.textContent = "+" + batH + " / h";
+const tdRech = document.createElement("td"); tdRech.textContent = "+" + bonusPct + " %";
+const tdTotH = document.createElement("td"); tdTotH.className = "yield-total"; tdTotH.textContent = "+" + totalH + " / h";
+const tdTotJ = document.createElement("td"); tdTotJ.className = "yield-total"; tdTotJ.textContent = "+" + totalJ + " / jour";
+tr.appendChild(tdNom); tr.appendChild(tdBase); tr.appendChild(tdBat); tr.appendChild(tdRech); tr.appendChild(tdTotH); tr.appendChild(tdTotJ);
+tbody.appendChild(tr);
+});
 }
-
 // CALCUL DES DURÉES OGAME & FILES DE PRODUCTION (PAR QUARTIER ACTIF)
 function getMaxFileBatiments() {
-    return 1 + Math.floor(getRechLevel("rech_planification") / 2);
+return 1 + Math.floor(getRechLevel("rech_planification") / 2);
 }
-
 function getNiveauPlanifieBatiment(categorie, id) {
-    const ctx = getActiveQuartierContext();
-    const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilitaires;
-    const bat = liste.find(function(b) { return b.id === id; });
-    const baseNiv = bat ? bat.niveau : 0;
-    const enFile = (ctx.filesProduction && Array.isArray(ctx.filesProduction.batiments))
-        ? ctx.filesProduction.batiments.filter(function(x) { return x.categorie === categorie && x.id === id; }).length
-        : 0;
-    return baseNiv + enFile;
+const ctx = getActiveQuartierContext();
+const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilitaires;
+const bat = liste.find(function(b) { return b.id === id; });
+const baseNiv = bat ? bat.niveau : 0;
+const enFile = (ctx.filesProduction && Array.isArray(ctx.filesProduction.batiments))
+? ctx.filesProduction.batiments.filter(function(x) { return x.categorie === categorie && x.id === id; }).length
+: 0;
+return baseNiv + enFile;
 }
-
 function getDureeBatimentSec(bat, categorie) {
-    const base = Math.max(5, Math.round((bat.coutMetaux + (bat.coutMetauxRares || 0) * 2) / 12));
-    const qgLvl = getBatCivilLevel("qg");
-    const grueLvl = (categorie === "civil") ? getBatCivilLevel("grue") : 0;
-    const facteur = Math.pow(0.95, qgLvl) * Math.pow(0.75, grueLvl);
-    return Math.max(3, Math.round(base * facteur));
+const base = Math.max(5, Math.round((bat.coutMetaux + (bat.coutMetauxRares || 0) * 2) / 12));
+const qgLvl = getBatCivilLevel("qg");
+const grueLvl = (categorie === "civil") ? getBatCivilLevel("grue") : 0;
+const facteur = Math.pow(0.95, qgLvl) * Math.pow(0.75, grueLvl);
+return Math.max(3, Math.round(base * facteur));
 }
-
 function getDureeRechercheSec(cout) {
-    const base = Math.max(6, Math.round((cout.metaux + (cout.metauxRares || 0) * 2) / 10));
-    const biblioLvl = getBatCivilLevel("bibliotheque");
-    const facteur = Math.pow(0.9, biblioLvl);
-    return Math.max(3, Math.round(base * facteur));
+const base = Math.max(6, Math.round((cout.metaux + (cout.metauxRares || 0) * 2) / 10));
+const biblioLvl = getBatCivilLevel("bibliotheque");
+const facteur = Math.pow(0.9, biblioLvl);
+return Math.max(3, Math.round(base * facteur));
 }
-
 function getDureeUnitaireSec(type, item, cout) {
-    const base = Math.max(4, Math.round(((cout.nourriture || 0) * 0.5 + (cout.metaux || 0) + (cout.metauxRares || 0) * 2) / 15));
-    let facteur = 1.0;
-    if (type === "sol") {
-        facteur = Math.pow(0.9, getBatMilLevel("centre_entrainement")) * Math.pow(0.8, getRechLevel("rech_engage"));
-    } else if (type === "vehicule") {
-        facteur = Math.pow(0.9, getBatMilLevel("hangars")) * Math.pow(0.9, getRechLevel("rech_travail"));
-    } else if (type === "defense") {
-        facteur = Math.pow(0.9, getBatMilLevel("bunker"));
-    }
-    return Math.max(2, Math.round(base * facteur));
+const base = Math.max(4, Math.round(((cout.nourriture || 0) * 0.5 + (cout.metaux || 0) + (cout.metauxRares || 0) * 2) / 15));
+let facteur = 1.0;
+if (type === "sol") {
+facteur = Math.pow(0.9, getBatMilLevel("centre_entrainement")) * Math.pow(0.8, getRechLevel("rech_engage"));
+} else if (type === "vehicule") {
+facteur = Math.pow(0.9, getBatMilLevel("hangars")) * Math.pow(0.9, getRechLevel("rech_travail"));
+} else if (type === "defense") {
+facteur = Math.pow(0.9, getBatMilLevel("bunker"));
 }
-
+return Math.max(2, Math.round(base * facteur));
+}
 function traiterFilesPourZone(zone, now) {
-    if (!zone.filesProduction) zone.filesProduction = { batiments: [], armee: null, defense: null };
-    const fp = zone.filesProduction;
-    let modifie = false;
-
-    if (Array.isArray(fp.batiments) && fp.batiments.length > 0) {
-        const actif = fp.batiments[0];
-        if (now >= actif.finTimestamp) {
-            const liste = (actif.categorie === "civil") ? zone.batimentsCivils : zone.batimentsMilitaires;
-            const bat = liste.find(function(b) { return b.id === actif.id; });
-            if (bat) {
-                bat.niveau++;
-                const mult = bat.multCout || 1.6;
-                bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
-                if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
-            }
-            fp.batiments.shift();
-            if (fp.batiments.length > 0) {
-                fp.batiments[0].debutTimestamp = now;
-                fp.batiments[0].finTimestamp = now + (fp.batiments[0].dureeSec * 1000);
-            }
-            modifie = true;
-        }
-    }
-
-    if (fp.armee) {
-        while (fp.armee && now >= fp.armee.finUniteTimestamp) {
-            const liste = (fp.armee.type === "sol") ? zone.unitesSol : zone.vehicules;
-            const obj = liste.find(function(x) { return x.id === fp.armee.id; });
-            if (obj) obj.quantite += 1;
-            fp.armee.restants -= 1;
-            modifie = true;
-            if (fp.armee.restants <= 0) {
-                fp.armee = null;
-            } else {
-                fp.armee.finUniteTimestamp += fp.armee.dureeUniteSec * 1000;
-            }
-        }
-    }
-
-    if (fp.defense) {
-        while (fp.defense && now >= fp.defense.finUniteTimestamp) {
-            const defObj = zone.defenses.find(function(x) { return x.id === fp.defense.id; });
-            if (defObj) defObj.quantite += 1;
-            fp.defense.restants -= 1;
-            modifie = true;
-            if (fp.defense.restants <= 0) {
-                fp.defense = null;
-            } else {
-                fp.defense.finUniteTimestamp += fp.defense.dureeUniteSec * 1000;
-            }
-        }
-    }
-
-    return modifie;
+if (!zone.filesProduction) zone.filesProduction = { batiments: [], armee: null, defense: null };
+const fp = zone.filesProduction;
+let modifie = false;
+if (Array.isArray(fp.batiments) && fp.batiments.length > 0) {
+const actif = fp.batiments[0];
+if (now >= actif.finTimestamp) {
+const liste = (actif.categorie === "civil") ? zone.batimentsCivils : zone.batimentsMilitaires;
+const bat = liste.find(function(b) { return b.id === actif.id; });
+if (bat) {
+bat.niveau++;
+const mult = bat.multCout || 1.6;
+bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
+if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
 }
-
+fp.batiments.shift();
+if (fp.batiments.length > 0) {
+fp.batiments[0].debutTimestamp = now;
+fp.batiments[0].finTimestamp = now + (fp.batiments[0].dureeSec * 1000);
+}
+modifie = true;
+}
+}
+if (fp.armee) {
+while (fp.armee && now >= fp.armee.finUniteTimestamp) {
+const liste = (fp.armee.type === "sol") ? zone.unitesSol : zone.vehicules;
+const obj = liste.find(function(x) { return x.id === fp.armee.id; });
+if (obj) obj.quantite += 1;
+fp.armee.restants -= 1;
+modifie = true;
+if (fp.armee.restants <= 0) {
+fp.armee = null;
+} else {
+fp.armee.finUniteTimestamp += fp.armee.dureeUniteSec * 1000;
+}
+}
+}
+if (fp.defense) {
+while (fp.defense && now >= fp.defense.finUniteTimestamp) {
+const defObj = zone.defenses.find(function(x) { return x.id === fp.defense.id; });
+if (defObj) defObj.quantite += 1;
+fp.defense.restants -= 1;
+modifie = true;
+if (fp.defense.restants <= 0) {
+fp.defense = null;
+} else {
+fp.defense.finUniteTimestamp += fp.defense.dureeUniteSec * 1000;
+}
+}
+}
+return modifie;
+}
 function traiterFilesProductionTempsReel() {
-    if (!gameState.filesProduction) gameState.filesProduction = { batiments: [], recherche: null, armee: null, defense: null };
-    const now = Date.now();
-    let modifie = traiterFilesPourZone(gameState, now);
-
-    (gameState.colonies || []).forEach(function(col) {
-        if (traiterFilesPourZone(col, now)) modifie = true;
-    });
-
-    const fp = gameState.filesProduction;
-    if (fp.recherche && now >= fp.recherche.finTimestamp) {
-        const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
-        if (rech) {
-            rech.niveau++;
-            rech.coutMetaux = Math.floor(rech.coutMetaux * 1.65);
-            rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * 1.55);
-        }
-        fp.recherche = null;
-        modifie = true;
-    }
-
-    if (modifie) {
-        saveCurrentPlayerState();
-        renderTout();
-    } else {
-        renderFilesProductionUI();
-    }
+if (!gameState.filesProduction) gameState.filesProduction = { batiments: [], recherche: null, armee: null, defense: null };
+const now = Date.now();
+let modifie = traiterFilesPourZone(gameState, now);
+(gameState.colonies || []).forEach(function(col) {
+if (traiterFilesPourZone(col, now)) modifie = true;
+});
+const fp = gameState.filesProduction;
+if (fp.recherche && now >= fp.recherche.finTimestamp) {
+const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
+if (rech) {
+rech.niveau++;
+rech.coutMetaux = Math.floor(rech.coutMetaux * 1.65);
+rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * 1.55);
 }
-
+fp.recherche = null;
+modifie = true;
+}
+if (modifie) {
+saveCurrentPlayerState();
+renderTout();
+} else {
+renderFilesProductionUI();
+}
+}
 function annulerChantierBatiment(idx) {
-    const ctx = getActiveQuartierContext();
-    const fp = ctx.filesProduction;
-    if (!fp || !fp.batiments[idx]) return;
-    const item = fp.batiments[idx];
-    ctx.ressources.metaux += item.coutMetaux;
-    ctx.ressources.metauxRares += item.coutMetauxRares;
-    fp.batiments.splice(idx, 1);
-    if (idx === 0 && fp.batiments.length > 0) {
-        const now = Date.now();
-        fp.batiments[0].debutTimestamp = now;
-        fp.batiments[0].finTimestamp = now + (fp.batiments[0].dureeSec * 1000);
-    }
-    saveCurrentPlayerState();
-    renderTout();
+const ctx = getActiveQuartierContext();
+const fp = ctx.filesProduction;
+if (!fp || !fp.batiments[idx]) return;
+const item = fp.batiments[idx];
+ctx.ressources.metaux += item.coutMetaux;
+ctx.ressources.metauxRares += item.coutMetauxRares;
+fp.batiments.splice(idx, 1);
+if (idx === 0 && fp.batiments.length > 0) {
+const now = Date.now();
+fp.batiments[0].debutTimestamp = now;
+fp.batiments[0].finTimestamp = now + (fp.batiments[0].dureeSec * 1000);
 }
-
+saveCurrentPlayerState();
+renderTout();
+}
 function annulerRechercheEnCours() {
-    const ctx = getActiveQuartierContext();
-    const fp = gameState.filesProduction;
-    if (!fp || !fp.recherche) return;
-    ctx.ressources.metaux += fp.recherche.coutMetaux;
-    ctx.ressources.metauxRares += fp.recherche.coutMetauxRares;
-    fp.recherche = null;
-    saveCurrentPlayerState();
-    renderTout();
+const ctx = getActiveQuartierContext();
+const fp = gameState.filesProduction;
+if (!fp || !fp.recherche) return;
+ctx.ressources.metaux += fp.recherche.coutMetaux;
+ctx.ressources.metauxRares += fp.recherche.coutMetauxRares;
+fp.recherche = null;
+saveCurrentPlayerState();
+renderTout();
 }
-
 function renderFilesProductionUI() {
-    const ctx = getActiveQuartierContext();
-    const fpZone = ctx.filesProduction || { batiments: [], armee: null, defense: null };
-    const rechGlobale = (gameState.filesProduction && gameState.filesProduction.recherche) ? gameState.filesProduction.recherche : null;
-    const now = Date.now();
-    const maxFile = getMaxFileBatiments();
-
-    const capCiv = document.getElementById("build-queue-cap-civ");
-    const capMil = document.getElementById("build-queue-cap-mil");
-    if (capCiv) capCiv.textContent = fpZone.batiments.length + " / " + maxFile;
-    if (capMil) capMil.textContent = fpZone.batiments.length + " / " + maxFile;
-
-    function remplirChantierBat(contId) {
-        const cont = document.getElementById(contId);
-        if (!cont) return;
-        cont.innerHTML = "";
-        if (fpZone.batiments.length === 0) return;
-
-        const box = document.createElement("div");
-        box.className = "logistics-summary";
-        const titre = document.createElement("strong");
-        titre.style.color = "#fbbf24";
-        titre.textContent = "Chantier Bâtiments (" + fpZone.batiments.length + " / " + maxFile + ") :";
-        box.appendChild(titre);
-
-        fpZone.batiments.forEach(function(b, i) {
-            const reste = (i === 0)
+const ctx = getActiveQuartierContext();
+const fpZone = ctx.filesProduction || { batiments: [], armee: null, defense: null };
+const rechGlobale = (gameState.filesProduction && gameState.filesProduction.recherche) ? gameState.filesProduction.recherche : null;
+const now = Date.now();
+const maxFile = getMaxFileBatiments();
+const capCiv = document.getElementById("build-queue-cap-civ");
+const capMil = document.getElementById("build-queue-cap-mil");
+if (capCiv) capCiv.textContent = fpZone.batiments.length + " / " + maxFile;
+if (capMil) capMil.textContent = fpZone.batiments.length + " / " + maxFile;
+function remplirChantierBat(contId) {
+const cont = document.getElementById(contId);
+if (!cont) return;
+cont.innerHTML = "";
+if (fpZone.batiments.length === 0) return;
+const box = document.createElement("div");
+box.className = "logistics-summary";
+const titre = document.createElement("strong");
+titre.style.color = "#fbbf24";
+titre.textContent = "Chantier Bâtiments (" + fpZone.batiments.length + " / " + maxFile + ") :";
+box.appendChild(titre);
+fpZone.batiments.forEach(function(b, i) {
+const reste = (i === 0)
 ? formatDureeSecondes(Math.ceil((b.finTimestamp - now) / 1000))
 : ("En attente (" + formatDureeSecondes(b.dureeSec) + ")");
 const row = document.createElement("div");
@@ -756,7 +730,6 @@ tr.phase = "Retour";
 } else if (tr.type === "reclamer") {
 const libre = estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier);
 if (libre) {
-// Zone libre : le Convoi exceptionnel est consommé (disparaît) et un nouveau quartier complet est créé !
 const numCol = (gameState.colonies || []).length + 1;
 const nouvelleCol = createDefaultColonyState(
 tr.cible.pays,
@@ -772,7 +745,6 @@ ajouterRapportCourrier(
 );
 return;
 } else {
-// Zone déjà prise entre-temps : le Convoi exceptionnel fait demi-tour et rentre à la maison !
 tr.phase = "Retour (Zone occupée)";
 tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
 ajouterRapportCourrier(
@@ -967,8 +939,37 @@ const totalH = (baseH + batH) * (1 + bonusPct / 100);
 zone.ressources[resKey] += totalH / 3600;
 });
 }
+function rattraperTempsHorsLigne() {
+if (!currentAccountEmail || !gameState) return;
+const now = Date.now();
+const dernierTick = gameState.lastTickTimestamp || now;
+const secEcoulees = Math.floor((now - dernierTick) / 1000);
+if (secEcoulees > 2) {
+function crediterProductionAbsence(zone, secondes) {
+if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
+Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
+const baseH = zone.productionBaseHoraire[resKey];
+let batH = 0;
+(zone.batimentsCivils || []).forEach(function(bat) {
+if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += bat.valeurEffet * bat.niveau;
+});
+const bonusPct = getBonusRechRessource(resKey);
+const totalH = (baseH + batH) * (1 + bonusPct / 100);
+zone.ressources[resKey] += (totalH / 3600) * secondes;
+});
+}
+crediterProductionAbsence(gameState, secEcoulees);
+(gameState.colonies || []).forEach(function(col) {
+crediterProductionAbsence(col, secEcoulees);
+});
+traiterFilesProductionTempsReel();
+traiterDeplacementsTempsReel();
+}
+gameState.lastTickTimestamp = now;
+}
 setInterval(function() {
 if (!currentAccountEmail) return;
+gameState.lastTickTimestamp = Date.now();
 produireRessourcesPourZone(gameState);
 (gameState.colonies || []).forEach(function(col) {
 produireRessourcesPourZone(col);
@@ -1064,7 +1065,8 @@ function updateUI() {
     const penaliteRestante = getTempsRestantPenalite10H();
     const locEl = document.getElementById("player-location");
     if (locEl) {
-        const prefixZone = ctx.estPrincipal ? "QG Principal : " : ("Colonie : " + ctx.nom + " — ");
+        const nomCustomQG = j.nomCamp ? (j.nomCamp + " — ") : "";
+        const prefixZone = ctx.estPrincipal ? ("QG Principal : " + nomCustomQG) : ("Colonie : " + ctx.nom + " — ");
         if (penaliteRestante) {
             locEl.textContent = prefixZone + ctx.pays + " - " + ctx.ville + " - Quartier #" + ctx.quartier + " [Pénalité installation : " + penaliteRestante + "]";
             locEl.style.color = "#f87171";
@@ -1178,11 +1180,11 @@ function executerEchangeMarche() {
     if (!calc || calc.qty <= 0) { alert("Entrez une quantité valide et deux ressources différentes !"); return; }
     if (calc.net <= 0) { alert("La quantité cédée est trop faible pour obtenir au moins 1 unité après taxe !"); return; }
     if (ctx.ressources[calc.resSell] < calc.qty) {
-        alert("Vous n'avez pas assez de " + nomsRessourcesMarche[calc.resSell] + " sur ce quartier !");
-        return;
-    }
+    alert("Vous n'avez pas assez de " + nomsRessourcesMarche[calc.resSell] + " sur ce quartier !");
+    return;
+}
 
-    ctx.ressources[calc.resSell] -= calc.qty;
+ctx.ressources[calc.resSell] -= calc.qty;
 ctx.ressources[calc.resBuy] += calc.net;
 saveCurrentPlayerState();
 updateUI();
@@ -1398,7 +1400,9 @@ finTimestamp: now + (dureeSec * 1000)
 saveCurrentPlayerState();
 renderTout();
 }
-// SYSTÈME DE COURRIER (RAPPORTS, MESSAGES, INVITATION BANDE, ÉCHANGE 5%/10%, PAIX & ALLIANCE)
+// SYSTÈME DE COURRIER (RAPPORTS, MESSAGES, AMIS, INVITATION BANDE, ÉCHANGE 5%/10%, PAIX & ALLIANCE)
+let destinatairePonctuelCarte = null;
+
 function ajouterRapportCourrier(sujet, contenu) {
     if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
     gameState.courrier.unshift({
@@ -1476,29 +1480,57 @@ function switchMailTab(tab) {
     }
 }
 
+function ouvrirMessageDirectJoueur(email, pseudo) {
+    if (!email || email === currentAccountEmail) return;
+    destinatairePonctuelCarte = { email: email, pseudo: pseudo };
+    const navMail = document.getElementById("nav-courrier");
+    showSection("courrier", navMail);
+    switchMailTab("ecrire");
+    const sel = document.getElementById("mail-to-select");
+    if (sel) sel.value = email;
+    document.getElementById("mail-type-select").value = "message";
+    onMailTypeChange();
+    const inpSub = document.getElementById("mail-subject-input");
+    if (inpSub) inpSub.focus();
+}
+
 function remplirDestinatairesCourrier() {
     const sel = document.getElementById("mail-to-select");
     if (!sel) return;
-    const ancienVal = sel.value;
+    const ancienVal = destinatairePonctuelCarte ? destinatairePonctuelCarte.email : sel.value;
     sel.innerHTML = "";
     const accounts = getAllAccounts();
+    const mesAmis = Array.isArray(gameState.amis) ? gameState.amis : [];
+    const maBandeId = (gameState.bande && gameState.bande.id) ? gameState.bande.id : null;
     let count = 0;
+
     Object.keys(accounts).forEach(function(email) {
-        if (email !== currentAccountEmail && accounts[email].personnageCree && accounts[email].gameState) {
-            const j = accounts[email].gameState.joueur;
-            const bTag = accounts[email].gameState.bande ? (" [" + accounts[email].gameState.bande.tag + "]") : "";
-            const opt = document.createElement("option");
-            opt.value = email;
-            opt.textContent = j.pseudo + bTag + " (" + j.pays + " - " + j.ville + " #" + j.quartier + ")";
-            if (email === ancienVal) opt.selected = true;
-            sel.appendChild(opt);
-            count++;
-        }
+        if (email === currentAccountEmail || !accounts[email].personnageCree || !accounts[email].gameState) return;
+        const st = accounts[email].gameState;
+        const memeBande = (maBandeId && st.bande && st.bande.id === maBandeId);
+        const estAmi = (mesAmis.indexOf(email) !== -1);
+        const estPonctuel = (destinatairePonctuelCarte && destinatairePonctuelCarte.email === email);
+
+        if (!memeBande && !estAmi && !estPonctuel) return;
+
+        const j = st.joueur;
+        let badgeRel = " [Contact Carte]";
+        if (memeBande && estAmi) badgeRel = " [Bande & Ami]";
+        else if (memeBande) badgeRel = " [Ma Bande]";
+        else if (estAmi) badgeRel = " [Ami]";
+
+        const opt = document.createElement("option");
+        opt.value = email;
+        opt.textContent = j.pseudo + badgeRel + " (" + j.pays + " - " + j.ville + " #" + j.quartier + ")";
+        if (email === ancienVal) opt.selected = true;
+        sel.appendChild(opt);
+        count++;
     });
+
     if (count === 0) {
         const opt = document.createElement("option");
         opt.value = "";
-        opt.textContent = "Aucun autre joueur inscrit sur ce navigateur pour le moment";
+        opt.textContent = "Aucun membre de Bande ni Ami disponible (utilisez ✉️ Message ou 🤝 Ami sur la Carte)";
         sel.appendChild(opt);
     }
 }
@@ -1578,248 +1610,253 @@ function envoyerMessageJoueur() {
             contenu: (texte ? texte + "\n\n" : "") +
                 "PROPOSITION D'ÉCHANGE (Taxe " + calc.taxePct + " %) :\n" +
                 "- " + gameState.joueur.pseudo + " offre : " + calc.giveQty + " " + nomsRessourcesMarche[calc.giveRes] + " (Vous recevrez " + calc.netPourDest + " net)\n" +
-                "- En échange de : " + calc.wantQty + " " + nomsRessourcesMarche[calc.wantRes] + " (Il recevra " + calc.netPourVous + " net)",
-            date: new Date().toLocaleString("fr-FR"),
-            lu: false
-        });
-    } else {
-        if (!texte) { alert("Veuillez écrire un message !"); return; }
-        destState.courrier.unshift({
-            id: "msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-            categorie: "joueur",
-            sousType: "message",
-            expediteur: gameState.joueur.pseudo,
-            expediteurEmail: currentAccountEmail,
-            sujet: sujet,
-            contenu: texte,
-            date: new Date().toLocaleString("fr-FR"),
-            lu: false
-        });
-    }
-
-            accounts[destEmail].gameState = destState;
-    const dernierMsg = destState.courrier[0];
-    if (dernierMsg && typeof cloudPosterCourrierDirect === "function") {
-        cloudPosterCourrierDirect(destEmail, dernierMsg);
-    }
-    saveAllAccounts(accounts);
-    saveCurrentPlayerState();
-
-    document.getElementById("mail-subject-input").value = "";
-    document.getElementById("mail-body-input").value = "";
-    document.getElementById("mail-type-select").value = "message";
-    onMailTypeChange();
-    updateUI();
-    alert("Envoi effectué à " + destState.joueur.pseudo + " !");
-    switchMailTab("joueurs");
-    renderCourrier();
-}
-
-function repondreInvitationBande(msgId, accepter) {
-const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
-if (!msg || msg.statutAction !== "en_attente") return;
-const accounts = getAllAccounts();
-const expCompte = accounts[msg.expediteurEmail];
-if (accepter) {
-if (gameState.bande) {
-alert("Vous faites déjà partie d'une Bande (" + gameState.bande.nom + "). Quittez-la d'abord !");
-return;
-}
-gameState.bande = {
-id: msg.bandeData.id,
-nom: msg.bandeData.nom,
-tag: msg.bandeData.tag,
-role: "Membre"
-};
-if (typeof getAllBandes === "function") {
-const bandes = getAllBandes();
-if (bandes[msg.bandeData.id]) {
-bandes[msg.bandeData.id].membres.push({ email: currentAccountEmail, pseudo: gameState.joueur.pseudo, rangId: "membre" });
-saveAllBandes(bandes);
-}
-}
-msg.statutAction = "accepte";
-msg.lu = true;
-if (expCompte && expCompte.gameState) {
-if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-expCompte.gameState.courrier.unshift({
-id: "rep_inv_" + Date.now(),
-categorie: "joueur",
-expediteur: gameState.joueur.pseudo,
-sujet: "Invitation Bande acceptée !",
-contenu: gameState.joueur.pseudo + " a rejoint votre Bande " + msg.bandeData.nom + " [" + msg.bandeData.tag + "] !",
+"- En échange de : " + calc.wantQty + " " + nomsRessourcesMarche[calc.wantRes] + " (Il recevra " + calc.netPourVous + " net)",
 date: new Date().toLocaleString("fr-FR"),
 lu: false
 });
-saveAllAccounts(accounts);
-}
-alert("Bienvenue dans la Bande " + msg.bandeData.nom + " [" + msg.bandeData.tag + "] !");
 } else {
-msg.statutAction = "refuse";
-msg.lu = true;
-if (expCompte && expCompte.gameState) {
-if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-expCompte.gameState.courrier.unshift({
-id: "rep_inv_" + Date.now(),
+if (!texte) { alert("Veuillez écrire un message !"); return; }
+destState.courrier.unshift({
+id: "msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
 categorie: "joueur",
+sousType: "message",
 expediteur: gameState.joueur.pseudo,
-sujet: "Invitation Bande refusée",
-contenu: gameState.joueur.pseudo + " a décliné votre invitation dans la Bande.",
+expediteurEmail: currentAccountEmail,
+sujet: sujet,
+contenu: texte,
 date: new Date().toLocaleString("fr-FR"),
 lu: false
 });
+}
+accounts[destEmail].gameState = destState;
+const dernierMsg = destState.courrier[0];
+if (dernierMsg && typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(destEmail, dernierMsg);
+}
 saveAllAccounts(accounts);
-}
-alert("Invitation refusée.");
-}
 saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-}
-function repondrePropositionEchange(msgId, action) {
-const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
-if (!msg || msg.statutAction !== "en_attente" || !msg.tradeData) return;
-const ctx = getActiveQuartierContext();
-const td = msg.tradeData;
-const accounts = getAllAccounts();
-const expCompte = accounts[msg.expediteurEmail];
-if (action === "accepter") {
-if (ctx.ressources[td.wantRes] < td.wantQty) {
-alert("Vous n'avez pas assez de " + nomsRessourcesMarche[td.wantRes] + " (" + td.wantQty + " requis) sur ce quartier pour accepter cet échange !");
-return;
-}
-const memeBande = (expCompte && expCompte.gameState) ? sontDansMemeBande(gameState, expCompte.gameState) : false;
-const taxePct = memeBande ? 5 : 10;
-const netPourVous = Math.floor(td.giveQty * (1 - taxePct / 100));
-const netPourExp = Math.floor(td.wantQty * (1 - taxePct / 100));
-ctx.ressources[td.wantRes] -= td.wantQty;
-ctx.ressources[td.giveRes] += netPourVous;
-if (expCompte && expCompte.gameState) {
-expCompte.gameState.ressources[td.wantRes] += netPourExp;
-if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-expCompte.gameState.courrier.unshift({
-id: "rep_trd_" + Date.now(),
-categorie: "joueur",
-expediteur: gameState.joueur.pseudo,
-sujet: "Échange accepté !",
-contenu: gameState.joueur.pseudo + " a accepté votre échange ! Vous avez reçu +" + netPourExp + " " + nomsRessourcesMarche[td.wantRes] + " (taxe " + taxePct + " % déduite).",
-date: new Date().toLocaleString("fr-FR"),
-lu: false
-});
-saveAllAccounts(accounts);
-}
-msg.statutAction = "accepte";
-msg.lu = true;
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-alert("Échange conclu ! Vous avez reçu +" + netPourVous + " " + nomsRessourcesMarche[td.giveRes] + " (taxe " + taxePct + " % déduite).");
-return;
-}
-if (expCompte && expCompte.gameState) {
-expCompte.gameState.ressources[td.giveRes] += td.giveQty;
-if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-expCompte.gameState.courrier.unshift({
-id: "rep_trd_" + Date.now(),
-categorie: "joueur",
-expediteur: gameState.joueur.pseudo,
-sujet: action === "contre" ? "Contre-proposition d'échange en cours" : "Proposition d'échange refusée",
-contenu: gameState.joueur.pseudo + (action === "contre" ? " prépare une contre-proposition." : " a refusé votre échange.") + " Vos " + td.giveQty + " " + nomsRessourcesMarche[td.giveRes] + " vous ont été restitués.",
-date: new Date().toLocaleString("fr-FR"),
-lu: false
-});
-saveAllAccounts(accounts);
-}
-msg.statutAction = (action === "contre") ? "contre_propose" : "refuse";
-msg.lu = true;
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-if (action === "contre") {
-switchMailTab("ecrire");
-const sel = document.getElementById("mail-to-select");
-if (sel) sel.value = msg.expediteurEmail;
-document.getElementById("mail-type-select").value = "echange";
-onMailTypeChange();
-document.getElementById("mail-trade-give-res").value = td.wantRes;
-document.getElementById("mail-trade-give-qty").value = String(td.wantQty);
-document.getElementById("mail-trade-want-res").value = td.giveRes;
-document.getElementById("mail-trade-want-qty").value = String(td.giveQty);
-document.getElementById("mail-subject-input").value = "Contre-proposition : " + msg.sujet;
-recalculerApercuTrocJoueur();
-} else {
-alert("Proposition d'échange refusée (les ressources ont été restituées à l'expéditeur).");
-}
-}
-function marquerToutCourrierLu() {
-(gameState.courrier || []).forEach(function(m) { m.lu = true; });
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-}
-function supprimerMessageCourrier(msgId) {
-gameState.courrier = (gameState.courrier || []).filter(function(m) { return m.id !== msgId; });
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-}
-function repondreMessageJoueur(email, pseudo, ancienSujet) {
-switchMailTab("ecrire");
-const sel = document.getElementById("mail-to-select");
-if (sel) sel.value = email;
+destinatairePonctuelCarte = null;
+document.getElementById("mail-subject-input").value = "";
+document.getElementById("mail-body-input").value = "";
 document.getElementById("mail-type-select").value = "message";
 onMailTypeChange();
-document.getElementById("mail-subject-input").value = "Re: " + ancienSujet;
-}
-function renderListeMessagesPanel(liste, containerId, estMsgJoueur) {
-const cont = document.getElementById(containerId);
-if (!cont) return;
-cont.innerHTML = "";
-if (liste.length === 0) {
-const p = document.createElement("p");
-p.style.color = "#a8a29e";
-p.textContent = estMsgJoueur ? "Aucun message, invitation ou proposition d'échange reçu." : "Aucun rapport enregistré.";
-cont.appendChild(p);
-return;
-}
-liste.forEach(function(m) {
-const card = document.createElement("div");
-card.className = "logistics-summary";
-card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
-const header = document.createElement("div");
-header.style.display = "flex";
-header.style.justifyContent = "space-between";
-header.style.alignItems = "center";
-header.style.flexWrap = "wrap";
-header.style.gap = "8px";
-const title = document.createElement("strong");
-title.style.color = m.lu ? "#d6d3d1" : "#fbbf24";
-title.textContent = (m.lu ? "" : "[NOUVEAU] ") + m.sujet + " — De : " + m.expediteur + " (" + m.date + ")";
-const btns = document.createElement("div");
-btns.style.display = "flex";
-btns.style.gap = "6px";
-if (!m.lu) {
-const btnLu = document.createElement("button");
-btnLu.textContent = "Lu";
-btnLu.style.padding = "4px 8px";
-btnLu.style.background = "#292524";
-btnLu.style.color = "#4ade80";
-btnLu.style.border = "1px solid #22c55e";
-btnLu.style.borderRadius = "4px";
-btnLu.style.cursor = "pointer";
-btnLu.onclick = function() {
-m.lu = true;
-saveCurrentPlayerState();
-renderCourrier();
 updateUI();
-};
-btns.appendChild(btnLu);
+alert("Envoi effectué à " + destState.joueur.pseudo + " !");
+switchMailTab("joueurs");
+renderCourrier();
 }
-if (estMsgJoueur && m.expediteurEmail) {
-const btnRep = document.createElement("button");
-btnRep.textContent = "Répondre";
-btnRep.style.padding = "4px 8px";
-btnRep.style.background = "#d97706";
+function repondreInvitationBande(msgId, accepter) {
+    const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
+    if (!msg || msg.statutAction !== "en_attente") return;
+    const accounts = getAllAccounts();
+    const expCompte = accounts[msg.expediteurEmail];
+    if (accepter) {
+        if (gameState.bande) {
+            alert("Vous faites déjà partie d'une Bande (" + gameState.bande.nom + "). Quittez-la d'abord !");
+            return;
+        }
+        gameState.bande = {
+            id: msg.bandeData.id,
+            nom: msg.bandeData.nom,
+            tag: msg.bandeData.tag,
+            role: "Membre"
+        };
+        if (typeof getAllBandes === "function") {
+            const bandes = getAllBandes();
+            if (bandes[msg.bandeData.id]) {
+                bandes[msg.bandeData.id].membres.push({ email: currentAccountEmail, pseudo: gameState.joueur.pseudo, rangId: "membre" });
+                saveAllBandes(bandes);
+            }
+        }
+        msg.statutAction = "accepte";
+        msg.lu = true;
+        if (expCompte && expCompte.gameState) {
+            if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
+            const repMsg = {
+                id: "rep_inv_" + Date.now(),
+                categorie: "joueur",
+                expediteur: gameState.joueur.pseudo,
+                sujet: "Invitation Bande acceptée !",
+                contenu: gameState.joueur.pseudo + " a rejoint votre Bande " + msg.bandeData.nom + " [" + msg.bandeData.tag + "] !",
+                date: new Date().toLocaleString("fr-FR"),
+                lu: false
+            };
+            expCompte.gameState.courrier.unshift(repMsg);
+            if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
+            saveAllAccounts(accounts);
+        }
+        alert("Bienvenue dans la Bande " + msg.bandeData.nom + " [" + msg.bandeData.tag + "] !");
+    } else {
+        msg.statutAction = "refuse";
+        msg.lu = true;
+        if (expCompte && expCompte.gameState) {
+            if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
+            const repMsg = {
+                id: "rep_inv_" + Date.now(),
+                categorie: "joueur",
+                expediteur: gameState.joueur.pseudo,
+                sujet: "Invitation Bande refusée",
+                contenu: gameState.joueur.pseudo + " a décliné votre invitation dans la Bande.",
+                date: new Date().toLocaleString("fr-FR"),
+                lu: false
+            };
+            expCompte.gameState.courrier.unshift(repMsg);
+            if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
+            saveAllAccounts(accounts);
+        }
+        alert("Invitation refusée.");
+    }
+    saveCurrentPlayerState();
+    renderCourrier();
+    updateUI();
+}
+
+function repondrePropositionEchange(msgId, action) {
+    const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
+    if (!msg || msg.statutAction !== "en_attente" || !msg.tradeData) return;
+    const ctx = getActiveQuartierContext();
+    const td = msg.tradeData;
+    const accounts = getAllAccounts();
+    const expCompte = accounts[msg.expediteurEmail];
+    if (action === "accepter") {
+        if (ctx.ressources[td.wantRes] < td.wantQty) {
+            alert("Vous n'avez pas assez de " + nomsRessourcesMarche[td.wantRes] + " (" + td.wantQty + " requis) sur ce quartier pour accepter cet échange !");
+            return;
+        }
+        const memeBande = (expCompte && expCompte.gameState) ? sontDansMemeBande(gameState, expCompte.gameState) : false;
+        const taxePct = memeBande ? 5 : 10;
+        const netPourVous = Math.floor(td.giveQty * (1 - taxePct / 100));
+        const netPourExp = Math.floor(td.wantQty * (1 - taxePct / 100));
+        ctx.ressources[td.wantRes] -= td.wantQty;
+        ctx.ressources[td.giveRes] += netPourVous;
+        if (expCompte && expCompte.gameState) {
+            expCompte.gameState.ressources[td.wantRes] += netPourExp;
+            if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
+            const repMsg = {
+                id: "rep_trd_" + Date.now(),
+                categorie: "joueur",
+                expediteur: gameState.joueur.pseudo,
+                sujet: "Échange accepté !",
+                contenu: gameState.joueur.pseudo + " a accepté votre échange ! Vous avez reçu +" + netPourExp + " " + nomsRessourcesMarche[td.wantRes] + " (taxe " + taxePct + " % déduite).",
+                date: new Date().toLocaleString("fr-FR"),
+                lu: false
+            };
+            expCompte.gameState.courrier.unshift(repMsg);
+            if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
+            saveAllAccounts(accounts);
+        }
+        msg.statutAction = "accepte";
+        msg.lu = true;
+        saveCurrentPlayerState();
+        renderCourrier();
+        updateUI();
+        alert("Échange conclu ! Vous avez reçu +" + netPourVous + " " + nomsRessourcesMarche[td.giveRes] + " (taxe " + taxePct + " % déduite).");
+        return;
+    }
+    if (expCompte && expCompte.gameState) {
+        expCompte.gameState.ressources[td.giveRes] += td.giveQty;
+        if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
+        const repMsg = {
+            id: "rep_trd_" + Date.now(),
+            categorie: "joueur",
+            expediteur: gameState.joueur.pseudo,
+            sujet: action === "contre" ? "Contre-proposition d'échange en cours" : "Proposition d'échange refusée",
+            contenu: gameState.joueur.pseudo + (action === "contre" ? " prépare une contre-proposition." : " a refusé votre échange.") + " Vos " + td.giveQty + " " + nomsRessourcesMarche[td.giveRes] + " vous ont été restitués.",
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false
+        };
+        expCompte.gameState.courrier.unshift(repMsg);
+        if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
+        saveAllAccounts(accounts);
+    }
+    msg.statutAction = (action === "contre") ? "contre_propose" : "refuse";
+    msg.lu = true;
+    saveCurrentPlayerState();
+    renderCourrier();
+    updateUI();
+    if (action === "contre") {
+        ouvrirMessageDirectJoueur(msg.expediteurEmail, msg.expediteur);
+        document.getElementById("mail-type-select").value = "echange";
+        onMailTypeChange();
+        document.getElementById("mail-trade-give-res").value = td.wantRes;
+        document.getElementById("mail-trade-give-qty").value = String(td.wantQty);
+        document.getElementById("mail-trade-want-res").value = td.giveRes;
+        document.getElementById("mail-trade-want-qty").value = String(td.giveQty);
+        document.getElementById("mail-subject-input").value = "Contre-proposition : " + msg.sujet;
+        recalculerApercuTrocJoueur();
+    } else {
+        alert("Proposition d'échange refusée (les ressources ont été restituées à l'expéditeur).");
+    }
+}
+
+function marquerToutCourrierLu() {
+    (gameState.courrier || []).forEach(function(m) { m.lu = true; });
+    saveCurrentPlayerState();
+    renderCourrier();
+    updateUI();
+}
+
+function supprimerMessageCourrier(msgId) {
+    gameState.courrier = (gameState.courrier || []).filter(function(m) { return m.id !== msgId; });
+    saveCurrentPlayerState();
+    renderCourrier();
+    updateUI();
+}
+
+function repondreMessageJoueur(email, pseudo, ancienSujet) {
+    ouvrirMessageDirectJoueur(email, pseudo);
+    document.getElementById("mail-subject-input").value = "Re: " + ancienSujet;
+}
+
+function renderListeMessagesPanel(liste, containerId, estMsgJoueur) {
+    const cont = document.getElementById(containerId);
+    if (!cont) return;
+    cont.innerHTML = "";
+    if (liste.length === 0) {
+        const p = document.createElement("p");
+        p.style.color = "#a8a29e";
+        p.textContent = estMsgJoueur ? "Aucun message, invitation ou proposition d'échange reçu." : "Aucun rapport enregistré.";
+        cont.appendChild(p);
+        return;
+    }
+    liste.forEach(function(m) {
+        const card = document.createElement("div");
+        card.className = "logistics-summary";
+        card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
+        const header = document.createElement("div");
+        header.style.display = "flex";
+        header.style.justifyContent = "space-between";
+        header.style.alignItems = "center";
+        header.style.flexWrap = "wrap";
+        header.style.gap = "8px";
+        const title = document.createElement("strong");
+        title.style.color = m.lu ? "#d6d3d1" : "#fbbf24";
+        title.textContent = (m.lu ? "" : "[NOUVEAU] ") + m.sujet + " — De : " + m.expediteur + " (" + m.date + ")";
+        const btns = document.createElement("div");
+        btns.style.display = "flex";
+        btns.style.gap = "6px";
+        if (!m.lu) {
+            const btnLu = document.createElement("button");
+            btnLu.textContent = "Lu";
+            btnLu.style.padding = "4px 8px";
+            btnLu.style.background = "#292524";
+            btnLu.style.color = "#4ade80";
+            btnLu.style.border = "1px solid #22c55e";
+            btnLu.style.borderRadius = "4px";
+            btnLu.style.cursor = "pointer";
+            btnLu.onclick = function() {
+                m.lu = true;
+                saveCurrentPlayerState();
+                renderCourrier();
+                updateUI();
+            };
+            btns.appendChild(btnLu);
+        }
+        if (estMsgJoueur && m.expediteurEmail) {
+            const btnRep = document.createElement("button");
+            btnRep.textContent = "Répondre";
+            btnRep.style.padding = "4px 8px";
+            btnRep.style.background = "#d97706";
 btnRep.style.color = "#fff";
 btnRep.style.border = "none";
 btnRep.style.borderRadius = "4px";
@@ -1847,6 +1884,31 @@ body.style.color = "#e7e5e4";
 body.textContent = m.contenu;
 card.appendChild(header);
 card.appendChild(body);
+if (m.sousType === "demande_ami") {
+const actRow = document.createElement("div");
+actRow.style.display = "flex";
+actRow.style.gap = "8px";
+actRow.style.marginTop = "10px";
+if (m.statutAction === "en_attente") {
+const bAcc = document.createElement("button");
+bAcc.textContent = "🤝 Accepter l'ami";
+bAcc.style.padding = "6px 12px"; bAcc.style.background = "#16a34a"; bAcc.style.color = "#fff"; bAcc.style.border = "none"; bAcc.style.borderRadius = "5px"; bAcc.style.cursor = "pointer"; bAcc.style.fontWeight = "bold";
+bAcc.onclick = function() { repondreDemandeAmi(m.id, true); };
+const bRef = document.createElement("button");
+bRef.textContent = "Refuser";
+bRef.style.padding = "6px 12px"; bRef.style.background = "#dc2626"; bRef.style.color = "#fff"; bRef.style.border = "none"; bRef.style.borderRadius = "5px"; bRef.style.cursor = "pointer"; bRef.style.fontWeight = "bold";
+bRef.onclick = function() { repondreDemandeAmi(m.id, false); };
+actRow.appendChild(bAcc);
+actRow.appendChild(bRef);
+} else {
+const st = document.createElement("span");
+st.style.color = m.statutAction === "accepte" ? "#4ade80" : "#f87171";
+st.style.fontWeight = "bold";
+st.textContent = m.statutAction === "accepte" ? "Ami ajouté à votre liste" : "Demande d'ami refusée";
+actRow.appendChild(st);
+}
+card.appendChild(actRow);
+}
 if (m.sousType === "invite_bande") {
 const actRow = document.createElement("div");
 actRow.style.display = "flex";
@@ -2194,6 +2256,84 @@ finUniteTimestamp: now + (dureeUniteSec * 1000)
 saveCurrentPlayerState();
 renderTout();
 }
+function getStatutActiviteJoueur(st) {
+const last = (st && st.lastTickTimestamp) ? st.lastTickTimestamp : 0;
+if (!last) return { texte: "Hors ligne (< 1j)", couleur: "#fb923c" };
+const diffSec = Math.max(0, Math.floor((Date.now() - last) / 1000));
+if (diffSec <= 120) return { texte: "🟢 En ligne", couleur: "#4ade80" };
+if (diffSec < 3600) return { texte: "🟡 Hors ligne (< 1h)", couleur: "#facc15" };
+if (diffSec < 86400) return { texte: "🟠 Hors ligne (< 1j)", couleur: "#fb923c" };
+if (diffSec < 7 * 86400) return { texte: "🟤 Hors ligne (< 7j)", couleur: "#a8a29e" };
+return { texte: "💤 Inactif (+7j)", couleur: "#f87171" };
+}
+function envoyerDemandeAmi(destEmail, destPseudo) {
+if (!destEmail || destEmail === currentAccountEmail) return;
+if (!Array.isArray(gameState.amis)) gameState.amis = [];
+if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
+if (gameState.amis.indexOf(destEmail) !== -1) {
+alert(destPseudo + " est déjà dans votre liste d'amis !");
+return;
+}
+if (gameState.demandesAmisEnvoyees.indexOf(destEmail) !== -1) {
+alert("Une demande d'ami a déjà été envoyée à " + destPseudo + ".");
+return;
+}
+const msgObj = {
+id: "ami_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+categorie: "joueur",
+sousType: "demande_ami",
+statutAction: "en_attente",
+expediteur: gameState.joueur.pseudo,
+expediteurEmail: currentAccountEmail,
+sujet: "🤝 Demande d'ami de " + gameState.joueur.pseudo,
+contenu: gameState.joueur.pseudo + " souhaite vous ajouter à sa liste d'amis afin de pouvoir communiquer par radio et coopérer.",
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+};
+gameState.demandesAmisEnvoyees.push(destEmail);
+if (typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(destEmail, msgObj);
+}
+saveCurrentPlayerState();
+updateMap();
+alert("Demande d'ami envoyée par courrier à " + destPseudo + " !");
+}
+function repondreDemandeAmi(msgId, accepter) {
+const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
+if (!msg || msg.statutAction !== "en_attente") return;
+const expEmail = msg.expediteurEmail;
+if (!Array.isArray(gameState.amis)) gameState.amis = [];
+if (accepter) {
+if (expEmail && gameState.amis.indexOf(expEmail) === -1) {
+gameState.amis.push(expEmail);
+}
+msg.statutAction = "accepte";
+msg.lu = true;
+if (expEmail && typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(expEmail, {
+id: "ami_ok_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+categorie: "joueur",
+sousType: "ami_accepte",
+amiEmail: currentAccountEmail,
+expediteur: gameState.joueur.pseudo,
+expediteurEmail: currentAccountEmail,
+sujet: "🤝 Demande d'ami acceptée !",
+contenu: gameState.joueur.pseudo + " a accepté votre demande d'ami ! Vous pouvez désormais vous écrire par radio.",
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+});
+}
+alert("🤝 " + msg.expediteur + " a été ajouté à votre liste d'amis !");
+} else {
+msg.statutAction = "refuse";
+msg.lu = true;
+alert("Demande d'ami refusée.");
+}
+saveCurrentPlayerState();
+renderCourrier();
+updateUI();
+updateMap();
+}
 function initEuropeSelectors() {
 const selectPays = document.getElementById("select-pays");
 if (!selectPays) return;
@@ -2240,6 +2380,7 @@ if (st.joueur.pays === pays && st.joueur.ville === ville) {
 autresJoueursVille[st.joueur.quartier] = {
 email: email,
 pseudo: st.joueur.pseudo,
+nomCamp: st.joueur.nomCamp || ("Camp de " + st.joueur.pseudo),
 protege: (st.protectionFinTimestamp || 0) > Date.now(),
 state: st
 };
@@ -2249,6 +2390,7 @@ if (c.pays === pays && c.ville === ville) {
 autresJoueursVille[c.quartier] = {
 email: email,
 pseudo: st.joueur.pseudo + " (Colonie)",
+nomCamp: c.nom || ("Colonie de " + st.joueur.pseudo),
 protege: (st.protectionFinTimestamp || 0) > Date.now(),
 state: st
 };
@@ -2265,6 +2407,7 @@ let estMonCamp = (pays === j.pays && ville === j.ville && i === j.quartier);
 let maColonie = (gameState.colonies || []).find(function(c) { return c.pays === pays && c.ville === ville && c.quartier === i; });
 let autreJoueur = autresJoueursVille[i];
 if (estMonCamp) {
+nomCamp = j.nomCamp || ("Camp de " + j.pseudo);
 joueur = j.pseudo + " (QG Principal)";
 bande = gameState.bande ? (gameState.bande.nom + " [" + gameState.bande.tag + "]") : "-";
 etat = "Votre Camp";
@@ -2275,8 +2418,9 @@ bande = gameState.bande ? (gameState.bande.nom + " [" + gameState.bande.tag + "]
 etat = "Avant-poste";
 } else if (autreJoueur) {
 const bInfo = autreJoueur.state.bande;
-nomCamp = "Camp de " + autreJoueur.pseudo;
-joueur = autreJoueur.pseudo + (autreJoueur.protege ? " [Protégé 3j]" : "");
+const statutAct = getStatutActiviteJoueur(autreJoueur.state);
+nomCamp = autreJoueur.nomCamp;
+joueur = autreJoueur.pseudo + " (" + statutAct.texte + ")" + (autreJoueur.protege ? " [Protégé 3j]" : "");
 bande = bInfo ? (bInfo.nom + " [" + bInfo.tag + "]") : "Indépendant";
 etat = autreJoueur.protege ? "Protégé" : "Actif";
 } else if (campsPillards[i]) {
@@ -2341,6 +2485,30 @@ actBtn.textContent = "Expédition / Attaque";
 actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quartier: i, nom: autreJoueur.pseudo, estBot: false, email: autreJoueur.email, state: autreJoueur.state }); };
 }
 tdAction.appendChild(actBtn);
+const btnMsg = document.createElement("button");
+btnMsg.style.marginLeft = "6px";
+btnMsg.style.background = "#d97706";
+btnMsg.textContent = "✉️ Message";
+btnMsg.onclick = function() { ouvrirMessageDirectJoueur(autreJoueur.email, autreJoueur.pseudo); };
+tdAction.appendChild(btnMsg);
+const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
+const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
+const btnAmi = document.createElement("button");
+btnAmi.style.marginLeft = "6px";
+if (estAmi) {
+btnAmi.disabled = true;
+btnAmi.textContent = "⭐ Ami";
+btnAmi.style.background = "#15803d";
+btnAmi.style.color = "#fff";
+} else if (dejaDemande) {
+btnAmi.disabled = true;
+btnAmi.textContent = "⏳ Demande envoyée";
+} else {
+btnAmi.textContent = "🤝 Ajouter en ami";
+btnAmi.style.background = "#0284c7";
+btnAmi.onclick = function() { envoyerDemandeAmi(autreJoueur.email, autreJoueur.pseudo); };
+}
+tdAction.appendChild(btnAmi);
 } else {
 const actBtn = document.createElement("button");
 if (penalite10H) { actBtn.disabled = true; actBtn.textContent = "Bloqué (10h)"; }

@@ -104,13 +104,15 @@ function ouvrirSessionJoueur(email) {
         gameState = Object.assign(def, compte.gameState);
         if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
         if (!Array.isArray(gameState.courrier)) gameState.courrier = def.courrier;
+        if (!Array.isArray(gameState.amis)) gameState.amis = [];
+        if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
         if (!gameState.filesProduction) gameState.filesProduction = { batiments: [], recherche: null, armee: null, defense: null };
         if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = [];
 
         const bQg = (gameState.batimentsCivils || []).find(function(b) { return b.id === "qg"; });
         if (bQg) bQg.coutEnergie = 0;
 
-                def.recherches.forEach(function(rDef) {
+        def.recherches.forEach(function(rDef) {
             const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
             if (!existante) {
                 gameState.recherches.unshift(rDef);
@@ -119,6 +121,10 @@ function ouvrirSessionJoueur(email) {
                 existante.effetTexte = rDef.effetTexte;
             }
         });
+
+        if (typeof rattraperTempsHorsLigne === "function") {
+            rattraperTempsHorsLigne();
+        }
 
         document.getElementById("creation-modal").classList.add("hidden");
         appliquerProfilJoueurUI();
@@ -227,16 +233,15 @@ function handleAdminResetWorld() {
 }
 
 function getTempsRestantProtection() {
-    const fin = gameState.protectionFinTimestamp || 0;
-    const resteMs = fin - Date.now();
-    if (resteMs <= 0) return null;
-    const totalSec = Math.floor(resteMs / 1000);
-    const h = Math.floor(totalSec / 3600);
-    const m = Math.floor((totalSec % 3600) / 60);
-    const s = totalSec % 60;
-    return (h < 10 ? "0" + h : h) + "h " + (m < 10 ? "0" + m : m) + "m " + (s < 10 ? "0" + s : s) + "s";
+const fin = gameState.protectionFinTimestamp || 0;
+const resteMs = fin - Date.now();
+if (resteMs <= 0) return null;
+const totalSec = Math.floor(resteMs / 1000);
+const h = Math.floor(totalSec / 3600);
+const m = Math.floor((totalSec % 3600) / 60);
+const s = totalSec % 60;
+return (h < 10 ? "0" + h : h) + "h " + (m < 10 ? "0" + m : m) + "m " + (s < 10 ? "0" + s : s) + "s";
 }
-
 function verifierEtRompreProtection(cibleNom, estBot) {
 if (!estBot && getTempsRestantProtection()) {
 const ok = confirm(

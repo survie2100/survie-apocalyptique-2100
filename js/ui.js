@@ -343,9 +343,10 @@ el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée un
 
     // 6. BARRE SUPÉRIEURE
     const topBar = el("header", { id: "top-bar" }, [
-        el("div", { className: "res-box", style: "border-color:#f59e0b;" }, [
-            "Quartier actif : ",
-            el("select", { id: "active-quartier-select", onchange: function() { changerQuartierActif(this.value); }, style: "background:#1c1917;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;font-weight:bold;" })
+        el("div", { className: "res-box", style: "border-color:#f59e0b;display:flex;align-items:center;gap:6px;" }, [
+    "Quartier actif : ",
+    el("select", { id: "active-quartier-select", onchange: function() { changerQuartierActif(this.value); }, style: "background:#1c1917;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;font-weight:bold;" }),
+    el("button", { type: "button", text: "✏️", title: "Renommer ce quartier", onclick: function() { renommerQuartierActif(); }, style: "background:#292524;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;cursor:pointer;" })
         ]),
         el("div", { className: "res-box" }, ["Nourriture : ", el("span", { id: "res-nourriture", text: "100" })]),
         el("div", { className: "res-box" }, ["Eau : ", el("span", { id: "res-eau", text: "100" })]),

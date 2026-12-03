@@ -1,6 +1,6 @@
-// GESTION MULTI-QUARTIERS (COLONIES STYLE OGAME) & CLASSEMENT POINTS (1 POINT = 1000 RESSOURCES DÉPENSÉES)
+// GESTION MULTI-QUARTIERS (COLONIES STYLE OGAME), RENOMMAGE & CLASSEMENT POINTS (1 POINT = 1000 RESSOURCES DÉPENSÉES)
 
-let activeColonyId = "main"; // "main" = Quartier principal, sinon id de la colonie
+let activeColonyId = "main";
 
 function getActiveQuartierContext() {
     if (!gameState) return null;
@@ -32,10 +32,14 @@ function getActiveQuartierContext() {
         }
     }
 
+    const nomQGDisplay = gameState.joueur.nomCamp
+        ? (gameState.joueur.nomCamp + " (" + gameState.joueur.ville + " #" + gameState.joueur.quartier + ")")
+        : ("QG Principal (" + gameState.joueur.ville + " #" + gameState.joueur.quartier + ")");
+
     return {
         estPrincipal: true,
         id: "main",
-        nom: "QG Principal (" + gameState.joueur.ville + " #" + gameState.joueur.quartier + ")",
+        nom: nomQGDisplay,
         pays: gameState.joueur.pays,
         ville: gameState.joueur.ville,
         quartier: gameState.joueur.quartier,
@@ -68,6 +72,36 @@ function changerQuartierActif(val) {
     renderTout();
 }
 
+function renommerQuartierActif() {
+    if (!gameState || !gameState.joueur) return;
+    const ctx = getActiveQuartierContext();
+    if (!ctx) return;
+
+    const nomActuel = ctx.estPrincipal
+        ? (gameState.joueur.nomCamp || ("Camp de " + gameState.joueur.pseudo))
+        : (ctx.nom || ("Colonie de " + ctx.ville + " #" + ctx.quartier));
+
+    const nouveauNom = prompt("Entrez le nouveau nom de ce quartier (3 à 28 caractères) :", nomActuel);
+    if (nouveauNom === null) return;
+    const clean = nouveauNom.trim();
+    if (clean.length < 3 || clean.length > 28) {
+        alert("Le nom du quartier doit contenir entre 3 et 28 caractères !");
+        return;
+    }
+
+    if (ctx.estPrincipal) {
+        gameState.joueur.nomCamp = clean;
+    } else {
+        const col = (gameState.colonies || []).find(function(c) { return c.id === ctx.id; });
+        if (col) col.nom = clean;
+    }
+
+    saveCurrentPlayerState();
+    renderQuartierSelectorUI();
+    updateUI();
+    updateMap();
+}
+
 function renderQuartierSelectorUI() {
     const sel = document.getElementById("active-quartier-select");
     if (!sel || !gameState || !gameState.joueur) return;
@@ -77,7 +111,8 @@ function renderQuartierSelectorUI() {
 
     const optMain = document.createElement("option");
     optMain.value = "main";
-    optMain.textContent = "🏠 QG : " + j.ville + " #" + j.quartier;
+    const labelQG = j.nomCamp ? (j.nomCamp + " (" + j.ville + " #" + j.quartier + ")") : (j.ville + " #" + j.quartier);
+    optMain.textContent = "🏠 QG : " + labelQG;
     if (activeColonyId === "main") optMain.selected = true;
     sel.appendChild(optMain);
 
@@ -85,7 +120,7 @@ function renderQuartierSelectorUI() {
         if (!col.id) col.id = "col_migr_" + idx + "_" + col.quartier;
         const opt = document.createElement("option");
         opt.value = col.id;
-        opt.textContent = "🚩 Colonie " + (idx + 1) + " : " + col.ville + " #" + col.quartier;
+        opt.textContent = "🚩 " + col.nom + " (" + col.ville + " #" + col.quartier + ")";
         if (activeColonyId === col.id) opt.selected = true;
         sel.appendChild(opt);
     });
@@ -137,18 +172,15 @@ function calculerPointsJoueurOgame(state) {
         });
     }
 
-    // Quartier principal
     additionnerBatimentsZone(state.batimentsCivils, state.batimentsMilitaires);
     additionnerUnitesEtDefensesZone(state.unitesSol, state.vehicules, state.defenses);
 
-    // Colonies
     const colonies = Array.isArray(state.colonies) ? state.colonies : [];
     colonies.forEach(function(col) {
         additionnerBatimentsZone(col.batimentsCivils, col.batimentsMilitaires);
         additionnerUnitesEtDefensesZone(col.unitesSol, col.vehicules, col.defenses);
     });
 
-    // Recherches (partagées)
     (state.recherches || []).forEach(function(r) {
         if (!r || (r.niveau || 0) <= 0) return;
         const ref = def.recherches.find(function(x) { return x.id === r.id; }) || r;
@@ -211,13 +243,9 @@ function getClassementComplet() {
     Object.keys(toutesBandes).forEach(function(bId) {
         const bd = toutesBandes[bId];
         let totalPts = 0;
-        let nbMembresActifs = 0;
         (bd.membres || []).forEach(function(m) {
             const jObj = joueurs.find(function(x) { return x.email === m.email; });
-            if (jObj) {
-                totalPts += jObj.points;
-                nbMembresActifs++;
-            }
+            if (jObj) totalPts += jObj.points;
         });
         const nbM = Math.max(1, (bd.membres || []).length);
         bandesList.push({
@@ -230,37 +258,28 @@ function getClassementComplet() {
             moyenne: Math.round(totalPts / nbM)
         });
     });
-
-    bandesList.sort(function(a, b) {
-        if (b.points !== a.points) return b.points - a.points;
-        return a.nom.localeCompare(b.nom);
-    });
-
-    bandesList.forEach(function(b, idx) { b.rang = idx + 1; });
-
-    return { joueurs: joueurs, bandes: bandesList };
+bandesList.sort(function(a, b) {
+if (b.points !== a.points) return b.points - a.points;
+return a.nom.localeCompare(b.nom);
+});
+bandesList.forEach(function(b, idx) { b.rang = idx + 1; });
+return { joueurs: joueurs, bandes: bandesList };
 }
-
 function renderClassementSection() {
-    const root = document.getElementById("classement-dynamic-root");
-    if (!root) return;
-    root.innerHTML = "";
-
-    function mk(tag, styleStr, textVal) {
-        const el = document.createElement(tag);
-        if (styleStr) el.style.cssText = styleStr;
-        if (textVal !== undefined && textVal !== null) el.textContent = textVal;
-        return el;
-    }
-
-    const data = getClassementComplet();
-
-    const header = mk("div", ""); header.className = "section-header";
-    header.appendChild(mk("h2", "", "🏆 Classement Général (Europe 2100)"));
-    header.appendChild(mk("p", "", "Barème OGame : 1 point = 1 000 ressources investies (Bâtiments, Recherches, Armée & Défenses)"));
-    root.appendChild(header);
-
-    // 1. TABLEAU CLASSEMENT SOLO
+const root = document.getElementById("classement-dynamic-root");
+if (!root) return;
+root.innerHTML = "";
+function mk(tag, styleStr, textVal) {
+const el = document.createElement(tag);
+if (styleStr) el.style.cssText = styleStr;
+if (textVal !== undefined && textVal !== null) el.textContent = textVal;
+return el;
+}
+const data = getClassementComplet();
+const header = mk("div", ""); header.className = "section-header";
+header.appendChild(mk("h2", "", "🏆 Classement Général (Europe 2100)"));
+header.appendChild(mk("p", "", "Barème OGame : 1 point = 1 000 ressources investies (Bâtiments, Recherches, Armée & Défenses)"));
+root.appendChild(header);
 const soloBox = mk("div", "margin-bottom:20px;"); soloBox.className = "logistics-summary";
 soloBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Classement des Survivants (Solo)"));
 const tSolo = mk("table", ""); tSolo.className = "galaxy-table";
@@ -291,7 +310,6 @@ bSolo.appendChild(tr);
 tSolo.appendChild(bSolo);
 soloBox.appendChild(tSolo);
 root.appendChild(soloBox);
-// 2. TABLEAU CLASSEMENT DES BANDES
 const bandeBox = mk("div", ""); bandeBox.className = "logistics-summary";
 bandeBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Classement des Bandes"));
 const tBande = mk("table", ""); tBande.className = "galaxy-table";

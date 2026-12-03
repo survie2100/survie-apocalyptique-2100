@@ -29,8 +29,11 @@ const emplacementsCamp = {
 
 function createDefaultGameState() {
     return {
-        joueur: { pseudo: "Survivant_01", sexe: "H", avatarVariant: 1, pays: "Belgique", ville: "Bruxelles", quartier: 7 },
+        joueur: { pseudo: "Survivant_01", sexe: "H", avatarVariant: 1, pays: "Belgique", ville: "Bruxelles", quartier: 7, nomCamp: "" },
         bande: null,
+        amis: [],
+        demandesAmisEnvoyees: [],
+        lastTickTimestamp: Date.now(),
         protectionFinTimestamp: Date.now() + (3 * 24 * 3600 * 1000),
         colonies: [],
         deplacementsEnCours: [],
@@ -76,7 +79,7 @@ function createDefaultGameState() {
             { id: "hangars", nom: "Hangars", image: "assets/images/bat_hangars.png", niveau: 0, blague: "Hangar de véhicules de guerre à la Mad Max.", effetTexte: "Débloque véhicules & -10% temps fabrication / niv", typeEffet: "vitesseVehicule", valeurEffet: 10, multCout: 1.75, coutMetaux: 550, coutMetauxRares: 90, coutTerrain: 4, coutEnergie: 16, coutCivils: 5 },
             { id: "tour_observation", nom: "Tour d'observation", image: "assets/images/bat_tour_obs.png", niveau: 0, blague: "Une vieille tour en haut d'une église en ruine.", effetTexte: "+10% réussite espionnage, +20% résistance, +1 espionnage simultané tous les 2 niv", typeEffet: "espionnage", valeurEffet: 10, multCout: 1.7, coutMetaux: 320, coutMetauxRares: 50, coutTerrain: 2, coutEnergie: 8, coutCivils: 2 },
             { id: "centre_entrainement", nom: "Centre d'entraînement", image: "assets/images/bat_entrainement.png", niveau: 0, blague: "Combat en cage boueux sous les cris des survivants.", effetTexte: "-10% temps de construction des unités terrestres / niv", typeEffet: "vitesseInfanterie", valeurEffet: 10, multCout: 1.7, coutMetaux: 380, coutMetauxRares: 45, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
-            { id: "muraille", nom: "Muraille", image: "assets/images/bat_muraille.png", niveau: 0, blague: "Muraille faite de carcasses de voitures empilées et de barbelés.", effetTexte: "Débloque muraille du camp & +20% défense totale / niv", typeEffet: "bonusDefCamp", valeurEffet: 20, multCout: 1.75, coutMetaux: 650, coutMetauxRares: 75, coutTerrain: 4, coutEnergie: 8, coutCivils: 4 },
+{ id: "muraille", nom: "Muraille", image: "assets/images/bat_muraille.png", niveau: 0, blague: "Muraille faite de carcasses de voitures empilées et de barbelés.", effetTexte: "Débloque muraille du camp & +20% défense totale / niv", typeEffet: "bonusDefCamp", valeurEffet: 20, multCout: 1.75, coutMetaux: 650, coutMetauxRares: 75, coutTerrain: 4, coutEnergie: 8, coutCivils: 4 },
 { id: "bunker", nom: "Bunker", image: "assets/images/bat_bunker.png", niveau: 0, blague: "Un vieux bunker en béton rempli de mousse.", effetTexte: "Débloque l'onglet Défenses & -10% temps défenses / niv", typeEffet: "vitesseDefense", valeurEffet: 10, multCout: 1.75, coutMetaux: 750, coutMetauxRares: 110, coutTerrain: 3, coutEnergie: 14, coutCivils: 4 }
 ],
 recherches: [
@@ -311,20 +314,20 @@ missile: [
 ]
 };
 function createDefaultColonyState(pays, ville, quartier, nomColonie) {
-    const base = createDefaultGameState();
-    return {
-        id: "col_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-        nom: nomColonie || ("Colonie de " + ville + " #" + quartier),
-        pays: pays,
-        ville: ville,
-        quartier: quartier,
-        ressources: { nourriture: 100, eau: 100, metaux: 500, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
-        productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
-        batimentsCivils: base.batimentsCivils,
-        batimentsMilitaires: base.batimentsMilitaires,
-        unitesSol: base.unitesSol,
-        vehicules: base.vehicules,
-        defenses: base.defenses,
-        filesProduction: { batiments: [], armee: null, defense: null }
-    };
+const base = createDefaultGameState();
+return {
+id: "col_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+nom: nomColonie || ("Colonie de " + ville + " #" + quartier),
+pays: pays,
+ville: ville,
+quartier: quartier,
+ressources: { nourriture: 100, eau: 100, metaux: 500, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
+productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
+batimentsCivils: base.batimentsCivils,
+batimentsMilitaires: base.batimentsMilitaires,
+unitesSol: base.unitesSol,
+vehicules: base.vehicules,
+defenses: base.defenses,
+filesProduction: { batiments: [], armee: null, defense: null }
+};
 }
