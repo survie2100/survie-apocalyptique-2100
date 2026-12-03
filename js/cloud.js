@@ -140,7 +140,7 @@ async function cloudPullAll() {
         let aChange = false;
         let nouveauCourrierRecu = false;
 
-        rows.forEach(function(row) {
+                rows.forEach(function(row) {
             if (row.cle.indexOf("joueur_") === 0) {
                 const emailJoueur = row.cle.substring(7);
                 const distAcc = row.valeur;
@@ -159,19 +159,20 @@ async function cloudPullAll() {
                 if (typeof gameState !== "undefined" && gameState) {
                     if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
                     const idsLocaux = gameState.courrier.map(function(m) { return String(m.id); });
+                    const supprimesIds = Array.isArray(gameState.courrierSupprimesIds) ? gameState.courrierSupprimesIds.map(String) : [];
 
                     boiteDist.forEach(function(item) {
                         const mDist = Array.isArray(item) ? item[0] : item;
                         if (!mDist || !mDist.id) return;
                         const mid = String(mDist.id);
-                        if (idsLocaux.indexOf(mid) === -1 && !cloudMessagesTraites[mid]) {
+                        if (idsLocaux.indexOf(mid) === -1 && supprimesIds.indexOf(mid) === -1 && !cloudMessagesTraites[mid]) {
                             cloudMessagesTraites[mid] = true;
                             if (mDist.sousType === "ami_accepte" && mDist.amiEmail) {
                                 if (!Array.isArray(gameState.amis)) gameState.amis = [];
                                 if (gameState.amis.indexOf(mDist.amiEmail) === -1) gameState.amis.push(mDist.amiEmail);
                                 gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== mDist.amiEmail; });
                             }
-                                                                                    if (mDist.sousType === "ami_supprime" && mDist.amiEmail) {
+                            if (mDist.sousType === "ami_supprime" && mDist.amiEmail) {
                                 if (Array.isArray(gameState.amis)) {
                                     gameState.amis = gameState.amis.filter(function(e) { return e !== mDist.amiEmail; });
                                 }

@@ -108,6 +108,10 @@ function ouvrirSessionJoueur(email) {
 
         if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
         if (!Array.isArray(gameState.courrier)) gameState.courrier = def.courrier;
+                if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = [];
+        gameState.courrier = gameState.courrier.filter(function(m) {
+            return m && gameState.courrierSupprimesIds.indexOf(String(m.id)) === -1;
+        });
         if (!Array.isArray(gameState.amis)) gameState.amis = [];
         if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
         if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };

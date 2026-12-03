@@ -1799,7 +1799,15 @@ function marquerToutCourrierLu() {
 }
 
 function supprimerMessageCourrier(msgId) {
-    gameState.courrier = (gameState.courrier || []).filter(function(m) { return m.id !== msgId; });
+    if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = [];
+    const mid = String(msgId);
+    if (gameState.courrierSupprimesIds.indexOf(mid) === -1) {
+        gameState.courrierSupprimesIds.push(mid);
+    }
+    if (gameState.courrierSupprimesIds.length > 200) {
+        gameState.courrierSupprimesIds = gameState.courrierSupprimesIds.slice(-200);
+    }
+    gameState.courrier = (gameState.courrier || []).filter(function(m) { return String(m.id) !== mid; });
     saveCurrentPlayerState();
     renderCourrier();
     updateUI();
