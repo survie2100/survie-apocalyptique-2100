@@ -199,29 +199,56 @@ async function cloudPullAll() {
                 const nouvelles = (Array.isArray(row.valeur) ? row.valeur : []).filter(function(a) { return a && a.impactTimestamp > now; });
                 cloudAttaquesEntrantes = nouvelles;
                 renderIncomingAttacksBanner();
-            } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
+                        } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
                 const localValStr = localStorage.getItem(row.cle);
                 const localVal = localValStr ? JSON.parse(localValStr) : {};
-const fusion = Object.assign({}, row.valeur || {}, localVal);
-const fusionStr = JSON.stringify(fusion);
-if (fusionStr !== localValStr) {
-origLocalSetItem(row.cle, fusionStr);
-aChange = true;
-}
-}
-});
-const newAccountsStr = JSON.stringify(accountsObj);
-if (newAccountsStr !== localAccountsStr) {
-origLocalSetItem("survie2100_accounts", newAccountsStr);
-aChange = true;
-}
-if (monEmail && accountsObj[monEmail]) {
-await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
-if (typeof gameState !== "undefined" && gameState && Array.isArray(gameState.courrier)) {
-await cloudPushRow("boite_" + monEmail.toLowerCase(), gameState.courrier);
-}
-}
-                if (aChange && monEmail) {
+                const distVal = row.valeur || {};
+                const fusion = Object.assign({}, localVal, distVal);
+
+                if (row.cle === "survie2100_bandes") {
+                    Object.keys(fusion).forEach(function(bId) {
+                        const locB = localVal[bId];
+                        const distB = distVal[bId];
+                        if (locB && distB) {
+                            const membresMap = {};
+                            (locB.membres || []).forEach(function(m) { if (m && m.email) membresMap[m.email] = m; });
+                            (distB.membres || []).forEach(function(m) { if (m && m.email) membresMap[m.email] = m; });
+                            fusion[bId].membres = Object.keys(membresMap).map(function(em) { return membresMap[em]; });
+
+                            const tchatMix = (locB.tchat || []).concat(distB.tchat || []);
+                            const seenMsg = {};
+                            fusion[bId].tchat = tchatMix.filter(function(msg) {
+                                const k = (msg.heure || "") + "|" + (msg.auteur || "") + "|" + (msg.texte || "");
+                                if (seenMsg[k]) return false;
+                                seenMsg[k] = true;
+                                return true;
+                            }).slice(-50);
+                        }
+                    });
+                }
+
+                const fusionStr = JSON.stringify(fusion);
+                if (fusionStr !== localValStr) {
+                    origLocalSetItem(row.cle, fusionStr);
+                    aChange = true;
+                }
+            }
+        });
+
+        const newAccountsStr = JSON.stringify(accountsObj);
+        if (newAccountsStr !== localAccountsStr) {
+            origLocalSetItem("survie2100_accounts", newAccountsStr);
+            aChange = true;
+        }
+
+        if (monEmail && accountsObj[monEmail]) {
+            await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
+            if (typeof gameState !== "undefined" && gameState && Array.isArray(gameState.courrier)) {
+                await cloudPushRow("boite_" + monEmail.toLowerCase(), gameState.courrier);
+            }
+        }
+
+        if (aChange && monEmail) {
             if (typeof updateUI === "function") updateUI();
             if (typeof renderCourrier === "function") renderCourrier();
             if (typeof remplirDestinatairesCourrier === "function") remplirDestinatairesCourrier();
