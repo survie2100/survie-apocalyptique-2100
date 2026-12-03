@@ -1,10 +1,10 @@
-// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER INSTANTANÉ + ALERTE ATTAQUE)
+// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER DIRECT + ALERTE ATTAQUE)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
 
 let cloudSyncEnCours = false;
 let cloudDernierPush = {};
-let cloudMessagesConnuIds = {};
+let cloudMessagesTraites = {};
 let cloudAttaquesEntrantes = [];
 let realtimeSocket = null;
 let realtimeHeartbeat = null;
@@ -17,63 +17,39 @@ function getActiveEmailCloud() {
     return localStorage.getItem("survie2100_active_user") || (typeof currentAccountEmail !== "undefined" ? currentAccountEmail : null);
 }
 
-function getAllMessagesFromState(gs) {
-    if (!gs) return [];
-    const list = [];
-    const seen = {};
-    ["courrier", "messages"].forEach(function(champ) {
-        if (Array.isArray(gs[champ])) {
-            gs[champ].forEach(function(m) {
-                if (m && m.id && !seen[String(m.id)]) {
-                    seen[String(m.id)] = true;
-                    list.push(m);
-                }
-            });
-        }
-    });
-    return list;
-}
-
-// Envoie directement les nouveaux messages dans la boîte cloud du destinataire sans écraser ses anciens messages
-async function cloudEnvoyerMessagesVersDestinataire(destEmail, nouveauxMsgs) {
-    if (!cloudEstConfigure() || !destEmail || !Array.isArray(nouveauxMsgs) || nouveauxMsgs.length === 0) return;
-    const cle = "courrier_" + destEmail;
+// ENVOI DIRECT D'UN MESSAGE / INVITATION / ÉCHANGE À UN JOUEUR SUR SUPABASE
+async function cloudPosterCourrierDirect(destEmail, messageObj) {
+    if (!cloudEstConfigure() || !destEmail || !messageObj) return;
+    const cle = "boite_" + destEmail.trim().toLowerCase();
     try {
         const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
             headers: { "apikey": SUPABASE_ANON_KEY }
         });
-        let boiteDist = [];
+        let liste = [];
         if (resGet.ok) {
             const rows = await resGet.json();
             if (rows && rows[0] && Array.isArray(rows[0].valeur)) {
-                boiteDist = rows[0].valeur;
+                liste = rows[0].valeur;
             }
         }
-        const idsExistants = boiteDist.map(function(m) { return String(m.id); });
-        let ajoute = false;
-        nouveauxMsgs.forEach(function(m) {
-            if (m && m.id && idsExistants.indexOf(String(m.id)) === -1) {
-                boiteDist.unshift(m);
-                ajoute = true;
-            }
+        liste.unshift(messageObj);
+        if (liste.length > 50) liste = liste.slice(0, 50);
+
+        await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
+            method: "POST",
+            headers: {
+                "apikey": SUPABASE_ANON_KEY,
+                "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates"
+            },
+            body: JSON.stringify({ cle: cle, valeur: liste, updated_at: new Date().toISOString() })
         });
-        if (ajoute) {
-            await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
-                method: "POST",
-                headers: {
-                    "apikey": SUPABASE_ANON_KEY,
-                    "Content-Type": "application/json",
-                    "Prefer": "resolution=merge-duplicates"
-                },
-                body: JSON.stringify({ cle: cle, valeur: boiteDist, updated_at: new Date().toISOString() })
-            });
-        }
     } catch (e) {}
 }
 
 function notifierAttaqueEntranteCloud(cibleEmail, attaqueData) {
     if (!cloudEstConfigure() || !cibleEmail) return;
-    const cle = "attaques_vers_" + cibleEmail;
+    const cle = "attaques_vers_" + cibleEmail.trim().toLowerCase();
     fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
         headers: { "apikey": SUPABASE_ANON_KEY }
     }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
@@ -128,7 +104,6 @@ async function cloudPullAll() {
         const monEmail = getActiveEmailCloud();
         let aChange = false;
         let nouveauCourrierRecu = false;
-        let maBoiteDistante = null;
 
         rows.forEach(function(row) {
             if (row.cle.indexOf("joueur_") === 0) {
@@ -144,14 +119,28 @@ async function cloudPullAll() {
                         aChange = true;
                     }
                 }
-            } else if (monEmail && row.cle === "courrier_" + monEmail) {
-                maBoiteDistante = Array.isArray(row.valeur) ? row.valeur : [];
-            } else if (monEmail && row.cle === "attaques_vers_" + monEmail) {
+            } else if (monEmail && row.cle === "boite_" + monEmail.toLowerCase()) {
+                const boiteDist = Array.isArray(row.valeur) ? row.valeur : [];
+                if (typeof gameState !== "undefined" && gameState) {
+                    if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
+                    const idsLocaux = gameState.courrier.map(function(m) { return String(m.id); });
+
+                    boiteDist.forEach(function(mDist) {
+                        const mid = String(mDist.id);
+                        if (idsLocaux.indexOf(mid) === -1 && !cloudMessagesTraites[mid]) {
+                            cloudMessagesTraites[mid] = true;
+                            gameState.courrier.unshift(mDist);
+                            if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
+                                accountsObj[monEmail].gameState.courrier = gameState.courrier;
+                            }
+                            aChange = true;
+                            nouveauCourrierRecu = true;
+                        }
+                    });
+                }
+            } else if (monEmail && row.cle === "attaques_vers_" + monEmail.toLowerCase()) {
                 const now = Date.now();
                 const nouvelles = (Array.isArray(row.valeur) ? row.valeur : []).filter(function(a) { return a && a.impactTimestamp > now; });
-                if (nouvelles.length > cloudAttaquesEntrantes.length && typeof addLog === "function") {
-                    addLog("🚨 ALERTE RADAR : Une troupe ennemie approche de votre secteur !");
-                }
                 cloudAttaquesEntrantes = nouvelles;
                 renderIncomingAttacksBanner();
             } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
@@ -166,28 +155,6 @@ async function cloudPullAll() {
             }
         });
 
-        if (monEmail && accountsObj[monEmail] && accountsObj[monEmail].gameState && Array.isArray(maBoiteDistante)) {
-            const monGs = accountsObj[monEmail].gameState;
-            const locMsgs = getAllMessagesFromState(monGs);
-            const locIds = locMsgs.map(function(m) { return String(m.id); });
-            locIds.forEach(function(id) { cloudMessagesConnuIds[id] = true; });
-
-            maBoiteDistante.forEach(function(mDist) {
-                const mid = String(mDist.id);
-                if (locIds.indexOf(mid) === -1 && !cloudMessagesConnuIds[mid]) {
-                    cloudMessagesConnuIds[mid] = true;
-                    if (!Array.isArray(monGs.courrier)) monGs.courrier = [];
-                    monGs.courrier.unshift(mDist);
-                    if (typeof gameState !== "undefined" && gameState) {
-                        if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
-                        gameState.courrier.unshift(mDist);
-                    }
-                    aChange = true;
-                    nouveauCourrierRecu = true;
-                }
-            });
-        }
-
         const newAccountsStr = JSON.stringify(accountsObj);
         if (newAccountsStr !== localAccountsStr) {
             origLocalSetItem("survie2100_accounts", newAccountsStr);
@@ -196,7 +163,6 @@ async function cloudPullAll() {
 
         if (monEmail && accountsObj[monEmail]) {
             await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
-            await cloudPushRow("courrier_" + monEmail, getAllMessagesFromState(accountsObj[monEmail].gameState));
         }
 
         if (aChange && monEmail) {
@@ -207,38 +173,43 @@ async function cloudPullAll() {
             const secClassement = document.getElementById("classement");
             if (secClassement && secClassement.classList.contains("active") && typeof renderClassementSection === "function") renderClassementSection();
             const secBande = document.getElementById("bande");
-if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
+            if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
+        }
+    } catch (e) {
+    } finally {
+        cloudSyncEnCours = false;
+    }
 }
-} catch (e) {
-} finally {
-cloudSyncEnCours = false;
-}
-}
+
 async function cloudPushRow(cle, valeurObj) {
-if (!cloudEstConfigure()) return;
-const str = JSON.stringify(valeurObj);
-if (cloudDernierPush[cle] === str) return;
-cloudDernierPush[cle] = str;
-try {
-await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
-method: "POST",
-headers: {
-"apikey": SUPABASE_ANON_KEY,
-"Content-Type": "application/json",
-"Prefer": "resolution=merge-duplicates"
-},
-body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
-});
-} catch (e) {}
+    if (!cloudEstConfigure()) return;
+    const str = JSON.stringify(valeurObj);
+    if (cloudDernierPush[cle] === str) return;
+    cloudDernierPush[cle] = str;
+
+    try {
+        await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
+            method: "POST",
+            headers: {
+                "apikey": SUPABASE_ANON_KEY,
+                "Content-Type": "application/json",
+                "Prefer": "resolution=merge-duplicates"
+            },
+            body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
+        });
+    } catch (e) {}
 }
+
 function initSupabaseRealtime() {
-if (!cloudEstConfigure()) return;
-if (realtimeSocket && (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING)) return;
-const wsUrl = SUPABASE_URL.replace("https://", "wss://") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_ANON_KEY) + "&vsn=1.0.0";
-try {
-realtimeSocket = new WebSocket(wsUrl);
-let refCounter = 1;
-realtimeSocket.onopen = function() {
+    if (!cloudEstConfigure()) return;
+    if (realtimeSocket && (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING)) return;
+
+    const wsUrl = SUPABASE_URL.replace("https://", "wss://") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_ANON_KEY) + "&vsn=1.0.0";
+    try {
+        realtimeSocket = new WebSocket(wsUrl);
+        let refCounter = 1;
+
+        realtimeSocket.onopen = function() {
 realtimeSocket.send(JSON.stringify({
 topic: "realtime:public:survie_kv",
 event: "phx_join",
@@ -282,20 +253,8 @@ try {
 const obj = JSON.parse(v);
 const monEmail = getActiveEmailCloud();
 if (monEmail && obj[monEmail]) {
-const mesMsgs = getAllMessagesFromState(obj[monEmail].gameState);
-mesMsgs.forEach(function(m) { cloudMessagesConnuIds[String(m.id)] = true; });
 cloudPushRow("joueur_" + monEmail, obj[monEmail]);
-cloudPushRow("courrier_" + monEmail, mesMsgs);
 }
-Object.keys(obj).forEach(function(em) {
-if (em !== monEmail && obj[em] && obj[em].gameState) {
-const msgsDest = getAllMessagesFromState(obj[em].gameState);
-if (msgsDest.length > 0) {
-cloudEnvoyerMessagesVersDestinataire(em, msgsDest);
-}
-cloudPushRow("joueur_" + em, obj[em]);
-}
-});
 } catch (e) {}
 } else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
 try {
