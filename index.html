@@ -1,22 +1,20 @@
-﻿<!DOCTYPE html>
-<html lang="fr">
-	<head>
-		<meta charset="UTF-8">
-			<meta name="viewport" content="width=device-width, initial-scale=1.0">
-				<title>Survie Apocalyptique - Europe 2100</title>
-				<link rel="stylesheet" href="css/style.css">
-</head>
-	<body>
-		<div id="app-root"></div>
-
-		<script src="js/cloud.js"></script>
-		<script src="js/data.js"></script>
-		<script src="js/europe.js"></script>
-		<script src="js/ui.js"></script>
-		<script src="js/auth.js"></script>
-		<script src="js/combat.js"></script>
-		<script src="js/bande.js"></script>
-		<script src="js/ranking.js"></script>
-		<script src="js/game.js"></script>
-	</body>
-</html>
+﻿<script>
+	(function() {
+	const v = Date.now();
+	const scripts = [
+	"js/europe.js",
+	"js/data.js",
+	"js/auth.js",
+	"js/bande.js",
+	"js/ranking.js",
+	"js/combat.js",
+	"js/game.js",
+	"js/ui.js",
+	"js/cloud.js"
+	];
+	scripts.forEach(function(src) {
+	document.write('<script src="' + src + '?v=' + v + '">
+		<\/script>');
+		});
+		})();
+	</script>
