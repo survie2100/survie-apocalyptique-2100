@@ -21,7 +21,43 @@ function saveAllAlliancesLogs(logs) {
 function getMaBandeObj() {
     if (!gameState.bande || !gameState.bande.id) return null;
     const bandes = getAllBandes();
-    const maBande = bandes[gameState.bande.id] || null;
+    let maBande = bandes[gameState.bande.id] || null;
+
+    // Si la Bande n'est pas encore dans le cache local du membre, on la reconstruit depuis les comptes synchronisés
+    if (!maBande && typeof getAllAccounts === "function") {
+        const allAcc = getAllAccounts();
+        let chefEm = currentAccountEmail;
+        const membresInit = [];
+        Object.keys(allAcc).forEach(function(em) {
+            const st = allAcc[em] && allAcc[em].gameState;
+            if (st && st.bande && st.bande.id === gameState.bande.id) {
+                const isChef = (st.bande.role === "Chef");
+                if (isChef) chefEm = em;
+                membresInit.push({ email: em, pseudo: st.joueur.pseudo, rangId: isChef ? "chef" : "membre" });
+            }
+        });
+        if (membresInit.length > 0) {
+            maBande = {
+                id: gameState.bande.id,
+                nom: gameState.bande.nom,
+                tag: gameState.bande.tag,
+                description: "Synchronisation en cours...",
+                blason: null,
+                chefEmail: chefEm,
+                alliances: [],
+                rangs: [
+                    { id: "officier", nom: "Officier", perms: { inviter: true, exclure: true, description: true, gererRangs: false, construire: true, guerre: false, msgCollectif: true, tchat: true } },
+                    { id: "membre", nom: "Membre", perms: { inviter: false, exclure: false, description: false, gererRangs: false, construire: false, guerre: false, msgCollectif: false, tchat: true } }
+                ],
+                membres: membresInit,
+                guerres: [],
+                tchat: []
+            };
+            bandes[maBande.id] = maBande;
+            saveAllBandes(bandes);
+        }
+    }
+
     if (maBande && typeof getAllAccounts === "function") {
         const allAcc = getAllAccounts();
         let syncMembres = false;
@@ -168,39 +204,34 @@ function updateBlasonCreatorPreview() {
     const box = document.getElementById("blason-preview-container");
     if (!box) return;
     const cfg = {
-        forme: document.getElementById("blason-forme").value,
-        icone: document.getElementById("blason-icone").value,
-        bgColor: document.getElementById("blason-bg-color").value,
-        borderColor: document.getElementById("blason-border-color").value,
-        iconColor: document.getElementById("blason-icon-color").value
-    };
-    box.innerHTML = genererBlasonSVG(cfg, 120);
+forme: document.getElementById("blason-forme").value,
+icone: document.getElementById("blason-icone").value,
+bgColor: document.getElementById("blason-bg-color").value,
+borderColor: document.getElementById("blason-border-color").value,
+iconColor: document.getElementById("blason-icon-color").value
+};
+box.innerHTML = genererBlasonSVG(cfg, 120);
 }
-
 function creerNouvelleBande() {
-    if (gameState.bande) { alert("Vous appartenez déjà à une Bande !"); return; }
-    const nom = (document.getElementById("bande-create-nom").value || "").trim();
-    const tag = (document.getElementById("bande-create-tag").value || "").trim().toUpperCase();
-    const desc = (document.getElementById("bande-create-desc").value || "").trim();
-
-    if (nom.length < 3) { alert("Le nom de la Bande doit contenir au moins 3 caractères !"); return; }
-    if (tag.length < 2 || tag.length > 5) { alert("L'abréviation (Tag) doit contenir entre 2 et 5 caractères !"); return; }
-
-    const bandes = getAllBandes();
-    const existe = Object.keys(bandes).some(function(id) {
-        return bandes[id].nom.toLowerCase() === nom.toLowerCase() || bandes[id].tag.toLowerCase() === tag.toLowerCase();
-    });
-    if (existe) { alert("Ce nom ou cette abréviation de Bande est déjà utilisé !"); return; }
-
-    const blason = {
-        forme: document.getElementById("blason-forme").value,
-        icone: document.getElementById("blason-icone").value,
-        bgColor: document.getElementById("blason-bg-color").value,
-        borderColor: document.getElementById("blason-border-color").value,
-        iconColor: document.getElementById("blason-icon-color").value
-    };
-
-    const bandeId = "bnd_" + Date.now();
+if (gameState.bande) { alert("Vous appartenez déjà à une Bande !"); return; }
+const nom = (document.getElementById("bande-create-nom").value || "").trim();
+const tag = (document.getElementById("bande-create-tag").value || "").trim().toUpperCase();
+const desc = (document.getElementById("bande-create-desc").value || "").trim();
+if (nom.length < 3) { alert("Le nom de la Bande doit contenir au moins 3 caractères !"); return; }
+if (tag.length < 2 || tag.length > 5) { alert("L'abréviation (Tag) doit contenir entre 2 et 5 caractères !"); return; }
+const bandes = getAllBandes();
+const existe = Object.keys(bandes).some(function(id) {
+return bandes[id].nom.toLowerCase() === nom.toLowerCase() || bandes[id].tag.toLowerCase() === tag.toLowerCase();
+});
+if (existe) { alert("Ce nom ou cette abréviation de Bande est déjà utilisé !"); return; }
+const blason = {
+forme: document.getElementById("blason-forme").value,
+icone: document.getElementById("blason-icone").value,
+bgColor: document.getElementById("blason-bg-color").value,
+borderColor: document.getElementById("blason-border-color").value,
+iconColor: document.getElementById("blason-icon-color").value
+};
+const bandeId = "bnd_" + Date.now();
 bandes[bandeId] = {
 id: bandeId,
 nom: nom,
@@ -241,16 +272,46 @@ renderBandeSection();
 updateUI();
 alert("La Bande « " + nom + " [" + tag + "] » a été fondée !");
 }
-function sauvegarderDescriptionBande() {
+function validerParametresBande() {
 const b = getMaBandeObj();
 const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.description) { alert("Permission refusée !"); return; }
-const txt = (document.getElementById("bande-edit-desc").value || "").trim();
+if (!b || !perms) return;
 const bandes = getAllBandes();
-bandes[b.id].description = txt;
+const cible = bandes[b.id];
+if (!cible) return;
+// 1. Description si autorisé
+const taDesc = document.getElementById("bande-edit-desc");
+if (perms.description && taDesc) {
+cible.description = (taDesc.value || "").trim();
+}
+// 2. Rangs et droits si autorisé
+if (perms.gererRangs) {
+(cible.rangs || []).forEach(function(r) {
+if (!r.perms) r.perms = {};
+["inviter", "exclure", "description", "gererRangs", "construire", "guerre", "msgCollectif", "tchat"].forEach(function(pk) {
+const cb = document.getElementById("chk-perm-" + r.id + "-" + pk);
+if (cb) r.perms[pk] = cb.checked;
+});
+});
+const accounts = getAllAccounts();
+(cible.membres || []).forEach(function(m) {
+if (m.email === cible.chefEmail) return;
+const selR = document.getElementById("sel-rank-member-" + m.email);
+if (selR) {
+m.rangId = selR.value;
+if (accounts[m.email] && accounts[m.email].gameState && accounts[m.email].gameState.bande) {
+const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
+accounts[m.email].gameState.bande.role = rObj ? rObj.nom : "Membre";
+}
+}
+});
+saveAllAccounts(accounts);
+}
 saveAllBandes(bandes);
+saveCurrentPlayerState();
 renderBandeSection();
-alert("Description de la Bande mise à jour !");
+updateUI();
+alert("✅ Paramètres de la Bande validés et enregistrés !");
 }
 function creerNouveauRangBande() {
 const b = getMaBandeObj();
@@ -277,18 +338,6 @@ tchat: document.getElementById("perm-tchat").checked
 saveAllBandes(bandes);
 renderBandeSection();
 }
-function togglePermissionRang(rangId, permKey) {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.gererRangs) return;
-const bandes = getAllBandes();
-const r = bandes[b.id].rangs.find(function(x) { return x.id === rangId; });
-if (r) {
-r.perms[permKey] = !r.perms[permKey];
-saveAllBandes(bandes);
-renderBandeSection();
-}
-}
 function supprimerRangBande(rangId) {
 const b = getMaBandeObj();
 const perms = getMesPermissionsBande();
@@ -301,24 +350,6 @@ if (m.rangId === rangId) m.rangId = "membre";
 });
 saveAllBandes(bandes);
 renderBandeSection();
-}
-function changerRangMembre(membreEmail, nouveauRangId) {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.gererRangs) return;
-const bandes = getAllBandes();
-const m = bandes[b.id].membres.find(function(x) { return x.email === membreEmail; });
-if (m && membreEmail !== b.chefEmail) {
-m.rangId = nouveauRangId;
-saveAllBandes(bandes);
-const accounts = getAllAccounts();
-if (accounts[membreEmail] && accounts[membreEmail].gameState && accounts[membreEmail].gameState.bande) {
-const rObj = bandes[b.id].rangs.find(function(r) { return r.id === nouveauRangId; });
-accounts[membreEmail].gameState.bande.role = rObj ? rObj.nom : "Membre";
-saveAllAccounts(accounts);
-}
-renderBandeSection();
-}
 }
 function exclureMembreBande(membreEmail) {
 const b = getMaBandeObj();
@@ -413,7 +444,7 @@ const pDest = getPermissionsMembreDansBande(cibleBande, m.email);
 if (pDest && pDest.guerre && accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
 if (!Array.isArray(st.courrier)) st.courrier = [];
-st.courrier.unshift({
+const msgObj = {
 id: reqId + "" + m.email,
 allyReqId: reqId,
 categorie: "joueur",
@@ -435,7 +466,9 @@ contenu: "La Bande " + b.nom + " [" + b.tag + "] propose une ALLIANCE avec votre
 "• Défense collective automatique en cas d'attaque ou de déclaration de guerre.",
 date: new Date().toLocaleString("fr-FR"),
 lu: false
-});
+};
+st.courrier.unshift(msgObj);
+if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(m.email, msgObj);
 accounts[m.email].gameState = st;
 nbNotifies++;
 }
@@ -641,7 +674,7 @@ const pDest = getPermissionsMembreDansBande(cibleBande, m.email);
 if (pDest && pDest.guerre && accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
 if (!Array.isArray(st.courrier)) st.courrier = [];
-st.courrier.unshift({
+const msgObj = {
 id: reqId + "" + m.email,
 peaceReqId: reqId,
 categorie: "joueur",
@@ -659,7 +692,9 @@ sujet: "Demande de cessez-le-feu : " + b.nom + " [" + b.tag + "]",
 contenu: "La Bande " + b.nom + " [" + b.tag + "] propose d'annuler la guerre en cours contre votre Bande " + cibleBande.nom + " [" + cibleBande.tag + "].\n\nSeul le Chef ou un Officier habilité peut valider ou refuser cette demande de paix.",
 date: new Date().toLocaleString("fr-FR"),
 lu: false
-});
+};
+st.courrier.unshift(msgObj);
+if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(m.email, msgObj);
 accounts[m.email].gameState = st;
 nbNotifies++;
 }
@@ -748,7 +783,7 @@ if (m.email === currentAccountEmail) return;
 if (accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
 if (!Array.isArray(st.courrier)) st.courrier = [];
-st.courrier.unshift({
+const msgObj = {
 id: "bnd_msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
 categorie: "joueur",
 sousType: "message",
@@ -758,7 +793,9 @@ sujet: "[BANDE] " + sujet,
 contenu: contenu,
 date: new Date().toLocaleString("fr-FR"),
 lu: false
-});
+};
+st.courrier.unshift(msgObj);
+if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(m.email, msgObj);
 accounts[m.email].gameState = st;
 nbEnvoyes++;
 }
@@ -934,9 +971,7 @@ descBox.appendChild(mk("h3", "color:#fbbf24;", "Description de la Bande"));
 if (perms.description) {
 const ta = mk("textarea", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
 ta.id = "bande-edit-desc"; ta.rows = 3; ta.value = maBande.description;
-const btnSaveDesc = mk("button", "width:auto;align-self:flex-start;padding:6px 14px;background:#d97706;color:#fff;border:none;border-radius:5px;font-weight:bold;cursor:pointer;", "Enregistrer la description");
-btnSaveDesc.type = "button"; btnSaveDesc.onclick = sauvegarderDescriptionBande;
-descBox.appendChild(ta); descBox.appendChild(btnSaveDesc);
+descBox.appendChild(ta);
 } else {
 descBox.appendChild(mk("p", "white-space:pre-wrap;", maBande.description));
 }
@@ -961,12 +996,12 @@ tdAct.textContent = "-";
 } else {
 if (perms.gererRangs) {
 const selR = mk("select", "padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
+selR.id = "sel-rank-member-" + m.email;
 (maBande.rangs || []).forEach(function(r) {
 const opt = mk("option", "", r.nom); opt.value = r.id;
 if (m.rangId === r.id) opt.selected = true;
 selR.appendChild(opt);
 });
-selR.onchange = function() { changerRangMembre(m.email, selR.value); };
 tdRang.appendChild(selR);
 } else {
 const rObj = (maBande.rangs || []).find(function(r) { return r.id === m.rangId; });
@@ -1002,8 +1037,7 @@ const tr = mk("tr", "");
 const tdN = mk("td", ""); tdN.appendChild(mk("strong", "", r.nom)); tr.appendChild(tdN);
 ["inviter", "exclure", "description", "gererRangs", "construire", "guerre", "msgCollectif", "tchat"].forEach(function(pk) {
 const tdC = mk("td", "");
-const cb = mk("input", ""); cb.type = "checkbox"; cb.checked = Boolean(p[pk]);
-cb.onchange = function() { togglePermissionRang(r.id, pk); };
+const cb = mk("input", ""); cb.type = "checkbox"; cb.id = "chk-perm-" + r.id + "-" + pk; cb.checked = Boolean(p[pk]);
 tdC.appendChild(cb); tr.appendChild(tdC);
 });
 const tdDel = mk("td", "");
@@ -1032,6 +1066,15 @@ btnAddR.type = "button"; btnAddR.onclick = creerNouveauRangBande;
 newRankRow.appendChild(btnAddR);
 rBox.appendChild(newRankRow);
 root.appendChild(rBox);
+}
+// Bouton global Valider les paramètres (Description, Rangs des membres & Droits)
+if (perms.description || perms.gererRangs) {
+const saveBar = mk("div", "margin-top:14px;display:flex;justify-content:flex-end;");
+const btnValiderParams = mk("button", "padding:10px 22px;background:#16a34a;color:#fff;border:2px solid #4ade80;border-radius:8px;font-weight:bold;font-size:0.95rem;cursor:pointer;box-shadow:0 3px 12px rgba(22,163,74,0.4);", "✅ Valider et enregistrer les paramètres de la Bande");
+btnValiderParams.type = "button";
+btnValiderParams.onclick = validerParametresBande;
+saveBar.appendChild(btnValiderParams);
+root.appendChild(saveBar);
 }
 // Message circulaire à toute la Bande
 if (perms.msgCollectif) {
