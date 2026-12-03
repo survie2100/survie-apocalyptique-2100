@@ -867,15 +867,16 @@ document.getElementById("tdetail-body").textContent = lignes.join("\n");
 document.getElementById("travel-detail-modal").classList.remove("hidden");
 }
 function showSection(sectionId, btnElement) {
-document.querySelectorAll(".game-section").forEach(function(sec) { sec.classList.remove("active"); });
-document.querySelectorAll(".nav-btn").forEach(function(btn) { btn.classList.remove("active"); });
-const target = document.getElementById(sectionId);
-if (target) target.classList.add("active");
-if (btnElement) btnElement.classList.add("active");
-if (sectionId === "marche") recalculerMarche();
-if (sectionId === "courrier") renderCourrier();
-if (sectionId === "bande" && typeof renderBandeSection === "function") renderBandeSection();
-if (sectionId === "classement" && typeof renderClassementSection === "function") renderClassementSection();
+    if (sectionId !== "courrier") destinatairePonctuelCarte = null;
+    document.querySelectorAll(".game-section").forEach(function(sec) { sec.classList.remove("active"); });
+    document.querySelectorAll(".nav-btn").forEach(function(btn) { btn.classList.remove("active"); });
+    const target = document.getElementById(sectionId);
+    if (target) target.classList.add("active");
+    if (btnElement) btnElement.classList.add("active");
+    if (sectionId === "marche") recalculerMarche();
+    if (sectionId === "courrier") renderCourrier();
+    if (sectionId === "bande" && typeof renderBandeSection === "function") renderBandeSection();
+    if (sectionId === "classement" && typeof renderClassementSection === "function") renderClassementSection();
 }
 function toggleMusic() {
 const audio = document.getElementById("bg-music");
@@ -1468,6 +1469,7 @@ function recalculerApercuTrocJoueur() {
 }
 
 function switchMailTab(tab) {
+    if (tab !== "ecrire") destinatairePonctuelCarte = null;
     document.getElementById("mtab-rapports").classList.toggle("active", tab === "rapports");
     document.getElementById("mtab-joueurs").classList.toggle("active", tab === "joueurs");
     document.getElementById("mtab-ecrire").classList.toggle("active", tab === "ecrire");
