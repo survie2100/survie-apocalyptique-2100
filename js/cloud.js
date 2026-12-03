@@ -370,11 +370,14 @@ localStorage.setItem = function(k, v) {
     } else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
         try {
             delete cloudDernierPush[k];
-            cloudPushRow(k, JSON.parse(v));
+            cloudPushRow(k, JSON.parse(v)).then(function() {
+                setTimeout(cloudPullAll, 300);
+            });
         } catch (e) {}
     }
 };
+
 cloudPullAll();
 initSupabaseRealtime();
-setInterval(cloudPullAll, 15000);
+setInterval(cloudPullAll, 5000);
 setInterval(renderIncomingAttacksBanner, 1000);
