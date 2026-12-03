@@ -1,4 +1,4 @@
-// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER + ALERTE ATTAQUE)
+// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER INSTANTANÉ + ALERTE ATTAQUE)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
 
@@ -32,6 +32,43 @@ function getAllMessagesFromState(gs) {
         }
     });
     return list;
+}
+
+// Envoie directement les nouveaux messages dans la boîte cloud du destinataire sans écraser ses anciens messages
+async function cloudEnvoyerMessagesVersDestinataire(destEmail, nouveauxMsgs) {
+    if (!cloudEstConfigure() || !destEmail || !Array.isArray(nouveauxMsgs) || nouveauxMsgs.length === 0) return;
+    const cle = "courrier_" + destEmail;
+    try {
+        const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
+            headers: { "apikey": SUPABASE_ANON_KEY }
+        });
+        let boiteDist = [];
+        if (resGet.ok) {
+            const rows = await resGet.json();
+            if (rows && rows[0] && Array.isArray(rows[0].valeur)) {
+                boiteDist = rows[0].valeur;
+            }
+        }
+        const idsExistants = boiteDist.map(function(m) { return String(m.id); });
+        let ajoute = false;
+        nouveauxMsgs.forEach(function(m) {
+            if (m && m.id && idsExistants.indexOf(String(m.id)) === -1) {
+                boiteDist.unshift(m);
+                ajoute = true;
+            }
+        });
+        if (ajoute) {
+            await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
+                method: "POST",
+                headers: {
+                    "apikey": SUPABASE_ANON_KEY,
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates"
+                },
+                body: JSON.stringify({ cle: cle, valeur: boiteDist, updated_at: new Date().toISOString() })
+            });
+        }
+    } catch (e) {}
 }
 
 function notifierAttaqueEntranteCloud(cibleEmail, attaqueData) {
@@ -106,26 +143,6 @@ async function cloudPullAll() {
                         accountsObj[emailJoueur] = distAcc;
                         aChange = true;
                     }
-                } else if (!maBoiteDistante && distAcc.gameState) {
-                    const sqlMsgs = getAllMessagesFromState(distAcc.gameState);
-                    if (sqlMsgs.length > 0 && accountsObj[monEmail] && accountsObj[monEmail].gameState) {
-                        const locMsgs = getAllMessagesFromState(accountsObj[monEmail].gameState);
-                        const locIds = locMsgs.map(function(m) { return String(m.id); });
-                        sqlMsgs.forEach(function(m) {
-                            const mid = String(m.id);
-                            if (locIds.indexOf(mid) === -1 && !cloudMessagesConnuIds[mid]) {
-                                cloudMessagesConnuIds[mid] = true;
-                                if (!Array.isArray(accountsObj[monEmail].gameState.courrier)) accountsObj[monEmail].gameState.courrier = [];
-                                accountsObj[monEmail].gameState.courrier.unshift(m);
-                                if (typeof gameState !== "undefined" && gameState) {
-                                    if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
-                                    gameState.courrier.unshift(m);
-                                }
-                                aChange = true;
-                                nouveauCourrierRecu = true;
-                            }
-                        });
-                    }
                 }
             } else if (monEmail && row.cle === "courrier_" + monEmail) {
                 maBoiteDistante = Array.isArray(row.valeur) ? row.valeur : [];
@@ -160,14 +177,10 @@ async function cloudPullAll() {
                 if (locIds.indexOf(mid) === -1 && !cloudMessagesConnuIds[mid]) {
                     cloudMessagesConnuIds[mid] = true;
                     if (!Array.isArray(monGs.courrier)) monGs.courrier = [];
-                    if (!Array.isArray(monGs.messages)) monGs.messages = [];
                     monGs.courrier.unshift(mDist);
-                    monGs.messages.unshift(mDist);
                     if (typeof gameState !== "undefined" && gameState) {
                         if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
-                        if (!Array.isArray(gameState.messages)) gameState.messages = [];
                         gameState.courrier.unshift(mDist);
-                        gameState.messages.unshift(mDist);
                     }
                     aChange = true;
                     nouveauCourrierRecu = true;
@@ -188,21 +201,13 @@ async function cloudPullAll() {
 
         if (aChange && monEmail) {
             if (typeof updateUI === "function") updateUI();
-            if (typeof updateCourrierBadge === "function") updateCourrierBadge();
+            if (nouveauCourrierRecu && typeof renderCourrier === "function") renderCourrier();
             const secCarte = document.getElementById("carte");
             if (secCarte && secCarte.classList.contains("active") && typeof updateMap === "function") updateMap();
             const secClassement = document.getElementById("classement");
             if (secClassement && secClassement.classList.contains("active") && typeof renderClassementSection === "function") renderClassementSection();
-const secBande = document.getElementById("bande");
+            const secBande = document.getElementById("bande");
 if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
-const secCourrier = document.getElementById("courrier");
-if (secCourrier && secCourrier.classList.contains("active")) {
-if (typeof renderCourrierSection === "function") renderCourrierSection();
-else if (typeof renderCourrier === "function") renderCourrier();
-}
-if (nouveauCourrierRecu && typeof addLog === "function") {
-addLog("📨 Nouveau message reçu dans votre Courrier !");
-}
 }
 } catch (e) {
 } finally {
@@ -226,7 +231,6 @@ body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISO
 });
 } catch (e) {}
 }
-// CONNEXION WEBSOCKET TEMPS RÉEL (SUPABASE REALTIME)
 function initSupabaseRealtime() {
 if (!cloudEstConfigure()) return;
 if (realtimeSocket && (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING)) return;
@@ -287,7 +291,7 @@ Object.keys(obj).forEach(function(em) {
 if (em !== monEmail && obj[em] && obj[em].gameState) {
 const msgsDest = getAllMessagesFromState(obj[em].gameState);
 if (msgsDest.length > 0) {
-cloudPushRow("courrier_" + em, msgsDest);
+cloudEnvoyerMessagesVersDestinataire(em, msgsDest);
 }
 cloudPushRow("joueur_" + em, obj[em]);
 }
