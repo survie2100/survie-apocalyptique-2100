@@ -95,7 +95,20 @@ function getPermissionsMembreDansBande(bandeObj, email) {
         };
     }
     const membre = (bandeObj.membres || new Array()).find(function(m) { return m.email === email; });
-    if (!membre) return null;
+    if (!membre) {
+        return {
+            estChef: false,
+            rangNom: (gameState.bande && gameState.bande.role) ? gameState.bande.role : "Membre",
+            inviter: false,
+            exclure: false,
+            description: false,
+            gererRangs: false,
+            construire: false,
+            guerre: false,
+            msgCollectif: false,
+            tchat: true
+        };
+    }
     const rang = (bandeObj.rangs || new Array()).find(function(r) { return r.id === membre.rangId; }) || { nom: "Membre", perms: {} };
     return Object.assign({ estChef: false, rangNom: rang.nom }, rang.perms || {});
 }
@@ -809,8 +822,12 @@ renderBandeSection();
 }
 function envoyerMessageTchatBande() {
     const b = getMaBandeObj();
-    const perms = getMesPermissionsBande();
-    if (!b || !perms || !perms.tchat) {
+    const perms = getMesPermissionsBande() || {
+        estChef: false,
+        rangNom: (gameState.bande && gameState.bande.role) ? gameState.bande.role : "Membre",
+        tchat: true
+    };
+    if (!b || !perms.tchat) {
         alert("Vous n'avez pas l'autorisation d'écrire dans le tchat.");
         return;
     }
