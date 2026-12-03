@@ -2523,15 +2523,25 @@ tdAction.appendChild(btnMsg);
 const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
 const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
 const btnAmi = document.createElement("button");
-btnAmi.style.marginLeft = "6px";
+            const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
+            const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
+            const btnAmi = document.createElement("button");
+            btnAmi.style.marginLeft = "6px";
             if (estAmi) {
                 btnAmi.disabled = false;
                 btnAmi.textContent = "❌ Retirer ami";
                 btnAmi.style.background = "#7f1d1d";
                 btnAmi.style.color = "#fca5a5";
                 btnAmi.onclick = function() { retirerAmi(autreJoueur.email, autreJoueur.pseudo); };
+            } else if (dejaDemande) {
+                btnAmi.disabled = true;
+                btnAmi.textContent = "⏳ Demande envoyée";
+            } else {
+                btnAmi.textContent = "🤝 Ajouter en ami";
+                btnAmi.style.background = "#0284c7";
+                btnAmi.onclick = function() { envoyerDemandeAmi(autreJoueur.email, autreJoueur.pseudo); };
             }
-tdAction.appendChild(btnAmi);
+            tdAction.appendChild(btnAmi);
 } else {
 const actBtn = document.createElement("button");
 if (penalite10H) { actBtn.disabled = true; actBtn.textContent = "Bloqué (10h)"; }
