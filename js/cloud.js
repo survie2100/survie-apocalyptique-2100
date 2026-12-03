@@ -1,10 +1,12 @@
-// SYNCHRONISATION MULTIJOUEUR EN LIGNE (JOUEURS + BOÎTE AUX LETTRES DÉDIÉE SANS CONFLIT)
+// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME WEBSOCKET + ANTI-CONFLIT)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
 
 let cloudSyncEnCours = false;
 let cloudDernierPush = {};
 let cloudMessagesConnuIds = {};
+let realtimeSocket = null;
+let realtimeHeartbeat = null;
 
 function cloudEstConfigure() {
     return SUPABASE_URL.indexOf("https://") === 0 && SUPABASE_ANON_KEY.length > 20;
@@ -62,7 +64,6 @@ async function cloudPullAll() {
                         aChange = true;
                     }
                 } else if (!maBoiteDistante && distAcc.gameState) {
-                    // Récupérer d'éventuels messages injectés par SQL dans joueur_<email>
                     const sqlMsgs = getAllMessagesFromState(distAcc.gameState);
                     if (sqlMsgs.length > 0 && accountsObj[monEmail] && accountsObj[monEmail].gameState) {
                         const locMsgs = getAllMessagesFromState(accountsObj[monEmail].gameState);
@@ -97,13 +98,10 @@ async function cloudPullAll() {
             }
         });
 
-        // Synchroniser ma boîte aux lettres dédiée (courrier_<monEmail>)
         if (monEmail && accountsObj[monEmail] && accountsObj[monEmail].gameState && Array.isArray(maBoiteDistante)) {
             const monGs = accountsObj[monEmail].gameState;
             const locMsgs = getAllMessagesFromState(monGs);
             const locIds = locMsgs.map(function(m) { return String(m.id); });
-
-            // Enregistrer tous les IDs déjà vus pour ne jamais ressusciter un message supprimé
             locIds.forEach(function(id) { cloudMessagesConnuIds[id] = true; });
 
             maBoiteDistante.forEach(function(mDist) {
@@ -180,35 +178,85 @@ async function cloudPushRow(cle, valeurObj) {
     } catch (e) {}
 }
 
+// CONNEXION WEBSOCKET TEMPS RÉEL (SUPABASE REALTIME)
+function initSupabaseRealtime() {
+    if (!cloudEstConfigure()) return;
+    if (realtimeSocket && (realtimeSocket.readyState === WebSocket.OPEN || realtimeSocket.readyState === WebSocket.CONNECTING)) return;
+
+    const wsUrl = SUPABASE_URL.replace("https://", "wss://") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(SUPABASE_ANON_KEY) + "&vsn=1.0.0";
+    try {
+        realtimeSocket = new WebSocket(wsUrl);
+        let refCounter = 1;
+
+        realtimeSocket.onopen = function() {
+            // S'abonner en direct à tous les changements sur la table survie_kv
+            realtimeSocket.send(JSON.stringify({
+                topic: "realtime:public:survie_kv",
+                event: "phx_join",
+                payload: {
+                    config: {
+                        postgres_changes: [{ event: "*", schema: "public", table: "survie_kv" }]
+                    }
+                },
+                ref: String(refCounter++)
+            }));
+
+            if (realtimeHeartbeat) clearInterval(realtimeHeartbeat);
+            realtimeHeartbeat = setInterval(function() {
+                if (realtimeSocket && realtimeSocket.readyState === WebSocket.OPEN) {
+                    realtimeSocket.send(JSON.stringify({
+                        topic: "phoenix",
+                        event: "heartbeat",
+                        payload: {},
+                        ref: String(refCounter++)
+                    }));
+                }
+            }, 25000);
+        };
+
+        realtimeSocket.onmessage = function(evt) {
+try {
+const msg = JSON.parse(evt.data);
+if (msg.event === "postgres_changes") {
+// Un changement vient d'avoir lieu sur Supabase : synchronisation immédiate !
+cloudPullAll();
+}
+} catch (e) {}
+};
+realtimeSocket.onclose = function() {
+setTimeout(initSupabaseRealtime, 3000);
+};
+} catch (e) {}
+}
 const origLocalSetItem = localStorage.setItem.bind(localStorage);
 localStorage.setItem = function(k, v) {
-    origLocalSetItem(k, v);
-    if (k === "survie2100_accounts") {
-        try {
-            const obj = JSON.parse(v);
-            const monEmail = getActiveEmailCloud();
-            if (monEmail && obj[monEmail]) {
-                const mesMsgs = getAllMessagesFromState(obj[monEmail].gameState);
-                mesMsgs.forEach(function(m) { cloudMessagesConnuIds[String(m.id)] = true; });
-                cloudPushRow("joueur_" + monEmail, obj[monEmail]);
-                cloudPushRow("courrier_" + monEmail, mesMsgs);
-            }
-            // Si un message ou une invitation de bande a été envoyé à un autre joueur, pousser sa boîte aux lettres dédiée !
-            Object.keys(obj).forEach(function(em) {
-                if (em !== monEmail && obj[em] && obj[em].gameState) {
-                    const msgsDest = getAllMessagesFromState(obj[em].gameState);
-                    if (msgsDest.length > 0) {
-                        cloudPushRow("courrier_" + em, msgsDest);
-                    }
-                    cloudPushRow("joueur_" + em, obj[em]);
-                }
-            });
-        } catch (e) {}
-    } else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
+origLocalSetItem(k, v);
+if (k === "survie2100_accounts") {
+try {
+const obj = JSON.parse(v);
+const monEmail = getActiveEmailCloud();
+if (monEmail && obj[monEmail]) {
+const mesMsgs = getAllMessagesFromState(obj[monEmail].gameState);
+mesMsgs.forEach(function(m) { cloudMessagesConnuIds[String(m.id)] = true; });
+cloudPushRow("joueur_" + monEmail, obj[monEmail]);
+cloudPushRow("courrier_" + monEmail, mesMsgs);
+}
+Object.keys(obj).forEach(function(em) {
+if (em !== monEmail && obj[em] && obj[em].gameState) {
+const msgsDest = getAllMessagesFromState(obj[em].gameState);
+if (msgsDest.length > 0) {
+cloudPushRow("courrier_" + em, msgsDest);
+}
+cloudPushRow("joueur_" + em, obj[em]);
+}
+});
+} catch (e) {}
+} else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
 try {
 cloudPushRow(k, JSON.parse(v));
 } catch (e) {}
 }
 };
 cloudPullAll();
-setInterval(cloudPullAll, 4000);
+initSupabaseRealtime();
+setInterval(cloudPullAll, 15000);
