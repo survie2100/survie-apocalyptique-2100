@@ -26,7 +26,7 @@ function getMaBandeObj() {
     if (!maBande && typeof getAllAccounts === "function") {
         const allAcc = getAllAccounts();
         let chefEm = currentAccountEmail;
-        const membresInit = new Array();
+        const membresInit = [];
         Object.keys(allAcc).forEach(function(em) {
             const st = allAcc[em] && allAcc[em].gameState;
             if (st && st.bande && st.bande.id === gameState.bande.id) {
@@ -43,14 +43,14 @@ function getMaBandeObj() {
                 description: "Synchronisation en cours...",
                 blason: null,
                 chefEmail: chefEm,
-                alliances: new Array(),
+                alliances: [],
                 rangs: [
                     { id: "officier", nom: "Officier", perms: { inviter: true, exclure: true, description: true, gererRangs: false, construire: true, guerre: false, msgCollectif: true, tchat: true } },
                     { id: "membre", nom: "Membre", perms: { inviter: false, exclure: false, description: false, gererRangs: false, construire: false, guerre: false, msgCollectif: false, tchat: true } }
                 ],
                 membres: membresInit,
-                guerres: new Array(),
-                tchat: new Array()
+                guerres: [],
+                tchat: []
             };
             bandes[maBande.id] = maBande;
             saveAllBandes(bandes);
@@ -63,7 +63,7 @@ function getMaBandeObj() {
         Object.keys(allAcc).forEach(function(em) {
             const st = allAcc[em] && allAcc[em].gameState;
             if (st && st.bande && st.bande.id === maBande.id) {
-                const dejaPresent = (maBande.membres || new Array()).some(function(m) { return m.email === em; });
+                const dejaPresent = (maBande.membres || []).some(function(m) { return m.email === em; });
                 if (!dejaPresent) {
                     maBande.membres.push({ email: em, pseudo: st.joueur.pseudo, rangId: "membre" });
                     syncMembres = true;
@@ -94,7 +94,7 @@ function getPermissionsMembreDansBande(bandeObj, email) {
             tchat: true
         };
     }
-    const membre = (bandeObj.membres || new Array()).find(function(m) { return m.email === email; });
+    const membre = (bandeObj.membres || []).find(function(m) { return m.email === email; });
     if (!membre) {
         return {
             estChef: false,
@@ -109,7 +109,7 @@ function getPermissionsMembreDansBande(bandeObj, email) {
             tchat: true
         };
     }
-    const rang = (bandeObj.rangs || new Array()).find(function(r) { return r.id === membre.rangId; }) || { nom: "Membre", perms: {} };
+    const rang = (bandeObj.rangs || []).find(function(r) { return r.id === membre.rangId; }) || { nom: "Membre", perms: {} };
     return Object.assign({ estChef: false, rangNom: rang.nom }, rang.perms || {});
 }
 
@@ -119,13 +119,13 @@ function getMesPermissionsBande() {
 
 function getCoalitionIds(bandeId, bandesOpt) {
     const bandes = bandesOpt || getAllBandes();
-    if (!bandes[bandeId]) return new Array();
+    if (!bandes[bandeId]) return [];
     const visite = {};
     const file = [bandeId];
     visite[bandeId] = true;
     while (file.length > 0) {
         const cur = file.shift();
-        const alli = (bandes[cur] && Array.isArray(bandes[cur].alliances)) ? bandes[cur].alliances : new Array();
+        const alli = (bandes[cur] && Array.isArray(bandes[cur].alliances)) ? bandes[cur].alliances : [];
         alli.forEach(function(nextId) {
             if (bandes[nextId] && !visite[nextId]) {
                 visite[nextId] = true;
@@ -144,7 +144,7 @@ function getAllianceChatKey(bandeId, bandesOpt) {
 function sontBandesEnGuerre(bandeIdA, bandeIdB, bandesOpt) {
     const bandes = bandesOpt || getAllBandes();
     if (!bandeIdA || !bandeIdB || !bandes[bandeIdA]) return false;
-    return (bandes[bandeIdA].guerres || new Array()).some(function(g) { return g.contreId === bandeIdB; });
+    return (bandes[bandeIdA].guerres || []).some(function(g) { return g.contreId === bandeIdB; });
 }
 
 function sontBandesAlliees(bandeIdA, bandeIdB, bandesOpt) {
@@ -156,7 +156,7 @@ function sontBandesAlliees(bandeIdA, bandeIdB, bandesOpt) {
 function genererBlasonSVG(cfg, sizePx) {
     const c = cfg || { forme: "ecu", icone: "crane", bgColor: "#78350f", borderColor: "#f59e0b", iconColor: "#fbbf24" };
     const sz = sizePx || 90;
-    const ns = "http:" + "//" + "www.w3.org/2000/svg";
+    const ns = "http://w3.org";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("xmlns", ns);
     svg.setAttribute("width", String(sz));
@@ -216,7 +216,7 @@ function genererBlasonSVG(cfg, sizePx) {
         addEl("circle", { cx: "50", cy: "43", r: "17", fill: ic });
         addEl("rect", { x: "40", y: "54", width: "20", height: "14", rx: "4", fill: ic });
         addEl("circle", { cx: "44", cy: "43", r: "4", fill: c.bgColor });
-addEl("circle", { cx: "56", cy: "43", r: "4", fill: c.bgColor });
+        addEl("circle", { cx: "56", cy: "43", r: "4", fill: c.bgColor });
 addEl("line", { x1: "45", y1: "61", x2: "45", y2: "68", stroke: c.bgColor, "stroke-width": "2.5" });
 addEl("line", { x1: "50", y1: "61", x2: "50", y2: "68", stroke: c.bgColor, "stroke-width": "2.5" });
 addEl("line", { x1: "55", y1: "61", x2: "55", y2: "68", stroke: c.bgColor, "stroke-width": "2.5" });
@@ -262,7 +262,7 @@ tag: tag,
 description: desc || "Aucune description renseignée.",
 blason: blason,
 chefEmail: currentAccountEmail,
-alliances: new Array(),
+alliances: [],
 rangs: [
 {
 id: "officier",
@@ -278,7 +278,7 @@ perms: { inviter: false, exclure: false, description: false, gererRangs: false, 
 membres: [
 { email: currentAccountEmail, pseudo: gameState.joueur.pseudo, rangId: "chef" }
 ],
-guerres: new Array(),
+guerres: [],
 tchat: [
 {
 id: "chat_init_" + Date.now(),
@@ -308,7 +308,7 @@ if (perms.description && taDesc) {
 cible.description = (taDesc.value || "").trim();
 }
 if (perms.gererRangs) {
-(cible.rangs || new Array()).forEach(function(r) {
+(cible.rangs || []).forEach(function(r) {
 if (!r.perms) r.perms = {};
 ["inviter", "exclure", "description", "gererRangs", "construire", "guerre", "msgCollectif", "tchat"].forEach(function(pk) {
 const cb = document.getElementById("chk-perm-" + r.id + "-" + pk);
@@ -316,13 +316,13 @@ if (cb) r.perms[pk] = cb.checked;
 });
 });
 const accounts = getAllAccounts();
-(cible.membres || new Array()).forEach(function(m) {
+(cible.membres || []).forEach(function(m) {
 if (m.email === cible.chefEmail) return;
 const selR = document.getElementById("sel-rank-member-" + m.email);
 if (selR) {
 m.rangId = selR.value;
 if (accounts[m.email] && accounts[m.email].gameState && accounts[m.email].gameState.bande) {
-const rObj = (cible.rangs || new Array()).find(function(r) { return r.id === m.rangId; });
+const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
 accounts[m.email].gameState.bande.role = rObj ? rObj.nom : "Membre";
 }
 }
@@ -334,9 +334,9 @@ saveCurrentPlayerState();
 renderBandeSection(true);
 updateUI();
 if (typeof cloudPosterCourrierDirect === "function") {
-(cible.membres || new Array()).forEach(function(m) {
+(cible.membres || []).forEach(function(m) {
 if (m.email === currentAccountEmail) return;
-const rObj = (cible.rangs || new Array()).find(function(r) { return r.id === m.rangId; });
+const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
 const roleStr = (m.email === cible.chefEmail) ? "Chef" : (rObj ? rObj.nom : "Membre");
 cloudPosterCourrierDirect(m.email, {
 id: "bnd_sync_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
@@ -408,7 +408,7 @@ const bandes = getAllBandes();
 const accounts = getAllAccounts();
 if (b.chefEmail === currentAccountEmail) {
 if (!confirm("⚠️ DISSOLUTION : Vous êtes le Chef. Dissoudre définitivement la Bande « " + b.nom + " » pour tous ses membres ?")) return;
-(b.membres || new Array()).forEach(function(m) {
+(b.membres || []).forEach(function(m) {
 if (accounts[m.email] && accounts[m.email].gameState) {
 accounts[m.email].gameState.bande = null;
 }
@@ -474,11 +474,11 @@ const cibleBande = bandes[cibleId];
 const accounts = getAllAccounts();
 const reqId = "ally_" + Date.now() + "" + Math.floor(Math.random() * 1000);
 let nbNotifies = 0;
-(cibleBande.membres || new Array()).forEach(function(m) {
+(cibleBande.membres || []).forEach(function(m) {
 const pDest = getPermissionsMembreDansBande(cibleBande, m.email);
 if (pDest && pDest.guerre && accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
-if (!Array.isArray(st.courrier)) st.courrier = new Array();
+if (!Array.isArray(st.courrier)) st.courrier = [];
 const msgObj = {
 id: reqId + "" + m.email,
 allyReqId: reqId,
@@ -512,7 +512,7 @@ saveAllAccounts(accounts);
 alert("Proposition d'alliance envoyée par courrier radio au Chef et aux Officiers de " + cibleBande.nom + " [" + cibleBande.tag + "] (" + nbNotifies + " destinataire(s)) !");
 }
 function repondreDemandeAllianceBande(msgId, accepter) {
-const msg = (gameState.courrier || new Array()).find(function(m) { return m.id === msgId; });
+const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
 if (!msg || msg.statutAction !== "en_attente" || !msg.allyData) return;
 const ad = msg.allyData;
 const bandes = getAllBandes();
@@ -534,10 +534,10 @@ saveAllBandes(bandes);
 union.forEach(function(bId) {
 const bObj = bandes[bId];
 if (!bObj) return;
-(bObj.membres || new Array()).forEach(function(m) {
+(bObj.membres || []).forEach(function(m) {
 if (accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
-if (!Array.isArray(st.courrier)) st.courrier = new Array();
+if (!Array.isArray(st.courrier)) st.courrier = [];
 st.courrier.unshift({
 id: "ally_ok_" + Date.now() + "_" + m.email,
 categorie: "rapport",
@@ -583,7 +583,7 @@ if (Array.isArray(bandes[id].alliances)) {
 bandes[id].alliances = bandes[id].alliances.filter(function(x) { return x !== myId; });
 }
 });
-if (bandes[myId]) bandes[myId].alliances = new Array();
+if (bandes[myId]) bandes[myId].alliances = [];
 saveAllBandes(bandes);
 renderBandeSection(true);
 updateMap();
@@ -603,16 +603,16 @@ let nouvellesGuerres = false;
 coalVictime.forEach(function(vId) {
 coalAgresseur.forEach(function(aId) {
 if (vId === aId || !bandes[vId] || !bandes[aId]) return;
-if (!Array.isArray(bandes[vId].guerres)) bandes[vId].guerres = new Array();
-if (!Array.isArray(bandes[aId].guerres)) bandes[aId].guerres = new Array();
+if (!Array.isArray(bandes[vId].guerres)) bandes[vId].guerres = [];
+if (!Array.isArray(bandes[aId].guerres)) bandes[aId].guerres = [];
 if (!sontBandesEnGuerre(vId, aId, bandes)) {
 bandes[vId].guerres.push({ contreId: aId, contreNom: bandes[aId].nom, contreTag: bandes[aId].tag, date: dateStr, totale: false });
 bandes[aId].guerres.push({ contreId: vId, contreNom: bandes[vId].nom, contreTag: bandes[vId].tag, date: dateStr, totale: false });
 nouvellesGuerres = true;
-(bandes[vId].membres || new Array()).forEach(function(m) {
+(bandes[vId].membres || []).forEach(function(m) {
 if (accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
-if (!Array.isArray(st.courrier)) st.courrier = new Array();
+if (!Array.isArray(st.courrier)) st.courrier = [];
 st.courrier.unshift({
 id: "war_ally_" + Date.now() + "" + m.email + "" + aId,
 categorie: "rapport",
@@ -656,8 +656,8 @@ let nbDeclarations = 0;
 ciblesAEngager.forEach(function(targetId) {
 const cibleBande = bandes[targetId];
 if (!cibleBande) return;
-if (!Array.isArray(bandes[b.id].guerres)) bandes[b.id].guerres = new Array();
-if (!Array.isArray(cibleBande.guerres)) cibleBande.guerres = new Array();
+if (!Array.isArray(bandes[b.id].guerres)) bandes[b.id].guerres = [];
+if (!Array.isArray(cibleBande.guerres)) cibleBande.guerres = [];
 const existante = bandes[b.id].guerres.find(function(g) { return g.contreId === targetId; });
 if (!existante) {
 const dateStr = new Date().toLocaleDateString("fr-FR");
@@ -695,7 +695,7 @@ return;
 const bandes = getAllBandes();
 const cibleBande = bandes[contreId];
 if (!cibleBande) return;
-const guerreObj = (b.guerres || new Array()).find(function(g) { return g.contreId === contreId; });
+const guerreObj = (b.guerres || []).find(function(g) { return g.contreId === contreId; });
 if (!guerreObj) return;
 if (guerreObj.totale) {
 alert("Cette guerre est une GUERRE TOTALE : elle est irréversible !");
@@ -704,11 +704,11 @@ return;
 const accounts = getAllAccounts();
 const reqId = "peace_" + Date.now() + "" + Math.floor(Math.random() * 1000);
 let nbNotifies = 0;
-(cibleBande.membres || new Array()).forEach(function(m) {
+(cibleBande.membres || []).forEach(function(m) {
 const pDest = getPermissionsMembreDansBande(cibleBande, m.email);
 if (pDest && pDest.guerre && accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
-if (!Array.isArray(st.courrier)) st.courrier = new Array();
+if (!Array.isArray(st.courrier)) st.courrier = [];
 const msgObj = {
 id: reqId + "" + m.email,
 peaceReqId: reqId,
@@ -738,7 +738,7 @@ saveAllAccounts(accounts);
 alert("Demande de paix envoyée par courrier radio au Chef et aux Officiers de " + cibleBande.nom + " [" + cibleBande.tag + "] (" + nbNotifies + " destinataire(s)) !");
 }
 function repondreDemandePaixBande(msgId, accepter) {
-const msg = (gameState.courrier || new Array()).find(function(m) { return m.id === msgId; });
+const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
 if (!msg || msg.statutAction !== "en_attente" || !msg.peaceData) return;
 const pd = msg.peaceData;
 const bandes = getAllBandes();
@@ -813,11 +813,11 @@ const contenu = (document.getElementById("bande-mass-body").value || "").trim();
 if (!contenu) { alert("Écrivez un message avant d'envoyer !"); return; }
 const accounts = getAllAccounts();
 let nbEnvoyes = 0;
-(b.membres || new Array()).forEach(function(m) {
+(b.membres || []).forEach(function(m) {
 if (m.email === currentAccountEmail) return;
 if (accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
-if (!Array.isArray(st.courrier)) st.courrier = new Array();
+if (!Array.isArray(st.courrier)) st.courrier = [];
 const msgObj = {
 id: "bnd_msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
 categorie: "joueur",
@@ -871,7 +871,7 @@ return;
 }
 const logs = getAllAlliancesLogs();
 const key = getAllianceChatKey(b.id, bandes);
-if (!Array.isArray(logs[key])) logs[key] = new Array();
+if (!Array.isArray(logs[key])) logs[key] = [];
 logs[key].push({
 id: msgId,
 auteur: gameState.joueur.pseudo + " [" + b.tag + "]",
@@ -882,7 +882,7 @@ heure: heureStr
 if (logs[key].length > 50) logs[key] = logs[key].slice(logs[key].length - 50);
 saveAllAlliancesLogs(logs);
 } else {
-if (!Array.isArray(bandes[b.id].tchat)) bandes[b.id].tchat = new Array();
+if (!Array.isArray(bandes[b.id].tchat)) bandes[b.id].tchat = [];
 bandes[b.id].tchat.push({
 id: msgId,
 auteur: gameState.joueur.pseudo,
@@ -907,7 +907,7 @@ const ciblesBandesIds = (activeBandeChatTab === "alliance") ? getCoalitionIds(b.
 ciblesBandesIds.forEach(function(bIdDest) {
 const bObjDest = bandes[bIdDest];
 if (!bObjDest) return;
-(bObjDest.membres || new Array()).forEach(function(m) {
+(bObjDest.membres || []).forEach(function(m) {
 if (m.email === currentAccountEmail) return;
 cloudPosterCourrierDirect(m.email, {
 id: "bchat_" + msgId + "_" + m.email,
@@ -930,13 +930,13 @@ if (!msgListDiv || !maBande) return;
 const toutesBandes = getAllBandes();
 const coalMoi = getCoalitionIds(maBande.id, toutesBandes);
 const aDesAllies = coalMoi.length > 1;
-let msgsAffiches = new Array();
+let msgsAffiches = [];
 if (activeBandeChatTab === "alliance" && aDesAllies) {
 const logs = getAllAlliancesLogs();
 const key = getAllianceChatKey(maBande.id, toutesBandes);
-msgsAffiches = (logs[key] || new Array()).slice(-50);
+msgsAffiches = (logs[key] || []).slice(-50);
 } else {
-msgsAffiches = (maBande.tchat || new Array()).slice(-50);
+msgsAffiches = (maBande.tchat || []).slice(-50);
 }
 msgListDiv.innerHTML = "";
 if (msgsAffiches.length === 0) {
@@ -1002,25 +1002,57 @@ const dForme = mk("div", "");
 dForme.appendChild(mk("label", "", "Forme du blason :"));
 const selForme = mk("select", "width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
 selForme.id = "blason-forme"; selForme.onchange = updateBlasonCreatorPreview;
-[["ecu", "Écu blindé"], ["rond", "Bouclier rond"], ["hexagone", "Hexagone"], ["losange", "Losange"], ["fanion", "Fanion"]].forEach(function(o) {
-const opt = mk("option", "", o[1]); opt.value = o[0]; selForme.appendChild(opt);
+const formesList = [
+{ val: "ecu", txt: "Écu blindé" },
+{ val: "rond", txt: "Bouclier rond" },
+{ val: "hexagone", txt: "Hexagone" },
+{ val: "losange", txt: "Losange" },
+{ val: "fanion", txt: "Fanion" }
+];
+formesList.forEach(function(item) {
+const opt = mk("option", "", item.txt);
+opt.value = item.val;
+selForme.appendChild(opt);
 });
 dForme.appendChild(selForme);
 const dIcone = mk("div", "");
 dIcone.appendChild(mk("label", "", "Emblème intérieur :"));
 const selIcone = mk("select", "width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
 selIcone.id = "blason-icone"; selIcone.onchange = updateBlasonCreatorPreview;
-[["crane", "Crâne"], ["eclair", "Éclair"], ["engrenage", "Roue dentée"], ["epees", "Épées croisées"], ["flamme", "Flamme"], ["radiation", "Radiation"], ["couronne", "Couronne"], ["coeur", "Cœur"], ["licorne", "Tête de licorne"]].forEach(function(o) {
-const opt = mk("option", "", o[1]); opt.value = o[0]; selIcone.appendChild(opt);
+const iconesList = [
+{ val: "crane", txt: "Crâne" },
+{ val: "eclair", txt: "Éclair" },
+{ val: "engrenage", txt: "Roue dentée" },
+{ val: "epees", txt: "Épées croisées" },
+{ val: "flamme", txt: "Flamme" },
+{ val: "radiation", txt: "Radiation" },
+{ val: "couronne", txt: "Couronne" },
+{ val: "coeur", txt: "Cœur" },
+{ val: "licorne", txt: "Tête de licorne" }
+];
+iconesList.forEach(function(item) {
+const opt = mk("option", "", item.txt);
+opt.value = item.val;
+selIcone.appendChild(opt);
 });
 dIcone.appendChild(selIcone);
 rowSel.appendChild(dForme); rowSel.appendChild(dIcone);
 formCol.appendChild(rowSel);
 const rowColors = mk("div", "display:flex;gap:12px;align-items:center;margin-top:4px;");
-[["Fond : ", "blason-bg-color", "#78350f"], ["Bordure : ", "blason-border-color", "#f59e0b"], ["Emblème : ", "blason-icon-color", "#fbbf24"]].forEach(function(col) {
-const lbl = mk("label", "", col[0]);
-const inpC = mk("input", ""); inpC.type = "color"; inpC.id = col[1]; inpC.value = col[2]; inpC.oninput = updateBlasonCreatorPreview;
-lbl.appendChild(inpC); rowColors.appendChild(lbl);
+const colorsList = [
+{ label: "Fond : ", id: "blason-bg-color", def: "#78350f" },
+{ label: "Bordure : ", id: "blason-border-color", def: "#f59e0b" },
+{ label: "Emblème : ", id: "blason-icon-color", def: "#fbbf24" }
+];
+colorsList.forEach(function(col) {
+const lbl = mk("label", "", col.label);
+const inpC = mk("input", "");
+inpC.type = "color";
+inpC.id = col.id;
+inpC.value = col.def;
+inpC.oninput = updateBlasonCreatorPreview;
+lbl.appendChild(inpC);
+rowColors.appendChild(lbl);
 });
 formCol.appendChild(rowColors);
 grid.appendChild(formCol);
@@ -1044,7 +1076,7 @@ const bd = toutesBandes[id];
 const item = mk("div", "display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid #44403c;");
 const svgWrap = mk("div", ""); svgWrap.innerHTML = genererBlasonSVG(bd.blason, 48);
 const info = mk("div", "");
-info.appendChild(mk("strong", "color:#fbbf24;", bd.nom + " [" + bd.tag + "] — Membres : " + (bd.membres || new Array()).length));
+info.appendChild(mk("strong", "color:#fbbf24;", bd.nom + " [" + bd.tag + "] — Membres : " + (bd.membres || []).length));
 info.appendChild(mk("p", "font-size:0.85rem;color:#d6d3d1;", bd.description));
 item.appendChild(svgWrap); item.appendChild(info);
 listBox.appendChild(item);
@@ -1090,13 +1122,13 @@ descBox.appendChild(mk("p", "white-space:pre-wrap;", maBande.description));
 }
 root.appendChild(descBox);
 const memBox = mk("div", "margin-top:14px;"); memBox.className = "logistics-summary";
-memBox.appendChild(mk("h3", "color:#fbbf24;", "Membres de la Bande (" + (maBande.membres || new Array()).length + ")"));
+memBox.appendChild(mk("h3", "color:#fbbf24;", "Membres de la Bande (" + (maBande.membres || []).length + ")"));
 const memTable = mk("table", ""); memTable.className = "galaxy-table";
 const mHead = mk("thead", ""); const mTrH = mk("tr", "");
 ["Survivant", "Rang", "Action"].forEach(function(h) { mTrH.appendChild(mk("th", "", h)); });
 mHead.appendChild(mTrH); memTable.appendChild(mHead);
 const mBody = mk("tbody", "");
-(maBande.membres || new Array()).forEach(function(m) {
+(maBande.membres || []).forEach(function(m) {
 const tr = mk("tr", "");
 const tdPseudo = mk("td", ""); tdPseudo.appendChild(mk("strong", "", m.pseudo));
 const tdRang = mk("td", "");
@@ -1109,14 +1141,14 @@ tdAct.textContent = "-";
 if (perms.gererRangs) {
 const selR = mk("select", "padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
 selR.id = "sel-rank-member-" + m.email;
-(maBande.rangs || new Array()).forEach(function(r) {
+(maBande.rangs || []).forEach(function(r) {
 const opt = mk("option", "", r.nom); opt.value = r.id;
 if (m.rangId === r.id) opt.selected = true;
 selR.appendChild(opt);
 });
 tdRang.appendChild(selR);
 } else {
-const rObj = (maBande.rangs || new Array()).find(function(r) { return r.id === m.rangId; });
+const rObj = (maBande.rangs || []).find(function(r) { return r.id === m.rangId; });
 tdRang.textContent = rObj ? rObj.nom : "Membre";
 }
 if (perms.exclure) {
@@ -1142,7 +1174,7 @@ rTrH.appendChild(mk("th", "", h));
 });
 rHead.appendChild(rTrH); rTable.appendChild(rHead);
 const rBody = mk("tbody", "");
-(maBande.rangs || new Array()).forEach(function(r) {
+(maBande.rangs || []).forEach(function(r) {
 const p = r.perms || {};
 const tr = mk("tr", "");
 const tdN = mk("td", ""); tdN.appendChild(mk("strong", "", r.nom)); tr.appendChild(tdN);
@@ -1166,10 +1198,24 @@ const newRankRow = mk("div", "display:flex;flex-wrap:wrap;gap:8px;align-items:ce
 const inpNewR = mk("input", "padding:6px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
 inpNewR.type = "text"; inpNewR.id = "new-rank-name"; inpNewR.placeholder = "Nom du nouveau rang";
 newRankRow.appendChild(inpNewR);
-[["perm-inviter", "Inviter", false], ["perm-exclure", "Exclure", false], ["perm-description", "Desc.", false], ["perm-rangs", "Rangs", false], ["perm-construire", "Repaire", false], ["perm-guerre", "Guerre", false], ["perm-msg-collectif", "Msg Tous", false], ["perm-tchat", "Tchat", true]].forEach(function(chk) {
+const permDefs = [
+{ id: "perm-inviter", label: "Inviter", def: false },
+{ id: "perm-exclure", label: "Exclure", def: false },
+{ id: "perm-description", label: "Desc.", def: false },
+{ id: "perm-rangs", label: "Rangs", def: false },
+{ id: "perm-construire", label: "Repaire", def: false },
+{ id: "perm-guerre", label: "Guerre", def: false },
+{ id: "perm-msg-collectif", label: "Msg Tous", def: false },
+{ id: "perm-tchat", label: "Tchat", def: true }
+];
+permDefs.forEach(function(item) {
 const lbl = mk("label", "");
-const cb = mk("input", ""); cb.type = "checkbox"; cb.id = chk[0]; cb.checked = chk[2];
-lbl.appendChild(cb); lbl.appendChild(document.createTextNode(" " + chk[1]));
+const cb = mk("input", "");
+cb.type = "checkbox";
+cb.id = item.id;
+cb.checked = item.def;
+lbl.appendChild(cb);
+lbl.appendChild(document.createTextNode(" " + item.label));
 newRankRow.appendChild(lbl);
 });
 const btnAddR = mk("button", "padding:6px 12px;background:#d97706;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;", "Créer le rang");
@@ -1205,7 +1251,7 @@ allyBox.appendChild(mk("p", "color:#a8a29e;", "Aucune Bande alliée pour le mome
 } else {
 alliesIds.forEach(function(aId) {
 const al = toutesBandes[aId];
-if (al) allyBox.appendChild(mk("p", "color:#7dd3fc;font-weight:bold;margin:3px 0;", "🤝 ALLIÉ : " + al.nom + " [" + al.tag + "] (" + (al.membres || new Array()).length + " membres)"));
+if (al) allyBox.appendChild(mk("p", "color:#7dd3fc;font-weight:bold;margin:3px 0;", "🤝 ALLIÉ : " + al.nom + " [" + al.tag + "] (" + (al.membres || []).length + " membres)"));
 });
 if (perms.guerre) {
 const btnBreak = mk("button", "margin-top:6px;width:auto;align-self:flex-start;padding:5px 12px;background:#44403c;color:#fca5a5;border:1px solid #78716c;border-radius:5px;cursor:pointer;", "Rompre l'alliance");
@@ -1232,7 +1278,7 @@ allyBox.appendChild(rowAlly);
 root.appendChild(allyBox);
 const warBox = mk("div", "margin-top:14px;border-color:#ef4444;"); warBox.className = "logistics-summary";
 warBox.appendChild(mk("h3", "color:#ef4444;", "⚔️ Guerres en cours (Bandes ennemies en rouge)"));
-if ((maBande.guerres || new Array()).length === 0) {
+if ((maBande.guerres || []).length === 0) {
 warBox.appendChild(mk("p", "color:#a8a29e;", "Aucune guerre en cours."));
 } else {
 maBande.guerres.forEach(function(g) {
@@ -1278,13 +1324,13 @@ btnTabA.type = "button"; btnTabA.onclick = function() { switchBandeChatTab("alli
 tabsRow.appendChild(btnTabA);
 }
 chatCard.appendChild(tabsRow);
-let msgsAffiches = new Array();
+let msgsAffiches = [];
 if (activeBandeChatTab === "alliance" && aDesAllies) {
 const logs = getAllAlliancesLogs();
 const key = getAllianceChatKey(maBande.id, toutesBandes);
-msgsAffiches = (logs[key] || new Array()).slice(-50);
+msgsAffiches = (logs[key] || []).slice(-50);
 } else {
-msgsAffiches = (maBande.tchat || new Array()).slice(-50);
+msgsAffiches = (maBande.tchat || []).slice(-50);
 }
 const msgListDiv = mk("div", "background:#141210;border:1px solid #44403c;border-radius:6px;height:210px;overflow-y:auto;padding:6px;");
 msgListDiv.id = "bande-chat-messages";
