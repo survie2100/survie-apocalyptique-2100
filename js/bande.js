@@ -157,57 +157,71 @@ function genererBlasonSVG(cfg, sizePx) {
     const c = cfg || { forme: "ecu", icone: "crane", bgColor: "#78350f", borderColor: "#f59e0b", iconColor: "#fbbf24" };
     const sz = sizePx || 90;
     const ns = "http:" + "//" + "www.w3.org/2000/svg";
-    let formePath = "";
-    if (c.forme === "rond") {
-        formePath = "<circle cx='50' cy='50' r='44' fill='" + c.bgColor + "' stroke='" + c.borderColor + "' stroke-width='4'/>";
-    } else if (c.forme === "hexagone") {
-        formePath = "<polygon points='50,5 91,27 91,73 50,95 9,73 9,27' fill='" + c.bgColor + "' stroke='" + c.borderColor + "' stroke-width='4'/>";
-    } else if (c.forme === "losange") {
-        formePath = "<polygon points='50,5 93,50 50,95 7,50' fill='" + c.bgColor + "' stroke='" + c.borderColor + "' stroke-width='4'/>";
-    } else if (c.forme === "fanion") {
-        formePath = "<polygon points='15,8 85,8 85,72 50,94 15,72' fill='" + c.bgColor + "' stroke='" + c.borderColor + "' stroke-width='4'/>";
-    } else {
-        formePath = "<path d='M14,10 L86,10 L86,52 Q86,80 50,94 Q14,80 14,52 Z' fill='" + c.bgColor + "' stroke='" + c.borderColor + "' stroke-width='4'/>";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("xmlns", ns);
+    svg.setAttribute("width", String(sz));
+    svg.setAttribute("height", String(sz));
+    svg.setAttribute("viewBox", "0 0 100 100");
+
+    function addEl(tag, attrs) {
+        const el = document.createElementNS(ns, tag);
+        Object.keys(attrs).forEach(function(k) { el.setAttribute(k, attrs[k]); });
+        svg.appendChild(el);
     }
 
-    let iconeSvg = "";
+    if (c.forme === "rond") {
+        addEl("circle", { cx: "50", cy: "50", r: "44", fill: c.bgColor, stroke: c.borderColor, "stroke-width": "4" });
+    } else if (c.forme === "hexagone") {
+        addEl("polygon", { points: "50,5 91,27 91,73 50,95 9,73 9,27", fill: c.bgColor, stroke: c.borderColor, "stroke-width": "4" });
+    } else if (c.forme === "losange") {
+        addEl("polygon", { points: "50,5 93,50 50,95 7,50", fill: c.bgColor, stroke: c.borderColor, "stroke-width": "4" });
+    } else if (c.forme === "fanion") {
+        addEl("polygon", { points: "15,8 85,8 85,72 50,94 15,72", fill: c.bgColor, stroke: c.borderColor, "stroke-width": "4" });
+    } else {
+        addEl("path", { d: "M14,10 L86,10 L86,52 Q86,80 50,94 Q14,80 14,52 Z", fill: c.bgColor, stroke: c.borderColor, "stroke-width": "4" });
+    }
+
     const ic = c.iconColor || "#fbbf24";
     if (c.icone === "eclair") {
-        iconeSvg = "<polygon points='54,22 32,54 48,54 42,78 68,46 52,46' fill='" + ic + "'/>";
+        addEl("polygon", { points: "54,22 32,54 48,54 42,78 68,46 52,46", fill: ic });
     } else if (c.icone === "engrenage") {
-        iconeSvg = "<circle cx='50' cy='50' r='16' fill='none' stroke='" + ic + "' stroke-width='7'/><circle cx='50' cy='50' r='6' fill='" + ic + "'/>" +
-            "<rect x='47' y='24' width='6' height='9' fill='" + ic + "'/><rect x='47' y='67' width='6' height='9' fill='" + ic + "'/>" +
-            "<rect x='24' y='47' width='9' height='6' fill='" + ic + "'/><rect x='67' y='47' width='9' height='6' fill='" + ic + "'/>";
+        addEl("circle", { cx: "50", cy: "50", r: "16", fill: "none", stroke: ic, "stroke-width": "7" });
+        addEl("circle", { cx: "50", cy: "50", r: "6", fill: ic });
+        addEl("rect", { x: "47", y: "24", width: "6", height: "9", fill: ic });
+        addEl("rect", { x: "47", y: "67", width: "6", height: "9", fill: ic });
+        addEl("rect", { x: "24", y: "47", width: "9", height: "6", fill: ic });
+        addEl("rect", { x: "67", y: "47", width: "9", height: "6", fill: ic });
     } else if (c.icone === "epees") {
-        iconeSvg = "<line x1='30' y1='28' x2='70' y2='72' stroke='" + ic + "' stroke-width='6' stroke-linecap='round'/>" +
-            "<line x1='70' y1='28' x2='30' y2='72' stroke='" + ic + "' stroke-width='6' stroke-linecap='round'/>" +
-            "<circle cx='50' cy='50' r='6' fill='" + ic + "'/>";
+        addEl("line", { x1: "30", y1: "28", x2: "70", y2: "72", stroke: ic, "stroke-width": "6", "stroke-linecap": "round" });
+        addEl("line", { x1: "70", y1: "28", x2: "30", y2: "72", stroke: ic, "stroke-width": "6", "stroke-linecap": "round" });
+        addEl("circle", { cx: "50", cy: "50", r: "6", fill: ic });
     } else if (c.icone === "flamme") {
-        iconeSvg = "<path d='M50,22 C66,38 72,54 62,70 C56,78 44,78 38,70 C28,56 36,42 44,34 C43,43 49,46 50,22 Z' fill='" + ic + "'/>";
+        addEl("path", { d: "M50,22 C66,38 72,54 62,70 C56,78 44,78 38,70 C28,56 36,42 44,34 C43,43 49,46 50,22 Z", fill: ic });
     } else if (c.icone === "radiation") {
-        iconeSvg = "<circle cx='50' cy='50' r='7' fill='" + ic + "'/>" +
-            "<path d='M50,50 L36,28 A25,25 0 0,1 64,28 Z' fill='" + ic + "'/>" +
-            "<path d='M50,50 L72,62 A25,25 0 0,1 56,74 Z' fill='" + ic + "'/>" +
-            "<path d='M50,50 L44,74 A25,25 0 0,1 28,62 Z' fill='" + ic + "'/>";
+        addEl("circle", { cx: "50", cy: "50", r: "7", fill: ic });
+        addEl("path", { d: "M50,50 L36,28 A25,25 0 0,1 64,28 Z", fill: ic });
+        addEl("path", { d: "M50,50 L72,62 A25,25 0 0,1 56,74 Z", fill: ic });
+        addEl("path", { d: "M50,50 L44,74 A25,25 0 0,1 28,62 Z", fill: ic });
     } else if (c.icone === "couronne") {
-        iconeSvg = "<polygon points='26,66 30,36 42,50 50,30 58,50 70,36 74,66' fill='" + ic + "'/>";
+        addEl("polygon", { points: "26,66 30,36 42,50 50,30 58,50 70,36 74,66", fill: ic });
     } else if (c.icone === "coeur") {
-        iconeSvg = "<path d='M50,74 C50,74 24,56 24,39 C24,30 31,24 39,24 C44,24 48,27 50,31 C52,27 56,24 61,24 C69,24 76,30 76,39 C76,56 50,74 50,74 Z' fill='" + ic + "'/>";
+        addEl("path", { d: "M50,74 C50,74 24,56 24,39 C24,30 31,24 39,24 C44,24 48,27 50,31 C52,27 56,24 61,24 C69,24 76,30 76,39 C76,56 50,74 50,74 Z", fill: ic });
     } else if (c.icone === "licorne") {
-        iconeSvg = "<polygon points='54,32 76,16 62,38' fill='" + ic + "'/>" +
-            "<polygon points='45,33 48,21 53,32' fill='" + ic + "'/>" +
-            "<path d='M33,73 L35,44 Q38,32 52,32 L68,43 Q72,48 67,54 L56,56 L54,73 Z' fill='" + ic + "'/>" +
-            "<path d='M33,44 Q24,50 27,60 Q23,65 28,72 L35,72 L36,44 Z' fill='" + ic + "' opacity='0.8'/>" +
-            "<circle cx='56' cy='42' r='2.5' fill='" + c.bgColor + "'/>";
+        addEl("polygon", { points: "54,32 76,16 62,38", fill: ic });
+        addEl("polygon", { points: "45,33 48,21 53,32", fill: ic });
+        addEl("path", { d: "M33,73 L35,44 Q38,32 52,32 L68,43 Q72,48 67,54 L56,56 L54,73 Z", fill: ic });
+        addEl("path", { d: "M33,44 Q24,50 27,60 Q23,65 28,72 L35,72 L36,44 Z", fill: ic, opacity: "0.8" });
+        addEl("circle", { cx: "56", cy: "42", r: "2.5", fill: c.bgColor });
     } else {
-        iconeSvg = "<circle cx='50' cy='43' r='17' fill='" + ic + "'/>" +
-            "<rect x='40' y='54' width='20' height='14' rx='4' fill='" + ic + "'/>" +
-            "<circle cx='44' cy='43' r='4' fill='" + c.bgColor + "'/><circle cx='56' cy='43' r='4' fill='" + c.bgColor + "'/>" +
-            "<line x1='45' y1='61' x2='45' y2='68' stroke='" + c.bgColor + "' stroke-width='2.5'/>" +
-            "<line x1='50' y1='61' x2='50' y2='68' stroke='" + c.bgColor + "' stroke-width='2.5'/>" +
-"";
+        addEl("circle", { cx: "50", cy: "43", r: "17", fill: ic });
+        addEl("rect", { x: "40", y: "54", width: "20", height: "14", rx: "4", fill: ic });
+        addEl("circle", { cx: "44", cy: "43", r: "4", fill: c.bgColor });
+addEl("circle", { cx: "56", cy: "43", r: "4", fill: c.bgColor });
+addEl("line", { x1: "45", y1: "61", x2: "45", y2: "68", stroke: c.bgColor, "stroke-width": "2.5" });
+addEl("line", { x1: "50", y1: "61", x2: "50", y2: "68", stroke: c.bgColor, "stroke-width": "2.5" });
+addEl("line", { x1: "55", y1: "61", x2: "55", y2: "68", stroke: c.bgColor, "stroke-width": "2.5" });
 }
-return "" + formePath + iconeSvg + "";
+return new XMLSerializer().serializeToString(svg);
 }
 function updateBlasonCreatorPreview() {
 const box = document.getElementById("blason-preview-container");
@@ -1016,8 +1030,7 @@ tdRang.appendChild(mk("strong", "color:#fbbf24;", "Chef (Fondateur)"));
 tdAct.textContent = "-";
 } else {
 if (perms.gererRangs) {
-const selR = mk("select", "padding:4px;background:#1c19
-17;color:#fff;border:1px solid #57534e;border-radius:4px;");
+const selR = mk("select", "padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
 selR.id = "sel-rank-member-" + m.email;
 (maBande.rangs || new Array()).forEach(function(r) {
 const opt = mk("option", "", r.nom); opt.value = r.id;
