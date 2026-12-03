@@ -333,6 +333,19 @@ saveAllBandes(bandes);
 saveCurrentPlayerState();
 renderBandeSection();
 updateUI();
+    if (typeof cloudPosterCourrierDirect === "function") {
+        (cible.membres || new Array()).forEach(function(m) {
+            if (m.email === currentAccountEmail) return;
+            const rObj = (cible.rangs || new Array()).find(function(r) { return r.id === m.rangId; });
+            const roleStr = (m.email === cible.chefEmail) ? "Chef" : (rObj ? rObj.nom : "Membre");
+            cloudPosterCourrierDirect(m.email, {
+                id: "bnd_sync_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+                sousType: "bande_sync",
+                bandeObj: cible,
+                nouveauRole: roleStr
+            });
+        });
+    }
 alert("✅ Paramètres de la Bande validés et enregistrés !");
 }
 function creerNouveauRangBande() {
@@ -882,6 +895,31 @@ bandes[b.id].tchat = bandes[b.id].tchat.slice(bandes[b.id].tchat.length - 50);
 }
 saveAllBandes(bandes);
 }
+    if (typeof cloudPosterCourrierDirect === "function") {
+        const msgChatPayload = {
+            id: msgId,
+            auteur: (activeBandeChatTab === "alliance") ? (gameState.joueur.pseudo + " [" + b.tag + "]") : gameState.joueur.pseudo,
+            rang: perms.rangNom,
+            texte: texte,
+            heure: heureStr
+        };
+        const ciblesBandesIds = (activeBandeChatTab === "alliance") ? getCoalitionIds(b.id, bandes) : [b.id];
+        ciblesBandesIds.forEach(function(bIdDest) {
+            const bObjDest = bandes[bIdDest];
+            if (!bObjDest) return;
+            (bObjDest.membres || new Array()).forEach(function(m) {
+                if (m.email === currentAccountEmail) return;
+                cloudPosterCourrierDirect(m.email, {
+                    id: "bchat_" + msgId + "_" + m.email,
+                    sousType: "bande_chat",
+                    mode: activeBandeChatTab,
+                    bandeId: b.id,
+                    allianceKey: getAllianceChatKey(b.id, bandes),
+                    chatMsg: msgChatPayload
+                });
+            });
+        });
+    }
 inp.value = "";
 renderBandeSection();
 }

@@ -182,18 +182,54 @@ async function cloudPullAll() {
                                     accountsObj[monEmail].gameState.demandesAmisEnvoyees = gameState.demandesAmisEnvoyees;
                                 }
                             }
-                            if (mDist.sousType === "impact_combat") {
-                                appliquerImpactCombatSubi(mDist);
-                            }
-                            gameState.courrier.unshift(mDist);
-                            if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
-                                accountsObj[monEmail].gameState = gameState;
-                            }
-                            aChange = true;
-                            nouveauCourrierRecu = true;
-                        }
-                    });
+                                        if (mDist.sousType === "impact_combat") {
+                appliquerImpactCombatSubi(mDist);
+            }
+            if (mDist.sousType === "bande_sync" && mDist.bandeObj) {
+                const bAll = (typeof getAllBandes === "function") ? getAllBandes() : new Object();
+                bAll[mDist.bandeObj.id] = mDist.bandeObj;
+                origLocalSetItem("survie2100_bandes", JSON.stringify(bAll));
+                if (gameState.bande && gameState.bande.id === mDist.bandeObj.id && mDist.nouveauRole) {
+                    gameState.bande.role = mDist.nouveauRole;
+                    if (accountsObj[monEmail] && accountsObj[monEmail].gameState && accountsObj[monEmail].gameState.bande) {
+                        accountsObj[monEmail].gameState.bande.role = mDist.nouveauRole;
+                    }
                 }
+                aChange = true;
+                return;
+            }
+            if (mDist.sousType === "bande_chat" && mDist.chatMsg) {
+                if (mDist.mode === "alliance" && mDist.allianceKey) {
+                    const aLogs = (typeof getAllAlliancesLogs === "function") ? getAllAlliancesLogs() : new Object();
+                    if (!Array.isArray(aLogs[mDist.allianceKey])) aLogs[mDist.allianceKey] = new Array();
+                    if (!aLogs[mDist.allianceKey].some(function(x) { return x.id === mDist.chatMsg.id; })) {
+                        aLogs[mDist.allianceKey].push(mDist.chatMsg);
+                        if (aLogs[mDist.allianceKey].length > 50) aLogs[mDist.allianceKey] = aLogs[mDist.allianceKey].slice(-50);
+                        origLocalSetItem("survie2100_alliance_chats", JSON.stringify(aLogs));
+                    }
+                } else if (mDist.bandeId) {
+                    const bAll = (typeof getAllBandes === "function") ? getAllBandes() : new Object();
+                    if (bAll[mDist.bandeId]) {
+                        if (!Array.isArray(bAll[mDist.bandeId].tchat)) bAll[mDist.bandeId].tchat = new Array();
+                        if (!bAll[mDist.bandeId].tchat.some(function(x) { return x.id === mDist.chatMsg.id; })) {
+                            bAll[mDist.bandeId].tchat.push(mDist.chatMsg);
+                            if (bAll[mDist.bandeId].tchat.length > 50) bAll[mDist.bandeId].tchat = bAll[mDist.bandeId].tchat.slice(-50);
+                            origLocalSetItem("survie2100_bandes", JSON.stringify(bAll));
+                        }
+                    }
+                }
+                aChange = true;
+                return;
+            }
+            gameState.courrier.unshift(mDist);
+            if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
+                accountsObj[monEmail].gameState = gameState;
+            }
+            aChange = true;
+            nouveauCourrierRecu = true;
+        }
+    });
+}
             } else if (monEmail && row.cle === "attaques_vers_" + monEmail.toLowerCase()) {
                 const now = Date.now();
                 const nouvelles = (Array.isArray(row.valeur) ? row.valeur : []).filter(function(a) { return a && a.impactTimestamp > now; });
