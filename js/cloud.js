@@ -11,10 +11,16 @@ function cloudEstConfigure() {
     return SUPABASE_URL.indexOf("https://") === 0 && SUPABASE_ANON_KEY.length > 20;
 }
 
+function getActiveEmailCloud() {
+    return localStorage.getItem("survie2100_active_user") || (typeof currentAccountEmail !== "undefined" ? currentAccountEmail : null);
+}
+
 function fusionnerAccounts(distObj, localObj) {
     const fusion = Object.assign({}, distObj || {});
+    const monEmail = getActiveEmailCloud();
+
     Object.keys(localObj || {}).forEach(function(email) {
-        if (typeof currentAccountEmail !== "undefined" && currentAccountEmail === email) {
+        if (monEmail && monEmail === email) {
             const monLocal = localObj[email];
             const monDistant = fusion[email];
             if (monDistant && monDistant.gameState && Array.isArray(monDistant.gameState.courrier) && monLocal && monLocal.gameState) {
@@ -37,9 +43,11 @@ function fusionnerAccounts(distObj, localObj) {
     return fusion;
 }
 
-async function cloudPullAll() {
+async function cloudPullAll(pousserSiManquant) {
     if (!cloudEstConfigure() || cloudSyncEnCours) return;
     cloudSyncEnCours = true;
+    let doitPousserApres = false;
+
     try {
         const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?select=cle,valeur", {
             headers: { "apikey": SUPABASE_ANON_KEY }
@@ -47,12 +55,14 @@ async function cloudPullAll() {
         if (!res.ok) return;
         const rows = await res.json();
         let aChange = false;
+        let accountsTrouveDistant = false;
 
         rows.forEach(function(row) {
             if (CLOUD_KEYS.indexOf(row.cle) === -1) return;
             const localStr = localStorage.getItem(row.cle);
 
             if (row.cle === "survie2100_accounts") {
+                accountsTrouveDistant = true;
                 try {
                     const localObj = localStr ? JSON.parse(localStr) : {};
                     const fusion = fusionnerAccounts(row.valeur, localObj);
@@ -60,6 +70,10 @@ async function cloudPullAll() {
                     if (fusionStr !== localStr) {
                         origLocalSetItem(row.cle, fusionStr);
                         aChange = true;
+                    }
+                    const monEmail = getActiveEmailCloud();
+                    if (monEmail && localObj[monEmail] && (!row.valeur || !row.valeur[monEmail])) {
+                        doitPousserApres = true;
                     }
                 } catch (e) {}
             } else if (row.cle === "survie2100_bandes") {
@@ -83,7 +97,11 @@ async function cloudPullAll() {
 
         cloudPullInitialFait = true;
 
-        if (aChange && typeof currentAccountEmail !== "undefined" && currentAccountEmail && typeof updateUI === "function") {
+        if (!accountsTrouveDistant && localStorage.getItem("survie2100_accounts")) {
+            doitPousserApres = true;
+        }
+
+        if (aChange && getActiveEmailCloud() && typeof updateUI === "function") {
             updateUI();
             const secCarte = document.getElementById("carte");
             if (secCarte && secCarte.classList.contains("active") && typeof updateMap === "function") updateMap();
@@ -98,12 +116,17 @@ async function cloudPullAll() {
     } finally {
         cloudSyncEnCours = false;
     }
+
+    if ((doitPousserApres || pousserSiManquant) && localStorage.getItem("survie2100_accounts")) {
+        try {
+            cloudPushKey("survie2100_accounts", JSON.parse(localStorage.getItem("survie2100_accounts")));
+        } catch (e) {}
+    }
 }
 
 async function cloudPushKey(cle, valeurObj) {
     if (!cloudEstConfigure() || !cloudPullInitialFait) return;
     try {
-        // Lire l'état distant juste avant d'écrire pour ne jamais écraser les autres joueurs
         const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
             headers: { "apikey": SUPABASE_ANON_KEY }
         });
@@ -146,5 +169,5 @@ localStorage.setItem = function(k, v) {
     }
 };
 
-cloudPullAll();
-setInterval(cloudPullAll, 6000);
+cloudPullAll(true);
+setInterval(function() { cloudPullAll(false); }, 6000);
