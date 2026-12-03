@@ -1016,7 +1016,8 @@ tdRang.appendChild(mk("strong", "color:#fbbf24;", "Chef (Fondateur)"));
 tdAct.textContent = "-";
 } else {
 if (perms.gererRangs) {
-const selR = mk("select", "padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
+const selR = mk("select", "padding:4px;background:#1c19
+17;color:#fff;border:1px solid #57534e;border-radius:4px;");
 selR.id = "sel-rank-member-" + m.email;
 (maBande.rangs || new Array()).forEach(function(r) {
 const opt = mk("option", "", r.nom); opt.value = r.id;
