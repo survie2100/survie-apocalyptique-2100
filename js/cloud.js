@@ -92,18 +92,15 @@ function appliquerImpactCombatSubi(mDist) {
     if (!gameState || !mDist || !mDist.impactData) return;
     const imp = mDist.impactData;
 
-    // 1. Créditer les Points de Défense PvP
     if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
     gameState.statsCombat.defence += (imp.ptsDefenceGagnes || 0);
 
-    // 2. Cibler le bon quartier (QG principal ou Colonie)
     let zone = gameState;
     if (imp.quartier && imp.quartier !== gameState.joueur.quartier && Array.isArray(gameState.colonies)) {
         const col = gameState.colonies.find(function(c) { return c.pays === imp.pays && c.ville === imp.ville && c.quartier === imp.quartier; });
         if (col) zone = col;
     }
 
-    // 3. Appliquer les pertes d'unités et de défenses
     if (imp.pertesUnites) {
         Object.keys(imp.pertesUnites).forEach(function(uId) {
             const perte = imp.pertesUnites[uId] || 0;
@@ -119,7 +116,6 @@ function appliquerImpactCombatSubi(mDist) {
         });
     }
 
-    // 4. Déduire les ressources pillées
     if (imp.butinPille && zone.ressources) {
         zone.ressources.nourriture = Math.max(0, zone.ressources.nourriture - (imp.butinPille.nourriture || 0));
         zone.ressources.eau = Math.max(0, zone.ressources.eau - (imp.butinPille.eau || 0));
@@ -194,10 +190,10 @@ async function cloudPullAll() {
                 renderIncomingAttacksBanner();
             } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
                 const localValStr = localStorage.getItem(row.cle);
-const localVal = localValStr ? JSON.parse(localValStr) : {};
-const fusion = Object.assign({}, row.valeur || {}, localVal);
-const fusionStr = JSON.stringify(fusion);
-if (fusionStr !== localValStr) {
+                const localVal = localValStr ? JSON.parse(localValStr) : {};
+                const fusion = Object.assign({}, row.valeur || {}, localVal);
+                const fusionStr = JSON.stringify(fusion);
+                if (fusionStr !== localValStr) {
 origLocalSetItem(row.cle, fusionStr);
 aChange = true;
 }
@@ -210,6 +206,9 @@ aChange = true;
 }
 if (monEmail && accountsObj[monEmail]) {
 await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
+if (typeof gameState !== "undefined" && gameState && Array.isArray(gameState.courrier)) {
+await cloudPushRow("boite_" + monEmail.toLowerCase(), gameState.courrier);
+}
 }
 if (aChange && monEmail) {
 if (typeof updateUI === "function") updateUI();
