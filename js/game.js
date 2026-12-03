@@ -874,7 +874,10 @@ function showSection(sectionId, btnElement) {
     if (target) target.classList.add("active");
     if (btnElement) btnElement.classList.add("active");
     if (sectionId === "marche") recalculerMarche();
-    if (sectionId === "courrier") renderCourrier();
+    if (sectionId === "courrier") {
+        renderCourrier();
+        remplirDestinatairesCourrier();
+    }
     if (sectionId === "bande" && typeof renderBandeSection === "function") renderBandeSection();
     if (sectionId === "classement" && typeof renderClassementSection === "function") renderClassementSection();
 }
