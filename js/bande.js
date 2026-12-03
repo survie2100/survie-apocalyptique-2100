@@ -923,10 +923,53 @@ chatMsg: msgChatPayload
 inp.value = "";
 renderBandeSection();
 }
-function renderBandeSection() {
-const root = document.getElementById("bande-dynamic-root");
-if (!root) return;
-const activeId = document.activeElement ? document.activeElement.id : null;
+function actualiserListeMessagesTchatBande() {
+    const msgListDiv = document.getElementById("bande-chat-messages");
+    const maBande = getMaBandeObj();
+    if (!msgListDiv || !maBande) return;
+    const toutesBandes = getAllBandes();
+    const coalMoi = getCoalitionIds(maBande.id, toutesBandes);
+    const aDesAllies = coalMoi.length > 1;
+    let msgsAffiches = new Array();
+    if (activeBandeChatTab === "alliance" && aDesAllies) {
+        const logs = getAllAlliancesLogs();
+        const key = getAllianceChatKey(maBande.id, toutesBandes);
+        msgsAffiches = (logs[key] || new Array()).slice(-50);
+    } else {
+        msgsAffiches = (maBande.tchat || new Array()).slice(-50);
+    }
+    msgListDiv.innerHTML = "";
+    if (msgsAffiches.length === 0) {
+        const pVide = document.createElement("p");
+        pVide.style.cssText = "color:#78716c;padding:8px;";
+        pVide.textContent = "Aucun message sur ce canal pour le moment.";
+        msgListDiv.appendChild(pVide);
+    } else {
+        msgsAffiches.forEach(function(msg) {
+            const line = document.createElement("div");
+            line.style.cssText = "padding:5px 8px;border-bottom:1px solid #292524;font-size:0.88rem;";
+            const spH = document.createElement("span"); spH.style.cssText = "color:#78716c;"; spH.textContent = "[" + msg.heure + "] ";
+            const stA = document.createElement("strong"); stA.style.cssText = "color:" + (activeBandeChatTab === "alliance" ? "#38bdf8" : "#fbbf24") + ";"; stA.textContent = msg.auteur + " ";
+            const spR = document.createElement("span"); spR.style.cssText = "color:#a8a29e;font-size:0.78rem;"; spR.textContent = "(" + msg.rang + ") : ";
+            const spT = document.createElement("span"); spT.style.cssText = "color:#e7e5e4;"; spT.textContent = msg.texte;
+            line.appendChild(spH); line.appendChild(stA); line.appendChild(spR); line.appendChild(spT);
+            msgListDiv.appendChild(line);
+        });
+    }
+    msgListDiv.scrollTop = msgListDiv.scrollHeight;
+}
+function renderBandeSection(forcerRebuilt) {
+    const root = document.getElementById("bande-dynamic-root");
+    if (!root) return;
+
+    // Si l'écran de Bande est déjà affiché et que ce n'est pas une action volontaire (clic bouton/onglet),
+    // on rafraîchit uniquement la liste des messages du tchat sans jamais couper la saisie en cours !
+    if (!forcerRebuilt && root.children.length > 0 && document.getElementById("bande-chat-messages")) {
+        actualiserListeMessagesTchatBande();
+        return;
+    }
+
+    root.innerHTML = "";
 const draftDescEl = document.getElementById("bande-edit-desc");
 const draftDescVal = draftDescEl ? draftDescEl.value : null;
 const draftChatEl = document.getElementById("bande-chat-input");
