@@ -153,7 +153,6 @@ function sontBandesAlliees(bandeIdA, bandeIdB, bandesOpt) {
     return coal.indexOf(bandeIdB) !== -1;
 }
 
-// GÉNÉRATEUR DE BLASON SVG
 function genererBlasonSVG(cfg, sizePx) {
     const c = cfg || { forme: "ecu", icone: "crane", bgColor: "#78350f", borderColor: "#f59e0b", iconColor: "#fbbf24" };
     const sz = sizePx || 90;
@@ -206,16 +205,14 @@ function genererBlasonSVG(cfg, sizePx) {
             "<circle cx='44' cy='43' r='4' fill='" + c.bgColor + "'/><circle cx='56' cy='43' r='4' fill='" + c.bgColor + "'/>" +
             "<line x1='45' y1='61' x2='45' y2='68' stroke='" + c.bgColor + "' stroke-width='2.5'/>" +
             "<line x1='50' y1='61' x2='50' y2='68' stroke='" + c.bgColor + "' stroke-width='2.5'/>" +
-            "<line x1='55' y1='61' x2='55' y2='68' stroke='" + c.bgColor + "' stroke-width='2.5'/>";
-    }
-
-    return "<svg xmlns='" + ns + "' width='" + sz + "' height='" + sz + "' viewBox='0 0 100 100'>" + formePath + iconeSvg + "</svg>";
+"";
 }
-
+return "" + formePath + iconeSvg + "";
+}
 function updateBlasonCreatorPreview() {
-    const box = document.getElementById("blason-preview-container");
-    if (!box) return;
-    const cfg = {
+const box = document.getElementById("blason-preview-container");
+if (!box) return;
+const cfg = {
 forme: document.getElementById("blason-forme").value,
 icone: document.getElementById("blason-icone").value,
 bgColor: document.getElementById("blason-bg-color").value,
@@ -270,6 +267,7 @@ membres: [
 guerres: new Array(),
 tchat: [
 {
+id: "chat_init_" + Date.now(),
 auteur: "Radio de la Bande",
 rang: "Système",
 texte: "Canal radio de " + nom + " [" + tag + "] ouvert ! (50 derniers messages conservés)",
@@ -821,58 +819,15 @@ activeBandeChatTab = mode;
 renderBandeSection();
 }
 function envoyerMessageTchatBande() {
-    const b = getMaBandeObj();
-    const perms = getMesPermissionsBande() || {
-        estChef: false,
-        rangNom: (gameState.bande && gameState.bande.role) ? gameState.bande.role : "Membre",
-        tchat: true
-    };
-    if (!b || !perms.tchat) {
-        alert("Vous n'avez pas l'autorisation d'écrire dans le tchat.");
-        return;
-    }
-    const inp = document.getElementById("bande-chat-input");
-    if (!inp) return;
-    const texte = (inp.value || "").trim();
-    if (!texte) return;
-    const bandes = getAllBandes();
-    const heureStr = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-    const msgId = "chat_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-
-    if (activeBandeChatTab === "alliance") {
-        const coal = getCoalitionIds(b.id, bandes);
-        if (coal.length <= 1) {
-            alert("Vous n'avez aucune Bande alliée pour le moment.");
-            return;
-        }
-        const logs = getAllAlliancesLogs();
-        const key = getAllianceChatKey(b.id, bandes);
-        if (!Array.isArray(logs[key])) logs[key] = new Array();
-        logs[key].push({
-            id: msgId,
-            auteur: gameState.joueur.pseudo + " [" + b.tag + "]",
-            rang: perms.rangNom,
-            texte: texte,
-            heure: heureStr
-        });
-        if (logs[key].length > 50) logs[key] = logs[key].slice(logs[key].length - 50);
-        saveAllAlliancesLogs(logs);
-    } else {
-        if (!Array.isArray(bandes[b.id].tchat)) bandes[b.id].tchat = new Array();
-        bandes[b.id].tchat.push({
-            id: msgId,
-            auteur: gameState.joueur.pseudo,
-            rang: perms.rangNom,
-            texte: texte,
-            heure: heureStr
-        });
-        if (bandes[b.id].tchat.length > 50) {
-            bandes[b.id].tchat = bandes[b.id].tchat.slice(bandes[b.id].tchat.length - 50);
-        }
-        saveAllBandes(bandes);
-    }
-    inp.value = "";
-    renderBandeSection();
+const b = getMaBandeObj();
+const perms = getMesPermissionsBande() || {
+estChef: false,
+rangNom: (gameState.bande && gameState.bande.role) ? gameState.bande.role : "Membre",
+tchat: true
+};
+if (!b || !perms.tchat) {
+alert("Vous n'avez pas l'autorisation d'écrire dans le tchat.");
+return;
 }
 const inp = document.getElementById("bande-chat-input");
 if (!inp) return;
@@ -880,6 +835,7 @@ const texte = (inp.value || "").trim();
 if (!texte) return;
 const bandes = getAllBandes();
 const heureStr = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const msgId = "chat_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
 if (activeBandeChatTab === "alliance") {
 const coal = getCoalitionIds(b.id, bandes);
 if (coal.length <= 1) {
@@ -890,6 +846,7 @@ const logs = getAllAlliancesLogs();
 const key = getAllianceChatKey(b.id, bandes);
 if (!Array.isArray(logs[key])) logs[key] = new Array();
 logs[key].push({
+id: msgId,
 auteur: gameState.joueur.pseudo + " [" + b.tag + "]",
 rang: perms.rangNom,
 texte: texte,
@@ -900,6 +857,7 @@ saveAllAlliancesLogs(logs);
 } else {
 if (!Array.isArray(bandes[b.id].tchat)) bandes[b.id].tchat = new Array();
 bandes[b.id].tchat.push({
+id: msgId,
 auteur: gameState.joueur.pseudo,
 rang: perms.rangNom,
 texte: texte,
@@ -1004,7 +962,18 @@ listBox.appendChild(item);
 root.appendChild(listBox);
 return;
 }
-const perms = getMesPermissionsBande();
+const perms = getMesPermissionsBande() || {
+estChef: false,
+rangNom: (gameState.bande && gameState.bande.role) ? gameState.bande.role : "Membre",
+inviter: false,
+exclure: false,
+description: false,
+gererRangs: false,
+construire: false,
+guerre: false,
+msgCollectif: false,
+tchat: true
+};
 const coalMoi = getCoalitionIds(maBande.id, toutesBandes);
 const alliesIds = coalMoi.filter(function(id) { return id !== maBande.id; });
 const nonAlliesIds = Object.keys(toutesBandes).filter(function(id) { return coalMoi.indexOf(id) === -1; });
