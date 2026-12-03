@@ -867,7 +867,12 @@ document.getElementById("tdetail-body").textContent = lignes.join("\n");
 document.getElementById("travel-detail-modal").classList.remove("hidden");
 }
 function showSection(sectionId, btnElement) {
-    if (sectionId !== "courrier") destinatairePonctuelCarte = null;
+    if (sectionId !== "courrier") {
+        destinatairePonctuelCarte = null;
+        const selMail = document.getElementById("mail-to-select");
+        if (selMail) selMail.innerHTML = "";
+        if (typeof switchMailTab === "function") switchMailTab("rapports");
+    }
     document.querySelectorAll(".game-section").forEach(function(sec) { sec.classList.remove("active"); });
     document.querySelectorAll(".nav-btn").forEach(function(btn) { btn.classList.remove("active"); });
     const target = document.getElementById(sectionId);
