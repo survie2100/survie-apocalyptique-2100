@@ -2337,11 +2337,13 @@ updateUI();
 updateMap();
 }
 function retirerAmi(destEmail, destPseudo) {
-    if (!destEmail || !Array.isArray(gameState.amis)) return;
+    if (!destEmail) return;
+    if (!Array.isArray(gameState.amis)) gameState.amis = [];
+    if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
     if (!confirm("Voulez-vous vraiment retirer " + destPseudo + " de votre liste d'amis ?")) return;
 
     gameState.amis = gameState.amis.filter(function(e) { return e !== destEmail; });
-    gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== destEmail; });
+    gameState.demandesAmisEnvoyees = gameState.demandesAmisEnvoyees.filter(function(e) { return e !== destEmail; });
 
     if (typeof cloudPosterCourrierDirect === "function") {
         cloudPosterCourrierDirect(destEmail, {
@@ -2361,7 +2363,7 @@ function retirerAmi(destEmail, destPseudo) {
     saveCurrentPlayerState();
     updateMap();
     if (typeof remplirDestinatairesCourrier === "function") remplirDestinatairesCourrier();
-    alert(destPseudo + " a été retiré de votre liste d'amis.");
+    alert(destPseudo + " a été retiré de votre liste d'amis. Vous pouvez désormais lui renvoyer une demande quand vous le souhaitez.");
 }
 function initEuropeSelectors() {
 const selectPays = document.getElementById("select-pays");
