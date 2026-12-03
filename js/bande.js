@@ -21,7 +21,26 @@ function saveAllAlliancesLogs(logs) {
 function getMaBandeObj() {
     if (!gameState.bande || !gameState.bande.id) return null;
     const bandes = getAllBandes();
-    return bandes[gameState.bande.id] || null;
+    const maBande = bandes[gameState.bande.id] || null;
+    if (maBande && typeof getAllAccounts === "function") {
+        const allAcc = getAllAccounts();
+        let syncMembres = false;
+        Object.keys(allAcc).forEach(function(em) {
+            const st = allAcc[em] && allAcc[em].gameState;
+            if (st && st.bande && st.bande.id === maBande.id) {
+                const dejaPresent = (maBande.membres || []).some(function(m) { return m.email === em; });
+                if (!dejaPresent) {
+                    maBande.membres.push({ email: em, pseudo: st.joueur.pseudo, rangId: "membre" });
+                    syncMembres = true;
+                }
+            }
+        });
+        if (syncMembres) {
+            bandes[maBande.id] = maBande;
+            saveAllBandes(bandes);
+        }
+    }
+    return maBande;
 }
 
 function getPermissionsMembreDansBande(bandeObj, email) {
@@ -182,27 +201,27 @@ function creerNouvelleBande() {
     };
 
     const bandeId = "bnd_" + Date.now();
-    bandes[bandeId] = {
-        id: bandeId,
-        nom: nom,
-        tag: tag,
-        description: desc || "Aucune description renseignée.",
-        blason: blason,
-        chefEmail: currentAccountEmail,
-        alliances: [],
-        rangs: [
-            {
-                id: "officier",
-                nom: "Officier",
-                perms: { inviter: true, exclure: true, description: true, gererRangs: false, construire: true, guerre: false, msgCollectif: true, tchat: true }
-            },
-            {
-                id: "membre",
-                nom: "Membre",
-                perms: { inviter: false, exclure: false, description: false, gererRangs: false, construire: false, guerre: false, msgCollectif: false, tchat: true }
-            }
-        ],
-        membres: [
+bandes[bandeId] = {
+id: bandeId,
+nom: nom,
+tag: tag,
+description: desc || "Aucune description renseignée.",
+blason: blason,
+chefEmail: currentAccountEmail,
+alliances: [],
+rangs: [
+{
+id: "officier",
+nom: "Officier",
+perms: { inviter: true, exclure: true, description: true, gererRangs: false, construire: true, guerre: false, msgCollectif: true, tchat: true }
+},
+{
+id: "membre",
+nom: "Membre",
+perms: { inviter: false, exclure: false, description: false, gererRangs: false, construire: false, guerre: false, msgCollectif: false, tchat: true }
+}
+],
+membres: [
 { email: currentAccountEmail, pseudo: gameState.joueur.pseudo, rangId: "chef" }
 ],
 guerres: [],
@@ -387,7 +406,7 @@ return;
 }
 const cibleBande = bandes[cibleId];
 const accounts = getAllAccounts();
-const reqId = "ally_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+const reqId = "ally_" + Date.now() + "" + Math.floor(Math.random() * 1000);
 let nbNotifies = 0;
 (cibleBande.membres || []).forEach(function(m) {
 const pDest = getPermissionsMembreDansBande(cibleBande, m.email);
@@ -395,7 +414,7 @@ if (pDest && pDest.guerre && accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
 if (!Array.isArray(st.courrier)) st.courrier = [];
 st.courrier.unshift({
-id: reqId + "_" + m.email,
+id: reqId + "" + m.email,
 allyReqId: reqId,
 categorie: "joueur",
 sousType: "alliance_bande",
@@ -615,7 +634,7 @@ alert("Cette guerre est une GUERRE TOTALE : elle est irréversible !");
 return;
 }
 const accounts = getAllAccounts();
-const reqId = "peace_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+const reqId = "peace_" + Date.now() + "" + Math.floor(Math.random() * 1000);
 let nbNotifies = 0;
 (cibleBande.membres || []).forEach(function(m) {
 const pDest = getPermissionsMembreDansBande(cibleBande, m.email);
@@ -623,7 +642,7 @@ if (pDest && pDest.guerre && accounts[m.email] && accounts[m.email].gameState) {
 const st = accounts[m.email].gameState;
 if (!Array.isArray(st.courrier)) st.courrier = [];
 st.courrier.unshift({
-id: reqId + "_" + m.email,
+id: reqId + "" + m.email,
 peaceReqId: reqId,
 categorie: "joueur",
 sousType: "paix_bande",
@@ -801,167 +820,147 @@ inp.value = "";
 renderBandeSection();
 }
 function renderBandeSection() {
-    const root = document.getElementById("bande-dynamic-root");
-    if (!root) return;
-    root.innerHTML = "";
-
-    function mk(tag, styleStr, textVal) {
-        const el = document.createElement(tag);
-        if (styleStr) el.style.cssText = styleStr;
-        if (textVal !== undefined && textVal !== null) el.textContent = textVal;
-        return el;
-    }
-
-    const maBande = getMaBandeObj();
-    const toutesBandes = getAllBandes();
-
-    // CAS 1 : PAS DE BANDE -> CRÉATEUR DE BANDE + BLASON
-    if (!maBande) {
-        const header = mk("div", ""); header.className = "section-header";
-        header.appendChild(mk("h2", "", "Fonder votre Bande (Alliance 2100)"));
-        header.appendChild(mk("p", "", "Taxe commerciale interne : 5 % (au lieu de 10 %)"));
-        root.appendChild(header);
-
-        const box = mk("div", "max-width:780px;"); box.className = "logistics-summary";
-        box.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "1. Identité & Créateur de Blason"));
-
-        const grid = mk("div", "display:grid;grid-template-columns:160px 1fr;gap:18px;align-items:center;");
-        const prevCol = mk("div", "text-align:center;background:#141210;padding:12px;border-radius:10px;border:1px solid #57534e;");
-        const prevDiv = mk("div", ""); prevDiv.id = "blason-preview-container";
-        prevDiv.innerHTML = genererBlasonSVG(null, 120);
-        prevCol.appendChild(prevDiv);
-        prevCol.appendChild(mk("span", "font-size:0.8rem;color:#a8a29e;", "Aperçu du Blason"));
-        grid.appendChild(prevCol);
-
-        const formCol = mk("div", "display:flex;flex-direction:column;gap:8px;");
-        formCol.appendChild(mk("label", "", "Nom de la Bande :"));
-        const inpNom = mk("input", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
-        inpNom.type = "text"; inpNom.id = "bande-create-nom"; inpNom.placeholder = "Ex: Les Seigneurs de la Rouille"; inpNom.maxLength = 30;
-        formCol.appendChild(inpNom);
-
-        formCol.appendChild(mk("label", "", "Abréviation / Tag (2 à 5 lettres) :"));
-        const inpTag = mk("input", "padding:8px;background:#1c1917;color:#fbbf24;border:1px solid #57534e;border-radius:6px;text-transform:uppercase;");
-        inpTag.type = "text"; inpTag.id = "bande-create-tag"; inpTag.placeholder = "Ex: ROUIL"; inpTag.maxLength = 5;
-        formCol.appendChild(inpTag);
-
-        const rowSel = mk("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;");
-        const dForme = mk("div", "");
-        dForme.appendChild(mk("label", "", "Forme du blason :"));
-        const selForme = mk("select", "width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
-        selForme.id = "blason-forme"; selForme.onchange = updateBlasonCreatorPreview;
-        [["ecu", "Écu blindé"], ["rond", "Bouclier rond"], ["hexagone", "Hexagone"], ["losange", "Losange"], ["fanion", "Fanion"]].forEach(function(o) {
-            const opt = mk("option", "", o[1]); opt.value = o[0]; selForme.appendChild(opt);
-        });
-        dForme.appendChild(selForme);
-
-        const dIcone = mk("div", "");
-        dIcone.appendChild(mk("label", "", "Emblème intérieur :"));
-        const selIcone = mk("select", "width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
-        selIcone.id = "blason-icone"; selIcone.onchange = updateBlasonCreatorPreview;
-        [["crane", "Crâne"], ["eclair", "Éclair"], ["engrenage", "Roue dentée"], ["epees", "Épées croisées"], ["flamme", "Flamme"], ["radiation", "Radiation"], ["couronne", "Couronne"], ["coeur", "Cœur"], ["licorne", "Tête de licorne"]].forEach(function(o) {
-            const opt = mk("option", "", o[1]); opt.value = o[0]; selIcone.appendChild(opt);
-        });
-        dIcone.appendChild(selIcone);
-        rowSel.appendChild(dForme); rowSel.appendChild(dIcone);
-        formCol.appendChild(rowSel);
-
-        const rowColors = mk("div", "display:flex;gap:12px;align-items:center;margin-top:4px;");
-        [["Fond : ", "blason-bg-color", "#78350f"], ["Bordure : ", "blason-border-color", "#f59e0b"], ["Emblème : ", "blason-icon-color", "#fbbf24"]].forEach(function(col) {
-            const lbl = mk("label", "", col[0]);
-            const inpC = mk("input", ""); inpC.type = "color"; inpC.id = col[1]; inpC.value = col[2]; inpC.oninput = updateBlasonCreatorPreview;
-            lbl.appendChild(inpC); rowColors.appendChild(lbl);
-        });
-        formCol.appendChild(rowColors);
-        grid.appendChild(formCol);
-        box.appendChild(grid);
-
-        box.appendChild(mk("label", "margin-top:8px;", "Description de la Bande (modifiable ensuite) :"));
-        const txtDesc = mk("textarea", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
-        txtDesc.id = "bande-create-desc"; txtDesc.rows = 3; txtDesc.placeholder = "Devise, règles de recrutement, diplomatie...";
-        box.appendChild(txtDesc);
-
-        const btnCreate = mk("button", "", "Fonder la Bande");
-        btnCreate.type = "button"; btnCreate.className = "start-game-btn"; btnCreate.onclick = creerNouvelleBande;
-        box.appendChild(btnCreate);
-        root.appendChild(box);
-
-        const listBox = mk("div", "max-width:780px;margin-top:16px;"); listBox.className = "logistics-summary";
-        listBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Bandes existantes en Europe"));
-        const ids = Object.keys(toutesBandes);
-        if (ids.length === 0) {
-            listBox.appendChild(mk("p", "color:#a8a29e;", "Aucune Bande fondée pour l'instant. Soyez le premier chef de gang d'Europe !"));
-        } else {
-            ids.forEach(function(id) {
-                const bd = toutesBandes[id];
-                const item = mk("div", "display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid #44403c;");
-                const svgWrap = mk("div", ""); svgWrap.innerHTML = genererBlasonSVG(bd.blason, 48);
-                const info = mk("div", "");
-                info.appendChild(mk("strong", "color:#fbbf24;", bd.nom + " [" + bd.tag + "] — Membres : " + (bd.membres || []).length));
-                info.appendChild(mk("p", "font-size:0.85rem;color:#d6d3d1;", bd.description));
-                item.appendChild(svgWrap); item.appendChild(info);
-                listBox.appendChild(item);
-            });
-        }
-        root.appendChild(listBox);
-        return;
-    }
-
-    // CAS 2 : MEMBRE D'UNE BANDE -> TABLEAU DE BORD COMPLET
-    const perms = getMesPermissionsBande();
-    const coalMoi = getCoalitionIds(maBande.id, toutesBandes);
-    const alliesIds = coalMoi.filter(function(id) { return id !== maBande.id; });
-    const nonAlliesIds = Object.keys(toutesBandes).filter(function(id) { return coalMoi.indexOf(id) === -1; });
-
-    // En-tête Bande + Blason + Quitter/Dissoudre
-    const header = mk("div", ""); header.className = "section-header";
-    const leftH = mk("div", "display:flex;align-items:center;gap:14px;");
-    const blasonWrap = mk("div", ""); blasonWrap.innerHTML = genererBlasonSVG(maBande.blason, 72);
-    const titleWrap = mk("div", "");
-    titleWrap.appendChild(mk("h2", "", maBande.nom + " [" + maBande.tag + "]"));
-    titleWrap.appendChild(mk("p", "", "Votre rang : " + perms.rangNom + " | Taxe interne : 5 % fixe"));
-    leftH.appendChild(blasonWrap); leftH.appendChild(titleWrap);
-
-    const btnLeave = mk("button", "padding:8px 14px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:6px;font-weight:bold;cursor:pointer;", perms.estChef ? "Dissoudre la Bande" : "Quitter la Bande");
-    btnLeave.type = "button"; btnLeave.onclick = quitterOuDissoudreBande;
-    header.appendChild(leftH); header.appendChild(btnLeave);
-    root.appendChild(header);
-
-    // Description
-    const descBox = mk("div", ""); descBox.className = "logistics-summary";
-    descBox.appendChild(mk("h3", "color:#fbbf24;", "Description de la Bande"));
-    if (perms.description) {
-        const ta = mk("textarea", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
-        ta.id = "bande-edit-desc"; ta.rows = 3; ta.value = maBande.description;
-        const btnSaveDesc = mk("button", "width:auto;align-self:flex-start;padding:6px 14px;background:#d97706;color:#fff;border:none;border-radius:5px;font-weight:bold;cursor:pointer;", "Enregistrer la description");
-        btnSaveDesc.type = "button"; btnSaveDesc.onclick = sauvegarderDescriptionBande;
-        descBox.appendChild(ta); descBox.appendChild(btnSaveDesc);
-    } else {
-        descBox.appendChild(mk("p", "white-space:pre-wrap;", maBande.description));
-    }
-    root.appendChild(descBox);
-
-    // Membres
-    const memBox = mk("div", "margin-top:14px;"); memBox.className = "logistics-summary";
-    memBox.appendChild(mk("h3", "color:#fbbf24;", "Membres de la Bande (" + (maBande.membres || []).length + ")"));
-    const memTable = mk("table", ""); memTable.className = "galaxy-table";
-    const mHead = mk("thead", ""); const mTrH = mk("tr", "");
-    ["Survivant", "Rang", "Action"].forEach(function(h) { mTrH.appendChild(mk("th", "", h)); });
-    mHead.appendChild(mTrH); memTable.appendChild(mHead);
-
-    const mBody = mk("tbody", "");
-    (maBande.membres || []).forEach(function(m) {
-        const tr = mk("tr", "");
-        const tdPseudo = mk("td", ""); tdPseudo.appendChild(mk("strong", "", m.pseudo));
-        const tdRang = mk("td", "");
-        const tdAct = mk("td", "");
-        const estLeChef = (m.email === maBande.chefEmail);
-
-        if (estLeChef) {
-            tdRang.appendChild(mk("strong", "color:#fbbf24;", "Chef (Fondateur)"));
-            tdAct.textContent = "-";
-        } else {
-            if (perms.gererRangs) {
-                const selR = mk("select", "padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
+const root = document.getElementById("bande-dynamic-root");
+if (!root) return;
+root.innerHTML = "";
+function mk(tag, styleStr, textVal) {
+const el = document.createElement(tag);
+if (styleStr) el.style.cssText = styleStr;
+if (textVal !== undefined && textVal !== null) el.textContent = textVal;
+return el;
+}
+const maBande = getMaBandeObj();
+const toutesBandes = getAllBandes();
+// CAS 1 : PAS DE BANDE -> CRÉATEUR DE BANDE + BLASON
+if (!maBande) {
+const header = mk("div", ""); header.className = "section-header";
+header.appendChild(mk("h2", "", "Fonder votre Bande (Alliance 2100)"));
+header.appendChild(mk("p", "", "Taxe commerciale interne : 5 % (au lieu de 10 %)"));
+root.appendChild(header);
+const box = mk("div", "max-width:780px;"); box.className = "logistics-summary";
+box.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "1. Identité & Créateur de Blason"));
+const grid = mk("div", "display:grid;grid-template-columns:160px 1fr;gap:18px;align-items:center;");
+const prevCol = mk("div", "text-align:center;background:#141210;padding:12px;border-radius:10px;border:1px solid #57534e;");
+const prevDiv = mk("div", ""); prevDiv.id = "blason-preview-container";
+prevDiv.innerHTML = genererBlasonSVG(null, 120);
+prevCol.appendChild(prevDiv);
+prevCol.appendChild(mk("span", "font-size:0.8rem;color:#a8a29e;", "Aperçu du Blason"));
+grid.appendChild(prevCol);
+const formCol = mk("div", "display:flex;flex-direction:column;gap:8px;");
+formCol.appendChild(mk("label", "", "Nom de la Bande :"));
+const inpNom = mk("input", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
+inpNom.type = "text"; inpNom.id = "bande-create-nom"; inpNom.placeholder = "Ex: Les Seigneurs de la Rouille"; inpNom.maxLength = 30;
+formCol.appendChild(inpNom);
+formCol.appendChild(mk("label", "", "Abréviation / Tag (2 à 5 lettres) :"));
+const inpTag = mk("input", "padding:8px;background:#1c1917;color:#fbbf24;border:1px solid #57534e;border-radius:6px;text-transform:uppercase;");
+inpTag.type = "text"; inpTag.id = "bande-create-tag"; inpTag.placeholder = "Ex: ROUIL"; inpTag.maxLength = 5;
+formCol.appendChild(inpTag);
+const rowSel = mk("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;");
+const dForme = mk("div", "");
+dForme.appendChild(mk("label", "", "Forme du blason :"));
+const selForme = mk("select", "width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
+selForme.id = "blason-forme"; selForme.onchange = updateBlasonCreatorPreview;
+[["ecu", "Écu blindé"], ["rond", "Bouclier rond"], ["hexagone", "Hexagone"], ["losange", "Losange"], ["fanion", "Fanion"]].forEach(function(o) {
+const opt = mk("option", "", o[1]); opt.value = o[0]; selForme.appendChild(opt);
+});
+dForme.appendChild(selForme);
+const dIcone = mk("div", "");
+dIcone.appendChild(mk("label", "", "Emblème intérieur :"));
+const selIcone = mk("select", "width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
+selIcone.id = "blason-icone"; selIcone.onchange = updateBlasonCreatorPreview;
+[["crane", "Crâne"], ["eclair", "Éclair"], ["engrenage", "Roue dentée"], ["epees", "Épées croisées"], ["flamme", "Flamme"], ["radiation", "Radiation"], ["couronne", "Couronne"], ["coeur", "Cœur"], ["licorne", "Tête de licorne"]].forEach(function(o) {
+const opt = mk("option", "", o[1]); opt.value = o[0]; selIcone.appendChild(opt);
+});
+dIcone.appendChild(selIcone);
+rowSel.appendChild(dForme); rowSel.appendChild(dIcone);
+formCol.appendChild(rowSel);
+const rowColors = mk("div", "display:flex;gap:12px;align-items:center;margin-top:4px;");
+[["Fond : ", "blason-bg-color", "#78350f"], ["Bordure : ", "blason-border-color", "#f59e0b"], ["Emblème : ", "blason-icon-color", "#fbbf24"]].forEach(function(col) {
+const lbl = mk("label", "", col[0]);
+const inpC = mk("input", ""); inpC.type = "color"; inpC.id = col[1]; inpC.value = col[2]; inpC.oninput = updateBlasonCreatorPreview;
+lbl.appendChild(inpC); rowColors.appendChild(lbl);
+});
+formCol.appendChild(rowColors);
+grid.appendChild(formCol);
+box.appendChild(grid);
+box.appendChild(mk("label", "margin-top:8px;", "Description de la Bande (modifiable ensuite) :"));
+const txtDesc = mk("textarea", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
+txtDesc.id = "bande-create-desc"; txtDesc.rows = 3; txtDesc.placeholder = "Devise, règles de recrutement, diplomatie...";
+box.appendChild(txtDesc);
+const btnCreate = mk("button", "", "Fonder la Bande");
+btnCreate.type = "button"; btnCreate.className = "start-game-btn"; btnCreate.onclick = creerNouvelleBande;
+box.appendChild(btnCreate);
+root.appendChild(box);
+const listBox = mk("div", "max-width:780px;margin-top:16px;"); listBox.className = "logistics-summary";
+listBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Bandes existantes en Europe"));
+const ids = Object.keys(toutesBandes);
+if (ids.length === 0) {
+listBox.appendChild(mk("p", "color:#a8a29e;", "Aucune Bande fondée pour l'instant. Soyez le premier chef de gang d'Europe !"));
+} else {
+ids.forEach(function(id) {
+const bd = toutesBandes[id];
+const item = mk("div", "display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid #44403c;");
+const svgWrap = mk("div", ""); svgWrap.innerHTML = genererBlasonSVG(bd.blason, 48);
+const info = mk("div", "");
+info.appendChild(mk("strong", "color:#fbbf24;", bd.nom + " [" + bd.tag + "] — Membres : " + (bd.membres || []).length));
+info.appendChild(mk("p", "font-size:0.85rem;color:#d6d3d1;", bd.description));
+item.appendChild(svgWrap); item.appendChild(info);
+listBox.appendChild(item);
+});
+}
+root.appendChild(listBox);
+return;
+}
+// CAS 2 : MEMBRE D'UNE BANDE -> TABLEAU DE BORD COMPLET
+const perms = getMesPermissionsBande();
+const coalMoi = getCoalitionIds(maBande.id, toutesBandes);
+const alliesIds = coalMoi.filter(function(id) { return id !== maBande.id; });
+const nonAlliesIds = Object.keys(toutesBandes).filter(function(id) { return coalMoi.indexOf(id) === -1; });
+// En-tête Bande + Blason + Quitter/Dissoudre
+const header = mk("div", ""); header.className = "section-header";
+const leftH = mk("div", "display:flex;align-items:center;gap:14px;");
+const blasonWrap = mk("div", ""); blasonWrap.innerHTML = genererBlasonSVG(maBande.blason, 72);
+const titleWrap = mk("div", "");
+titleWrap.appendChild(mk("h2", "", maBande.nom + " [" + maBande.tag + "]"));
+titleWrap.appendChild(mk("p", "", "Votre rang : " + perms.rangNom + " | Taxe interne : 5 % fixe"));
+leftH.appendChild(blasonWrap); leftH.appendChild(titleWrap);
+const btnLeave = mk("button", "padding:8px 14px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:6px;font-weight:bold;cursor:pointer;", perms.estChef ? "Dissoudre la Bande" : "Quitter la Bande");
+btnLeave.type = "button"; btnLeave.onclick = quitterOuDissoudreBande;
+header.appendChild(leftH); header.appendChild(btnLeave);
+root.appendChild(header);
+// Description
+const descBox = mk("div", ""); descBox.className = "logistics-summary";
+descBox.appendChild(mk("h3", "color:#fbbf24;", "Description de la Bande"));
+if (perms.description) {
+const ta = mk("textarea", "padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;");
+ta.id = "bande-edit-desc"; ta.rows = 3; ta.value = maBande.description;
+const btnSaveDesc = mk("button", "width:auto;align-self:flex-start;padding:6px 14px;background:#d97706;color:#fff;border:none;border-radius:5px;font-weight:bold;cursor:pointer;", "Enregistrer la description");
+btnSaveDesc.type = "button"; btnSaveDesc.onclick = sauvegarderDescriptionBande;
+descBox.appendChild(ta); descBox.appendChild(btnSaveDesc);
+} else {
+descBox.appendChild(mk("p", "white-space:pre-wrap;", maBande.description));
+}
+root.appendChild(descBox);
+// Membres
+const memBox = mk("div", "margin-top:14px;"); memBox.className = "logistics-summary";
+memBox.appendChild(mk("h3", "color:#fbbf24;", "Membres de la Bande (" + (maBande.membres || []).length + ")"));
+const memTable = mk("table", ""); memTable.className = "galaxy-table";
+const mHead = mk("thead", ""); const mTrH = mk("tr", "");
+["Survivant", "Rang", "Action"].forEach(function(h) { mTrH.appendChild(mk("th", "", h)); });
+mHead.appendChild(mTrH); memTable.appendChild(mHead);
+const mBody = mk("tbody", "");
+(maBande.membres || []).forEach(function(m) {
+const tr = mk("tr", "");
+const tdPseudo = mk("td", ""); tdPseudo.appendChild(mk("strong", "", m.pseudo));
+const tdRang = mk("td", "");
+const tdAct = mk("td", "");
+const estLeChef = (m.email === maBande.chefEmail);
+if (estLeChef) {
+tdRang.appendChild(mk("strong", "color:#fbbf24;", "Chef (Fondateur)"));
+tdAct.textContent = "-";
+} else {
+if (perms.gererRangs) {
+const selR = mk("select", "padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;");
 (maBande.rangs || []).forEach(function(r) {
 const opt = mk("option", "", r.nom); opt.value = r.id;
 if (m.rangId === r.id) opt.selected = true;
