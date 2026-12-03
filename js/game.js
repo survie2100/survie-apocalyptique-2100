@@ -1597,9 +1597,10 @@ function envoyerMessageJoueur() {
         });
     }
 
-        accounts[destEmail].gameState = destState;
-    if (destState.courrier.length > 0 && typeof cloudPosterCourrierDirect === "function") {
-        cloudPosterCourrierDirect(destEmail, destState.courrier[0]);
+            accounts[destEmail].gameState = destState;
+    const dernierMsg = destState.courrier[0];
+    if (dernierMsg && typeof cloudPosterCourrierDirect === "function") {
+        cloudPosterCourrierDirect(destEmail, dernierMsg);
     }
     saveAllAccounts(accounts);
     saveCurrentPlayerState();

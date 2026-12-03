@@ -119,13 +119,15 @@ async function cloudPullAll() {
                         aChange = true;
                     }
                 }
-            } else if (monEmail && row.cle === "boite_" + monEmail.toLowerCase()) {
+                        } else if (monEmail && row.cle === "boite_" + monEmail.toLowerCase()) {
                 const boiteDist = Array.isArray(row.valeur) ? row.valeur : [];
                 if (typeof gameState !== "undefined" && gameState) {
                     if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
                     const idsLocaux = gameState.courrier.map(function(m) { return String(m.id); });
 
-                    boiteDist.forEach(function(mDist) {
+                    boiteDist.forEach(function(item) {
+                        const mDist = Array.isArray(item) ? item[0] : item;
+                        if (!mDist || !mDist.id) return;
                         const mid = String(mDist.id);
                         if (idsLocaux.indexOf(mid) === -1 && !cloudMessagesTraites[mid]) {
                             cloudMessagesTraites[mid] = true;
