@@ -1027,6 +1027,7 @@ function renderCampVisual() {
 }
 
 function updateUI() {
+    if (!document.getElementById("res-nourriture") || !document.getElementById("qg-max-lvl")) return;
     const ctx = getActiveQuartierContext();
     const stats = getStatsGlobales();
     const j = gameState.joueur;
@@ -2374,16 +2375,16 @@ function retirerAmi(destEmail, destPseudo) {
     alert(destPseudo + " a été retiré de votre liste d'amis. Vous pouvez désormais lui renvoyer une demande quand vous le souhaitez.");
 }
 function initEuropeSelectors() {
-const selectPays = document.getElementById("select-pays");
-if (!selectPays) return;
-selectPays.innerHTML = "";
-Object.keys(europeData).forEach(function(pays) {
-const opt = document.createElement("option");
-opt.value = pays; opt.textContent = pays;
-if (pays === gameState.joueur.pays) opt.selected = true;
-selectPays.appendChild(opt);
-});
-onPaysChange();
+    const selectPays = document.getElementById("select-pays");
+    if (!selectPays || typeof europeData === "undefined") return;
+    selectPays.innerHTML = "";
+    Object.keys(europeData).forEach(function(pays) {
+        const opt = document.createElement("option");
+        opt.value = pays; opt.textContent = pays;
+        if (pays === gameState.joueur.pays) opt.selected = true;
+        selectPays.appendChild(opt);
+    });
+    onPaysChange();
 }
 function onPaysChange() {
 const selectPays = document.getElementById("select-pays");
@@ -2564,7 +2565,9 @@ actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quar
 }
 }
 function renderTout() {
-const ctx = getActiveQuartierContext();
+    const selPays = document.getElementById("select-pays");
+    if (selPays && selPays.options.length === 0) initEuropeSelectors();
+    const ctx = getActiveQuartierContext();
 if (typeof renderQuartierSelectorUI === "function") renderQuartierSelectorUI();
 renderListeBatiments(ctx.batimentsCivils, "list-bat-civils", "civil");
 renderListeBatiments(ctx.batimentsMilitaires, "list-bat-militaires", "militaire");
