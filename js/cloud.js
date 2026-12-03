@@ -179,22 +179,23 @@ async function cloudPullAll() {
                             cloudMessagesTraites[mid] = true;
 
                             if (mDist.sousType === "bande_sync" && mDist.bandeObj) {
-                                gameState.courrierSupprimesIds.push(mid);
+                                if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
                                 const bAll = (typeof getAllBandes === "function") ? getAllBandes() : new Object();
                                 bAll[mDist.bandeObj.id] = mDist.bandeObj;
                                 origLocalSetItem("survie2100_bandes", JSON.stringify(bAll));
                                 if (gameState.bande && gameState.bande.id === mDist.bandeObj.id && mDist.nouveauRole) {
                                     gameState.bande.role = mDist.nouveauRole;
-                                    if (accountsObj[monEmail] && accountsObj[monEmail].gameState && accountsObj[monEmail].gameState.bande) {
-                                        accountsObj[monEmail].gameState.bande.role = mDist.nouveauRole;
-                                    }
                                 }
+                                if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
+                                    accountsObj[monEmail].gameState = gameState;
+                                }
+                                if (typeof renderBandeSection === "function") renderBandeSection(true);
                                 aChange = true;
                                 return;
                             }
 
-                            if (mDist.sousType === "bande_chat" && mDist.chatMsg) {
-gameState.courrierSupprimesIds.push(mid);
+if (mDist.sousType === "bande_chat" && mDist.chatMsg) {
+if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
 if (mDist.mode === "alliance" && mDist.allianceKey) {
 const aLogs = (typeof getAllAlliancesLogs === "function") ? getAllAlliancesLogs() : new Object();
 if (!Array.isArray(aLogs[mDist.allianceKey])) aLogs[mDist.allianceKey] = new Array();
@@ -214,7 +215,14 @@ origLocalSetItem("survie2100_bandes", JSON.stringify(bAll));
 }
 }
 }
+if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
+accountsObj[monEmail].gameState = gameState;
+}
 aChange = true;
+return;
+}
+if (!mDist.sujet && !mDist.contenu) {
+if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
 return;
 }
 if (mDist.sousType === "ami_accepte" && mDist.amiEmail) {
@@ -305,6 +313,11 @@ aChange = true;
 }
 }
 });
+if (typeof gameState !== "undefined" && gameState && Array.isArray(gameState.courrier)) {
+const avantLen = gameState.courrier.length;
+gameState.courrier = gameState.courrier.filter(function(m) { return m && (m.sujet || m.contenu); });
+if (gameState.courrier.length !== avantLen) aChange = true;
+}
 const newAccountsStr = JSON.stringify(accountsObj);
 if (newAccountsStr !== localAccountsStr) {
 origLocalSetItem("survie2100_accounts", newAccountsStr);
