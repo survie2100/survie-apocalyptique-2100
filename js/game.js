@@ -2336,6 +2336,33 @@ renderCourrier();
 updateUI();
 updateMap();
 }
+function retirerAmi(destEmail, destPseudo) {
+    if (!destEmail || !Array.isArray(gameState.amis)) return;
+    if (!confirm("Voulez-vous vraiment retirer " + destPseudo + " de votre liste d'amis ?")) return;
+
+    gameState.amis = gameState.amis.filter(function(e) { return e !== destEmail; });
+    gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== destEmail; });
+
+    if (typeof cloudPosterCourrierDirect === "function") {
+        cloudPosterCourrierDirect(destEmail, {
+            id: "ami_del_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+            categorie: "joueur",
+            sousType: "ami_supprime",
+            amiEmail: currentAccountEmail,
+            expediteur: gameState.joueur.pseudo,
+            expediteurEmail: currentAccountEmail,
+            sujet: "💔 Lien d'amitié rompu",
+            contenu: gameState.joueur.pseudo + " vous a retiré de sa liste d'amis.",
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false
+        });
+    }
+
+    saveCurrentPlayerState();
+    updateMap();
+    if (typeof remplirDestinatairesCourrier === "function") remplirDestinatairesCourrier();
+    alert(destPseudo + " a été retiré de votre liste d'amis.");
+}
 function initEuropeSelectors() {
 const selectPays = document.getElementById("select-pays");
 if (!selectPays) return;
@@ -2497,19 +2524,13 @@ const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
 const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
 const btnAmi = document.createElement("button");
 btnAmi.style.marginLeft = "6px";
-if (estAmi) {
-btnAmi.disabled = true;
-btnAmi.textContent = "⭐ Ami";
-btnAmi.style.background = "#15803d";
-btnAmi.style.color = "#fff";
-} else if (dejaDemande) {
-btnAmi.disabled = true;
-btnAmi.textContent = "⏳ Demande envoyée";
-} else {
-btnAmi.textContent = "🤝 Ajouter en ami";
-btnAmi.style.background = "#0284c7";
-btnAmi.onclick = function() { envoyerDemandeAmi(autreJoueur.email, autreJoueur.pseudo); };
-}
+            if (estAmi) {
+                btnAmi.disabled = false;
+                btnAmi.textContent = "❌ Retirer ami";
+                btnAmi.style.background = "#7f1d1d";
+                btnAmi.style.color = "#fca5a5";
+                btnAmi.onclick = function() { retirerAmi(autreJoueur.email, autreJoueur.pseudo); };
+            }
 tdAction.appendChild(btnAmi);
 } else {
 const actBtn = document.createElement("button");

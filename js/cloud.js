@@ -171,6 +171,12 @@ async function cloudPullAll() {
                                 if (gameState.amis.indexOf(mDist.amiEmail) === -1) gameState.amis.push(mDist.amiEmail);
                                 gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== mDist.amiEmail; });
                             }
+                                                        if (mDist.sousType === "ami_supprime" && mDist.amiEmail) {
+                                if (Array.isArray(gameState.amis)) {
+                                    gameState.amis = gameState.amis.filter(function(e) { return e !== mDist.amiEmail; });
+                                }
+                                gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== mDist.amiEmail; });
+                            }
                             if (mDist.sousType === "impact_combat") {
                                 appliquerImpactCombatSubi(mDist);
                             }
