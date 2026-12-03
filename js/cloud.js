@@ -22,9 +22,12 @@ async function cloudPosterCourrierDirect(destEmail, messageObj) {
     const cle = "boite_" + destEmail.trim().toLowerCase();
     try {
         const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
-            headers: { "apikey": SUPABASE_ANON_KEY }
+            headers: {
+                "apikey": SUPABASE_ANON_KEY,
+                "Authorization": "Bearer " + SUPABASE_ANON_KEY
+            }
         });
-        let liste = [];
+        let liste = new Array();
         if (resGet.ok) {
             const rows = await resGet.json();
             if (rows && rows[0] && Array.isArray(rows[0].valeur)) {
@@ -34,10 +37,11 @@ async function cloudPosterCourrierDirect(destEmail, messageObj) {
         liste.unshift(messageObj);
         if (liste.length > 60) liste = liste.slice(0, 60);
 
-        await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
+        await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
             method: "POST",
             headers: {
                 "apikey": SUPABASE_ANON_KEY,
+                "Authorization": "Bearer " + SUPABASE_ANON_KEY,
                 "Content-Type": "application/json",
                 "Prefer": "resolution=merge-duplicates"
             },
