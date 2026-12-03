@@ -1,4 +1,4 @@
-// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER DIRECT + AMIS + ALERTE ATTAQUE)
+// SYNCHRONISATION MULTIJOUEUR TEMPS RÉEL (SUPABASE REALTIME + COURRIER + AMIS + IMPACTS COMBAT PVP)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
 
@@ -32,7 +32,7 @@ async function cloudPosterCourrierDirect(destEmail, messageObj) {
             }
         }
         liste.unshift(messageObj);
-        if (liste.length > 50) liste = liste.slice(0, 50);
+        if (liste.length > 60) liste = liste.slice(0, 60);
 
         await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
             method: "POST",
@@ -88,6 +88,46 @@ function renderIncomingAttacksBanner() {
     }).join("");
 }
 
+function appliquerImpactCombatSubi(mDist) {
+    if (!gameState || !mDist || !mDist.impactData) return;
+    const imp = mDist.impactData;
+
+    // 1. Créditer les Points de Défense PvP
+    if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
+    gameState.statsCombat.defence += (imp.ptsDefenceGagnes || 0);
+
+    // 2. Cibler le bon quartier (QG principal ou Colonie)
+    let zone = gameState;
+    if (imp.quartier && imp.quartier !== gameState.joueur.quartier && Array.isArray(gameState.colonies)) {
+        const col = gameState.colonies.find(function(c) { return c.pays === imp.pays && c.ville === imp.ville && c.quartier === imp.quartier; });
+        if (col) zone = col;
+    }
+
+    // 3. Appliquer les pertes d'unités et de défenses
+    if (imp.pertesUnites) {
+        Object.keys(imp.pertesUnites).forEach(function(uId) {
+            const perte = imp.pertesUnites[uId] || 0;
+            const uObj = (zone.unitesSol || []).find(function(x) { return x.id === uId; }) || (zone.vehicules || []).find(function(x) { return x.id === uId; });
+            if (uObj && perte > 0) uObj.quantite = Math.max(0, uObj.quantite - perte);
+        });
+    }
+    if (imp.pertesDefenses) {
+        Object.keys(imp.pertesDefenses).forEach(function(dId) {
+            const perte = imp.pertesDefenses[dId] || 0;
+            const dObj = (zone.defenses || []).find(function(x) { return x.id === dId; });
+            if (dObj && perte > 0) dObj.quantite = Math.max(0, dObj.quantite - perte);
+        });
+    }
+
+    // 4. Déduire les ressources pillées
+    if (imp.butinPille && zone.ressources) {
+        zone.ressources.nourriture = Math.max(0, zone.ressources.nourriture - (imp.butinPille.nourriture || 0));
+        zone.ressources.eau = Math.max(0, zone.ressources.eau - (imp.butinPille.eau || 0));
+        zone.ressources.metaux = Math.max(0, zone.ressources.metaux - (imp.butinPille.metaux || 0));
+        zone.ressources.carburant = Math.max(0, zone.ressources.carburant - (imp.butinPille.carburant || 0));
+    }
+}
+
 async function cloudPullAll() {
     if (!cloudEstConfigure() || cloudSyncEnCours) return;
     cloudSyncEnCours = true;
@@ -135,10 +175,12 @@ async function cloudPullAll() {
                                 if (gameState.amis.indexOf(mDist.amiEmail) === -1) gameState.amis.push(mDist.amiEmail);
                                 gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || []).filter(function(e) { return e !== mDist.amiEmail; });
                             }
+                            if (mDist.sousType === "impact_combat") {
+                                appliquerImpactCombatSubi(mDist);
+                            }
                             gameState.courrier.unshift(mDist);
                             if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
-                                accountsObj[monEmail].gameState.courrier = gameState.courrier;
-                                accountsObj[monEmail].gameState.amis = gameState.amis;
+                                accountsObj[monEmail].gameState = gameState;
                             }
                             aChange = true;
                             nouveauCourrierRecu = true;
@@ -152,55 +194,50 @@ async function cloudPullAll() {
                 renderIncomingAttacksBanner();
             } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
                 const localValStr = localStorage.getItem(row.cle);
-                const localVal = localValStr ? JSON.parse(localValStr) : {};
-                const fusion = Object.assign({}, row.valeur || {}, localVal);
-                const fusionStr = JSON.stringify(fusion);
-                if (fusionStr !== localValStr) {
-                    origLocalSetItem(row.cle, fusionStr);
-                    aChange = true;
-                }
-            }
-        });
-
-        const newAccountsStr = JSON.stringify(accountsObj);
-        if (newAccountsStr !== localAccountsStr) {
-            origLocalSetItem("survie2100_accounts", newAccountsStr);
-            aChange = true;
-        }
-
-        if (monEmail && accountsObj[monEmail]) {
-            await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
-        }
-
-        if (aChange && monEmail) {
-            if (typeof updateUI === "function") updateUI();
-            if (nouveauCourrierRecu && typeof renderCourrier === "function") renderCourrier();
-            const secCarte = document.getElementById("carte");
-            if (secCarte && secCarte.classList.contains("active") && typeof updateMap === "function") updateMap();
-            const secClassement = document.getElementById("classement");
-            if (secClassement && secClassement.classList.contains("active") && typeof renderClassementSection === "function") renderClassementSection();
-            const secBande = document.getElementById("bande");
-            if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
-        }
-    } catch (e) {
-    } finally {
-        cloudSyncEnCours = false;
-    }
+const localVal = localValStr ? JSON.parse(localValStr) : {};
+const fusion = Object.assign({}, row.valeur || {}, localVal);
+const fusionStr = JSON.stringify(fusion);
+if (fusionStr !== localValStr) {
+origLocalSetItem(row.cle, fusionStr);
+aChange = true;
 }
-
+}
+});
+const newAccountsStr = JSON.stringify(accountsObj);
+if (newAccountsStr !== localAccountsStr) {
+origLocalSetItem("survie2100_accounts", newAccountsStr);
+aChange = true;
+}
+if (monEmail && accountsObj[monEmail]) {
+await cloudPushRow("joueur_" + monEmail, accountsObj[monEmail]);
+}
+if (aChange && monEmail) {
+if (typeof updateUI === "function") updateUI();
+if (nouveauCourrierRecu && typeof renderCourrier === "function") renderCourrier();
+const secCarte = document.getElementById("carte");
+if (secCarte && secCarte.classList.contains("active") && typeof updateMap === "function") updateMap();
+const secClassement = document.getElementById("classement");
+if (secClassement && secClassement.classList.contains("active") && typeof renderClassementSection === "function") renderClassementSection();
+const secBande = document.getElementById("bande");
+if (secBande && secBande.classList.contains("active") && typeof renderBandeSection === "function") renderBandeSection();
+}
+} catch (e) {
+} finally {
+cloudSyncEnCours = false;
+}
+}
 async function cloudPushRow(cle, valeurObj) {
-    if (!cloudEstConfigure()) return;
-    const str = JSON.stringify(valeurObj);
-    if (cloudDernierPush[cle] === str) return;
-    cloudDernierPush[cle] = str;
-
-    try {
-        await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
-            method: "POST",
-            headers: {
-                "apikey": SUPABASE_ANON_KEY,
-                "Content-Type": "application/json",
-                "Prefer": "resolution=merge-duplicates"
+if (!cloudEstConfigure()) return;
+const str = JSON.stringify(valeurObj);
+if (cloudDernierPush[cle] === str) return;
+cloudDernierPush[cle] = str;
+try {
+await fetch(SUPABASE_URL + "/rest/v1/survie_kv", {
+method: "POST",
+headers: {
+"apikey": SUPABASE_ANON_KEY,
+"Content-Type": "application/json",
+"Prefer": "resolution=merge-duplicates"
 },
 body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
 });

@@ -27,10 +27,30 @@ const emplacementsCamp = {
     bunker: { top: 61, left: 64, width: 8 }
 };
 
+const pointsCombatUnites = {
+    fous: 1,
+    combattant: 2,
+    soldat: 3,
+    artilleur: 5,
+    espion: 2,
+    convoi_exceptionnel: 1,
+    buggy: 6,
+    camion: 8,
+    tank: 30,
+    helicoptere: 40,
+    tour_garde: 2,
+    bunker_sol: 5,
+    mitrailleuse_toit: 6,
+    canon_aa: 12,
+    missile: 15,
+    radar: 25
+};
+
 function createDefaultGameState() {
     return {
         joueur: { pseudo: "Survivant_01", sexe: "H", avatarVariant: 1, pays: "Belgique", ville: "Bruxelles", quartier: 7, nomCamp: "" },
         bande: null,
+        statsCombat: { attaque: 0, defence: 0 },
         amis: [],
         demandesAmisEnvoyees: [],
         lastTickTimestamp: Date.now(),

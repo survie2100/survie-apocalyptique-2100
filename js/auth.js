@@ -101,11 +101,15 @@ function ouvrirSessionJoueur(email) {
 
     if (compte.personnageCree && compte.gameState) {
         const def = createDefaultGameState();
+        const ancienTick = compte.gameState.lastTickTimestamp || 0;
         gameState = Object.assign(def, compte.gameState);
+        gameState.lastTickTimestamp = ancienTick;
+
         if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
         if (!Array.isArray(gameState.courrier)) gameState.courrier = def.courrier;
         if (!Array.isArray(gameState.amis)) gameState.amis = [];
         if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
+        if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
         if (!gameState.filesProduction) gameState.filesProduction = { batiments: [], recherche: null, armee: null, defense: null };
         if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = [];
 
@@ -125,6 +129,7 @@ function ouvrirSessionJoueur(email) {
         if (typeof rattraperTempsHorsLigne === "function") {
             rattraperTempsHorsLigne();
         }
+        saveCurrentPlayerState();
 
         document.getElementById("creation-modal").classList.add("hidden");
         appliquerProfilJoueurUI();
@@ -137,6 +142,7 @@ function ouvrirSessionJoueur(email) {
 }
 
 function handleLogout() {
+    if (gameState) gameState.lastTickTimestamp = Date.now();
     saveCurrentPlayerState();
     currentAccountEmail = null;
     localStorage.removeItem("survie2100_active_user");
@@ -219,19 +225,16 @@ function handleAdminResetWorld() {
 
     const pseudoActuel = (gameState && gameState.joueur) ? gameState.joueur.pseudo : "Testeur_Dev";
     const sexeActuel = (gameState && gameState.joueur) ? gameState.joueur.sexe : "H";
-    const avatarActuel = (gameState && gameState.joueur) ? gameState.joueur.avatarVariant : 1;
-
-    gameState = createDefaultGameState();
-    gameState.joueur.pseudo = pseudoActuel;
-    gameState.joueur.sexe = sexeActuel;
-    gameState.joueur.avatarVariant = avatarActuel;
-
-    saveCurrentPlayerState();
-    appliquerProfilJoueurUI();
-    renderTout();
-    alert("✅ Monde, quartier et bandes réinitialisés à zéro !");
+const avatarActuel = (gameState && gameState.joueur) ? gameState.joueur.avatarVariant : 1;
+gameState = createDefaultGameState();
+gameState.joueur.pseudo = pseudoActuel;
+gameState.joueur.sexe = sexeActuel;
+gameState.joueur.avatarVariant = avatarActuel;
+saveCurrentPlayerState();
+appliquerProfilJoueurUI();
+renderTout();
+alert("✅ Monde, quartier et bandes réinitialisés à zéro !");
 }
-
 function getTempsRestantProtection() {
 const fin = gameState.protectionFinTimestamp || 0;
 const resteMs = fin - Date.now();

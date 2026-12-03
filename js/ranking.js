@@ -1,6 +1,12 @@
-// GESTION MULTI-QUARTIERS (COLONIES STYLE OGAME), RENOMMAGE & CLASSEMENT POINTS (1 POINT = 1000 RESSOURCES DÉPENSÉES)
+// GESTION MULTI-QUARTIERS, RENOMMAGE & CLASSEMENTS (GÉNÉRAL, ATTAQUE PVP, DÉFENSE PVP & BANDES)
 
 let activeColonyId = "main";
+let activeRankingTab = "general";
+
+function switchRankingTab(tab) {
+    activeRankingTab = tab;
+    renderClassementSection();
+}
 
 function getActiveQuartierContext() {
     if (!gameState) return null;
@@ -126,7 +132,6 @@ function renderQuartierSelectorUI() {
     });
 }
 
-// CALCUL EXACT DES POINTS FAÇON OGAME : 1 POINT = 1 000 RESSOURCES INVESTIES
 function calculerPointsJoueurOgame(state) {
     if (!state) return { total: 0, batiments: 0, recherches: 0, armee: 0, defenses: 0, nbQuartiers: 1 };
     const def = createDefaultGameState();
@@ -218,6 +223,7 @@ function getClassementComplet() {
         if (!acc || !acc.personnageCree || !acc.gameState) return;
         const st = (email === currentAccountEmail) ? gameState : acc.gameState;
         const pts = calculerPointsJoueurOgame(st);
+        const sc = st.statsCombat || { attaque: 0, defence: 0 };
         joueurs.push({
             email: email,
             pseudo: st.joueur.pseudo,
@@ -226,6 +232,8 @@ function getClassementComplet() {
             pays: st.joueur.pays,
             nbQuartiers: pts.nbQuartiers,
             points: pts.total,
+            ptsAttaque: sc.attaque || 0,
+            ptsDefence: sc.defence || 0,
             detail: pts
         });
     });
@@ -234,36 +242,53 @@ function getClassementComplet() {
         if (b.points !== a.points) return b.points - a.points;
         return a.pseudo.localeCompare(b.pseudo);
     });
-
     joueurs.forEach(function(j, idx) { j.rang = idx + 1; });
 
-    const toutesBandes = (typeof getAllBandes === "function") ? getAllBandes() : {};
-    const bandesList = [];
-
-    Object.keys(toutesBandes).forEach(function(bId) {
-        const bd = toutesBandes[bId];
-        let totalPts = 0;
-        (bd.membres || []).forEach(function(m) {
-            const jObj = joueurs.find(function(x) { return x.email === m.email; });
-            if (jObj) totalPts += jObj.points;
-        });
-        const nbM = Math.max(1, (bd.membres || []).length);
-        bandesList.push({
-            id: bId,
-            nom: bd.nom,
-            tag: bd.tag,
-            blason: bd.blason,
-            membresCount: (bd.membres || []).length,
-            points: totalPts,
-            moyenne: Math.round(totalPts / nbM)
-        });
+    const joueursAttaque = joueurs.slice().sort(function(a, b) {
+        if (b.ptsAttaque !== a.ptsAttaque) return b.ptsAttaque - a.ptsAttaque;
+        return a.pseudo.localeCompare(b.pseudo);
     });
+    joueursAttaque.forEach(function(j, idx) { j.rangAttaque = idx + 1; });
+
+    const joueursDefence = joueurs.slice().sort(function(a, b) {
+        if (b.ptsDefence !== a.ptsDefence) return b.ptsDefence - a.ptsDefence;
+        return a.pseudo.localeCompare(b.pseudo);
+    });
+joueursDefence.forEach(function(j, idx) { j.rangDefence = idx + 1; });
+const toutesBandes = (typeof getAllBandes === "function") ? getAllBandes() : {};
+const bandesList = [];
+Object.keys(toutesBandes).forEach(function(bId) {
+const bd = toutesBandes[bId];
+let totalPts = 0;
+let totalAtk = 0;
+let totalDef = 0;
+(bd.membres || []).forEach(function(m) {
+const jObj = joueurs.find(function(x) { return x.email === m.email; });
+if (jObj) {
+totalPts += jObj.points;
+totalAtk += jObj.ptsAttaque;
+totalDef += jObj.ptsDefence;
+}
+});
+const nbM = Math.max(1, (bd.membres || []).length);
+bandesList.push({
+id: bId,
+nom: bd.nom,
+tag: bd.tag,
+blason: bd.blason,
+membresCount: (bd.membres || []).length,
+points: totalPts,
+ptsAttaque: totalAtk,
+ptsDefence: totalDef,
+moyenne: Math.round(totalPts / nbM)
+});
+});
 bandesList.sort(function(a, b) {
 if (b.points !== a.points) return b.points - a.points;
 return a.nom.localeCompare(b.nom);
 });
 bandesList.forEach(function(b, idx) { b.rang = idx + 1; });
-return { joueurs: joueurs, bandes: bandesList };
+return { joueurs: joueurs, joueursAttaque: joueursAttaque, joueursDefence: joueursDefence, bandes: bandesList };
 }
 function renderClassementSection() {
 const root = document.getElementById("classement-dynamic-root");
@@ -277,11 +302,27 @@ return el;
 }
 const data = getClassementComplet();
 const header = mk("div", ""); header.className = "section-header";
-header.appendChild(mk("h2", "", "🏆 Classement Général (Europe 2100)"));
-header.appendChild(mk("p", "", "Barème OGame : 1 point = 1 000 ressources investies (Bâtiments, Recherches, Armée & Défenses)"));
+header.appendChild(mk("h2", "", "🏆 Classements (Europe 2100)"));
+header.appendChild(mk("p", "", "Général (1 pt = 1 000 res.) | Attaque & Défense PvP (Unités & Défenses ennemies détruites)"));
 root.appendChild(header);
-const soloBox = mk("div", "margin-bottom:20px;"); soloBox.className = "logistics-summary";
-soloBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Classement des Survivants (Solo)"));
+// Onglets de classement
+const tabs = mk("div", "max-width:780px;margin-bottom:14px;"); tabs.className = "auth-tabs";
+[
+["general", "🏆 Général (Économie)"],
+["attaque", "⚔️ Attaque (PvP)"],
+["defence", "🛡️ Défense (PvP)"],
+["bandes", "🏴 Bandes"]
+].forEach(function(t) {
+const b = mk("button", "", t[1]);
+b.type = "button";
+b.className = (activeRankingTab === t[0]) ? "auth-tab active" : "auth-tab";
+b.onclick = function() { switchRankingTab(t[0]); };
+tabs.appendChild(b);
+});
+root.appendChild(tabs);
+if (activeRankingTab === "general") {
+const soloBox = mk("div", ""); soloBox.className = "logistics-summary";
+soloBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Classement Général des Survivants"));
 const tSolo = mk("table", ""); tSolo.className = "galaxy-table";
 const hSolo = mk("thead", ""); const trHS = mk("tr", "");
 ["Rang", "Survivant", "Bande", "Quartiers", "Points Totaux", "Bâtiments", "Recherches", "Armée", "Défenses"].forEach(function(h) {
@@ -289,9 +330,6 @@ trHS.appendChild(mk("th", "", h));
 });
 hSolo.appendChild(trHS); tSolo.appendChild(hSolo);
 const bSolo = mk("tbody", "");
-if (data.joueurs.length === 0) {
-const tr = mk("tr", ""); const td = mk("td", "color:#a8a29e;", "Aucun joueur classé."); td.colSpan = 9; tr.appendChild(td); bSolo.appendChild(tr);
-} else {
 data.joueurs.forEach(function(j) {
 const estMoi = (j.email === currentAccountEmail);
 const tr = mk("tr", estMoi ? "background:rgba(245, 158, 11, 0.14);" : "");
@@ -306,21 +344,55 @@ tr.appendChild(mk("td", "", String(j.detail.armee)));
 tr.appendChild(mk("td", "", String(j.detail.defenses)));
 bSolo.appendChild(tr);
 });
-}
-tSolo.appendChild(bSolo);
-soloBox.appendChild(tSolo);
-root.appendChild(soloBox);
+tSolo.appendChild(bSolo); soloBox.appendChild(tSolo); root.appendChild(soloBox);
+} else if (activeRankingTab === "attaque") {
+const atkBox = mk("div", ""); atkBox.className = "logistics-summary";
+atkBox.appendChild(mk("h3", "color:#f87171;margin-bottom:8px;", "⚔️ Classement Attaque (Unités, Véhicules & Défenses ennemis détruits en PvP)"));
+const tAtk = mk("table", ""); tAtk.className = "galaxy-table";
+const hAtk = mk("thead", ""); const trHA = mk("tr", "");
+["Rang", "Survivant", "Bande", "Points d'Attaque"].forEach(function(h) { trHA.appendChild(mk("th", "", h)); });
+hAtk.appendChild(trHA); tAtk.appendChild(hAtk);
+const bAtk = mk("tbody", "");
+data.joueursAttaque.forEach(function(j) {
+const estMoi = (j.email === currentAccountEmail);
+const tr = mk("tr", estMoi ? "background:rgba(239, 68, 68, 0.14);" : "");
+tr.appendChild(mk("td", "font-weight:bold;color:#fbbf24;", "#" + j.rangAttaque));
+tr.appendChild(mk("td", "font-weight:bold;", j.pseudo + (estMoi ? " (Vous)" : "")));
+tr.appendChild(mk("td", "", j.bandeNom));
+tr.appendChild(mk("td", "font-weight:bold;color:#f87171;", j.ptsAttaque.toLocaleString("fr-FR") + " pts"));
+bAtk.appendChild(tr);
+});
+tAtk.appendChild(bAtk); atkBox.appendChild(tAtk); root.appendChild(atkBox);
+} else if (activeRankingTab === "defence") {
+const defBox = mk("div", ""); defBox.className = "logistics-summary";
+defBox.appendChild(mk("h3", "color:#38bdf8;margin-bottom:8px;", "🛡️ Classement Défense (Assaillants éliminés & Missiles interceptés en PvP)"));
+const tDef = mk("table", ""); tDef.className = "galaxy-table";
+const hDef = mk("thead", ""); const trHD = mk("tr", "");
+["Rang", "Survivant", "Bande", "Points de Défense"].forEach(function(h) { trHD.appendChild(mk("th", "", h)); });
+hDef.appendChild(trHD); tDef.appendChild(hDef);
+const bDef = mk("tbody", "");
+data.joueursDefence.forEach(function(j) {
+const estMoi = (j.email === currentAccountEmail);
+const tr = mk("tr", estMoi ? "background:rgba(56, 189, 248, 0.14);" : "");
+tr.appendChild(mk("td", "font-weight:bold;color:#fbbf24;", "#" + j.rangDefence));
+tr.appendChild(mk("td", "font-weight:bold;", j.pseudo + (estMoi ? " (Vous)" : "")));
+tr.appendChild(mk("td", "", j.bandeNom));
+tr.appendChild(mk("td", "font-weight:bold;color:#38bdf8;", j.ptsDefence.toLocaleString("fr-FR") + " pts"));
+bDef.appendChild(tr);
+});
+tDef.appendChild(bDef); defBox.appendChild(tDef); root.appendChild(defBox);
+} else {
 const bandeBox = mk("div", ""); bandeBox.className = "logistics-summary";
-bandeBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "Classement des Bandes"));
+bandeBox.appendChild(mk("h3", "color:#fbbf24;margin-bottom:8px;", "🏴 Classement des Bandes"));
 const tBande = mk("table", ""); tBande.className = "galaxy-table";
 const hBande = mk("thead", ""); const trHB = mk("tr", "");
-["Rang", "Blason", "Bande", "Membres", "Points Totaux", "Moyenne / Membre"].forEach(function(h) {
+["Rang", "Blason", "Bande", "Membres", "Points Généraux", "⚔️ Attaque", "🛡️ Défense", "Moyenne / Membre"].forEach(function(h) {
 trHB.appendChild(mk("th", "", h));
 });
 hBande.appendChild(trHB); tBande.appendChild(hBande);
 const bBande = mk("tbody", "");
 if (data.bandes.length === 0) {
-const tr = mk("tr", ""); const td = mk("td", "color:#a8a29e;", "Aucune Bande fondée pour le moment."); td.colSpan = 6; tr.appendChild(td); bBande.appendChild(tr);
+const tr = mk("tr", ""); const td = mk("td", "color:#a8a29e;", "Aucune Bande fondée pour le moment."); td.colSpan = 8; tr.appendChild(td); bBande.appendChild(tr);
 } else {
 data.bandes.forEach(function(bd) {
 const estMaBande = (gameState.bande && gameState.bande.id === bd.id);
@@ -332,11 +404,12 @@ tr.appendChild(tdSvg);
 tr.appendChild(mk("td", "font-weight:bold;", bd.nom + " [" + bd.tag + "]"));
 tr.appendChild(mk("td", "", String(bd.membresCount)));
 tr.appendChild(mk("td", "font-weight:bold;color:#4ade80;", bd.points.toLocaleString("fr-FR") + " pts"));
+tr.appendChild(mk("td", "color:#f87171;", bd.ptsAttaque.toLocaleString("fr-FR")));
+tr.appendChild(mk("td", "color:#38bdf8;", bd.ptsDefence.toLocaleString("fr-FR")));
 tr.appendChild(mk("td", "", bd.moyenne.toLocaleString("fr-FR") + " pts"));
 bBande.appendChild(tr);
 });
 }
-tBande.appendChild(bBande);
-bandeBox.appendChild(tBande);
-root.appendChild(bandeBox);
+tBande.appendChild(bBande); bandeBox.appendChild(tBande); root.appendChild(bandeBox);
+}
 }

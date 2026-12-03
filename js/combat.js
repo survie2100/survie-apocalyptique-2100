@@ -8,6 +8,13 @@ function formatDureeSecondes(secTotal) {
     return (h > 0 ? (h < 10 ? "0" + h : h) + "h " : "") + (m < 10 ? "0" + m : m) + "m " + (sec < 10 ? "0" + sec : sec) + "s";
 }
 
+function getValeurCombatUnite(id) {
+    if (typeof pointsCombatUnites !== "undefined" && typeof pointsCombatUnites[id] === "number") {
+        return pointsCombatUnites[id];
+    }
+    return 1;
+}
+
 function ouvrirCombatModal(target) {
     currentTarget = target;
     document.getElementById("combat-modal-target").textContent = "Cible : " + target.nom + " (" + target.pays + " - " + target.ville + " #" + target.quartier + ")";
@@ -186,12 +193,12 @@ function executerEspionnage() {
         phase: "Aller",
         origine: gameState.joueur.ville + " #" + gameState.joueur.quartier,
         destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
-        cible: JSON.parse(JSON.stringify(currentTarget)),
-        speedPct: logi.speedPct,
-        fuel: logi.fuelReq,
-        dureeAllerMs: logi.tempsAllerSec * 1000,
-        debutTimestamp: now,
-        arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
+cible: JSON.parse(JSON.stringify(currentTarget)),
+speedPct: logi.speedPct,
+fuel: logi.fuelReq,
+dureeAllerMs: logi.tempsAllerSec * 1000,
+debutTimestamp: now,
+arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
 retourTimestamp: now + (logi.tempsAllerSec * 2000),
 espionsQty: 1,
 butin: null,
@@ -291,10 +298,10 @@ const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
 trajet.unites.forEach(function(item) {
 if (item.categorie === "sol") {
 const u = gameState.unitesSol.find(function(x) { return x.id === item.id; });
-if (u) atkForce.push({ id: u.id, nom: u.nom, type: "inf", categorie: "sol", qty: item.qty, atk: u.attaque * bonusAtkInf, def: u.defence * bonusDefInf, vit: u.vitesse * bonusVitInf, cadence: u.cadence, fret: u.fret });
+if (u) atkForce.push({ id: u.id, nom: u.nom, type: "inf", categorie: "sol", qty: item.qty, qtyInitiale: item.qty, atk: u.attaque * bonusAtkInf, def: u.defence * bonusDefInf, vit: u.vitesse * bonusVitInf, cadence: u.cadence, fret: u.fret });
 } else {
 const v = gameState.vehicules.find(function(x) { return x.id === item.id; });
-if (v) atkForce.push({ id: v.id, nom: v.nom, type: "veh", categorie: "veh", qty: item.qty, atk: v.attaque * bonusAtkVeh, def: v.defence * bonusDefVeh, vit: v.vitesse * bonusVitVeh, cadence: v.cadence, fret: v.fret });
+if (v) atkForce.push({ id: v.id, nom: v.nom, type: "veh", categorie: "veh", qty: item.qty, qtyInitiale: item.qty, atk: v.attaque * bonusAtkVeh, def: v.defence * bonusDefVeh, vit: v.vitesse * bonusVitVeh, cadence: v.cadence, fret: v.fret });
 }
 });
 const defForce = [];
@@ -310,14 +317,14 @@ resCible = botRef.ressources;
 Object.keys(botRef.unites).forEach(function(uId) {
 const q = botRef.unites[uId];
 const ref = gameState.unitesSol.find(function(x) { return x.id === uId; }) || gameState.vehicules.find(function(x) { return x.id === uId; });
-if (ref && q > 0) defForce.push({ id: ref.id, nom: ref.nom, type: ref.transportCap ? "veh" : "inf", qty: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
+if (ref && q > 0) defForce.push({ id: ref.id, nom: ref.nom, type: ref.transportCap ? "veh" : "inf", qty: q, qtyInitiale: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
 });
 Object.keys(botRef.defenses).forEach(function(dId) {
 const q = botRef.defenses[dId];
 if (dId === "radar" && q > 0) aRadar = true;
 if (dId === "missile") return;
 const ref = gameState.defenses.find(function(x) { return x.id === dId; });
-if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, type: "def", qty: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
+if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, type: "def", qty: q, qtyInitiale: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
 });
 } else {
 const accounts = getAllAccounts();
@@ -327,15 +334,15 @@ resCible = joueurCibleState.ressources;
 const bMur = (joueurCibleState.batimentsMilitaires || []).find(function(b) { return b.id === "muraille"; });
 murailleNiv = bMur ? bMur.niveau : 0;
 (joueurCibleState.unitesSol || []).forEach(function(u) {
-if (u.quantite > 0 && u.id !== "espion") defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, atk: u.attaque, def: u.defence, vit: u.vitesse, cadence: u.cadence, refObj: u });
+if (u.quantite > 0 && u.id !== "espion") defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, qtyInitiale: u.quantite, atk: u.attaque, def: u.defence, vit: u.vitesse, cadence: u.cadence, refObj: u });
 });
 (joueurCibleState.vehicules || []).forEach(function(v) {
-if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, atk: v.attaque, def: v.defence, vit: v.vitesse, cadence: v.cadence, refObj: v });
+if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, qtyInitiale: v.quantite, atk: v.attaque, def: v.defence, vit: v.vitesse, cadence: v.cadence, refObj: v });
 });
 (joueurCibleState.defenses || []).forEach(function(d) {
 if (d.id === "radar" && d.quantite > 0) aRadar = true;
 if (d.id === "missile") return;
-if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, atk: d.attaque, def: d.defence, vit: d.vitesse, cadence: d.cadence, refObj: d });
+if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, qtyInitiale: d.quantite, atk: d.attaque, def: d.defence, vit: d.vitesse, cadence: d.cadence, refObj: d });
 });
 }
 }
@@ -411,13 +418,20 @@ survivantsList.push({ id: a.id, nom: a.nom, categorie: a.categorie, qty: a.qty }
 trajet.unites = survivantsList;
 const defRestants = defForce.reduce(function(sum, x) { return sum + x.qty; }, 0);
 const atkRestants = atkForce.reduce(function(sum, x) { return sum + x.qty; }, 0);
+const pertesUnitesDef = {};
+const pertesDefensesDef = {};
 if (cible.estBot && botRef) {
 defForce.forEach(function(d) {
 if (typeof botRef.unites[d.id] !== "undefined") botRef.unites[d.id] = d.qty;
 if (typeof botRef.defenses[d.id] !== "undefined") botRef.defenses[d.id] = d.qty;
 });
 } else if (joueurCibleState) {
-defForce.forEach(function(d) { if (d.refObj) d.refObj.quantite = d.qty; });
+defForce.forEach(function(d) {
+const detruits = Math.max(0, (d.qtyInitiale || d.qty) - d.qty);
+if (d.type === "def") pertesDefensesDef[d.id] = (pertesDefensesDef[d.id] || 0) + detruits;
+else pertesUnitesDef[d.id] = (pertesUnitesDef[d.id] || 0) + detruits;
+if (d.refObj) d.refObj.quantite = d.qty;
+});
 }
 let butin = { nourriture: 0, eau: 0, metaux: 0, carburant: 0 };
 let resultatFinalTexte = "";
@@ -442,21 +456,53 @@ resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route r
 } else {
 resultatFinalTexte = "🤝 MATCH NUL (Limite des 20 tours atteinte) : Il reste des troupes des deux côtés (Attaquant : " + atkRestants + " | Défenseur : " + defRestants + "). Vos survivants entament le trajet du retour sans butin.";
 }
+// Calcul des Points PvP Attaque & Défense (uniquement contre de vrais joueurs)
+let ptsGagnesAttaquant = 0;
+let ptsGagnesDefenseur = 0;
+if (!cible.estBot && joueurCibleState) {
+defForce.forEach(function(d) {
+const detruits = Math.max(0, (d.qtyInitiale || d.qty) - d.qty);
+ptsGagnesAttaquant += detruits * getValeurCombatUnite(d.id);
+});
+atkForce.forEach(function(a) {
+const detruits = Math.max(0, (a.qtyInitiale || a.qty) - a.qty);
+ptsGagnesDefenseur += detruits * getValeurCombatUnite(a.id);
+});
+if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
+gameState.statsCombat.attaque += ptsGagnesAttaquant;
+if (!joueurCibleState.statsCombat) joueurCibleState.statsCombat = { attaque: 0, defence: 0 };
+joueurCibleState.statsCombat.defence += ptsGagnesDefenseur;
+journalCombat.push("\n🎖️ POINTS MILITAIRES PVP : Attaquant +" + ptsGagnesAttaquant + " pts Attaque | Défenseur +" + ptsGagnesDefenseur + " pts Défense");
+}
 journalCombat.push("\n=== RÉSULTAT FINAL ===");
 journalCombat.push(resultatFinalTexte);
 const texteRapportComplet = journalCombat.join("\n");
 ajouterRapportCourrier("Rapport de combat : " + cible.nom, texteRapportComplet);
 if (!cible.estBot && joueurCibleState) {
-if (!Array.isArray(joueurCibleState.courrier)) joueurCibleState.courrier = [];
-joueurCibleState.courrier.unshift({
-id: "rep_def_" + Date.now(),
+const rapportDefObj = {
+id: "rep_def_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
 categorie: "rapport",
+sousType: "impact_combat",
 expediteur: "Tour de Guet",
-sujet: "Vous avez été attaqué par " + gameState.joueur.pseudo + " !",
+sujet: "🚨 Vous avez été attaqué par " + gameState.joueur.pseudo + " !",
 contenu: texteRapportComplet,
 date: new Date().toLocaleString("fr-FR"),
-lu: false
-});
+lu: false,
+impactData: {
+pays: cible.pays,
+ville: cible.ville,
+quartier: cible.quartier,
+pertesUnites: pertesUnitesDef,
+pertesDefenses: pertesDefensesDef,
+butinPille: butin,
+ptsDefenceGagnes: ptsGagnesDefenseur
+}
+};
+if (!Array.isArray(joueurCibleState.courrier)) joueurCibleState.courrier = [];
+joueurCibleState.courrier.unshift(rapportDefObj);
+if (typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(cible.email, rapportDefObj);
+}
 const accounts = getAllAccounts();
 if (accounts[cible.email]) {
 accounts[cible.email].gameState = joueurCibleState;
@@ -554,7 +600,11 @@ misAtk.quantite -= nbTires;
 let interceptes = 0;
 let touches = 0;
 let logDetails = [];
+let ptsAttaqueMissiles = 0;
+let ptsDefenceMissiles = 0;
+const pertesDefensesMissile = {};
 if (currentTarget.estBot) {
+// Aucun point PvP contre les IA
 const botDefs = currentTarget.botData.defenses;
 for (let m = 1; m <= nbTires; m++) {
 if ((botDefs.missile || 0) > 0) {
@@ -586,8 +636,11 @@ const misDef = (cibleState.defenses || []).find(function(d) { return d.id === "m
 for (let m = 1; m <= nbTires; m++) {
 if (misDef && misDef.quantite > 0) {
 misDef.quantite -= 1;
+pertesDefensesMissile.missile = (pertesDefensesMissile.missile || 0) + 1;
+ptsAttaqueMissiles += getValeurCombatUnite("missile");
 if (Math.random() < 0.5) {
 interceptes++;
+ptsDefenceMissiles += getValeurCombatUnite("missile");
 logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
 } else {
 touches++;
@@ -605,8 +658,43 @@ if (dObj.id === "missile") return;
 while (dObj.quantite > 0 && degatsRestants >= dObj.defence) {
 dObj.quantite -= 1;
 degatsRestants -= dObj.defence;
+pertesDefensesMissile[dObj.id] = (pertesDefensesMissile[dObj.id] || 0) + 1;
+ptsAttaqueMissiles += getValeurCombatUnite(dObj.id);
 }
 });
+}
+if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
+gameState.statsCombat.attaque += ptsAttaqueMissiles;
+if (!cibleState.statsCombat) cibleState.statsCombat = { attaque: 0, defence: 0 };
+cibleState.statsCombat.defence += ptsDefenceMissiles;
+const texteRapportBase = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
+"Interceptés : " + interceptes + " | Impacts au but : " + touches + "\n" +
+"🎖️ Points militaires PvP : Attaquant +" + ptsAttaqueMissiles + " pts Attaque | Défenseur +" + ptsDefenceMissiles + " pts Défense\n\n" +
+logDetails.join("\n");
+const rapportDefMissile = {
+id: "rep_mis_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+categorie: "rapport",
+sousType: "impact_combat",
+expediteur: "Alerte Balistique",
+sujet: "🚀 Frappe de missiles subie de " + gameState.joueur.pseudo + " !",
+contenu: texteRapportBase,
+date: new Date().toLocaleString("fr-FR"),
+lu: false,
+impactData: {
+pays: currentTarget.pays,
+ville: currentTarget.ville,
+quartier: currentTarget.quartier,
+pertesUnites:
+{},
+pertesDefenses: pertesDefensesMissile,
+butinPille: null,
+ptsDefenceGagnes: ptsDefenceMissiles
+}
+};
+if (!Array.isArray(cibleState.courrier)) cibleState.courrier = [];
+cibleState.courrier.unshift(rapportDefMissile);
+if (typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(currentTarget.email, rapportDefMissile);
 }
 const accounts = getAllAccounts();
 if (accounts[currentTarget.email]) {
@@ -622,7 +710,9 @@ cibleState.bande.id,
 }
 }
 const texteRapport = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
-"Interceptés : " + interceptes + " | Impacts au but : " + touches + "\n\n" + logDetails.join("\n");
+"Interceptés : " + interceptes + " | Impacts au but : " + touches +
+(!currentTarget.estBot ? ("\n🎖️ Points militaires PvP gagnés : +" + ptsAttaqueMissiles + " pts Attaque") : "") +
+"\n\n" + logDetails.join("\n");
 ajouterRapportCourrier("Frappe de missiles : " + currentTarget.nom, texteRapport);
 saveCurrentPlayerState();
 renderDefenses();
