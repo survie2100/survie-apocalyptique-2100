@@ -2515,46 +2515,44 @@ else {
 actBtn.textContent = "Expédition / Attaque";
 actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quartier: i, nom: autreJoueur.pseudo, estBot: false, email: autreJoueur.email, state: autreJoueur.state }); };
 }
-tdAction.appendChild(actBtn);
-const btnMsg = document.createElement("button");
-btnMsg.style.marginLeft = "6px";
-btnMsg.style.background = "#d97706";
-btnMsg.textContent = "✉️ Message";
-btnMsg.onclick = function() { ouvrirMessageDirectJoueur(autreJoueur.email, autreJoueur.pseudo); };
-tdAction.appendChild(btnMsg);
-const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
-const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
-const btnAmi = document.createElement("button");
-            const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
-            const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
-            const btnAmi = document.createElement("button");
-            btnAmi.style.marginLeft = "6px";
-            if (estAmi) {
-                btnAmi.disabled = false;
-                btnAmi.textContent = "❌ Retirer ami";
-                btnAmi.style.background = "#7f1d1d";
-                btnAmi.style.color = "#fca5a5";
-                btnAmi.onclick = function() { retirerAmi(autreJoueur.email, autreJoueur.pseudo); };
-            } else if (dejaDemande) {
-                btnAmi.disabled = true;
-                btnAmi.textContent = "⏳ Demande envoyée";
-            } else {
-                btnAmi.textContent = "🤝 Ajouter en ami";
-                btnAmi.style.background = "#0284c7";
-                btnAmi.onclick = function() { envoyerDemandeAmi(autreJoueur.email, autreJoueur.pseudo); };
-            }
-            tdAction.appendChild(btnAmi);
-} else {
-const actBtn = document.createElement("button");
-if (penalite10H) { actBtn.disabled = true; actBtn.textContent = "Bloqué (10h)"; }
-else {
-actBtn.textContent = "Expédition / Attaque";
-actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quartier: i, nom: campsPillards[i].chef, estBot: true, botData: campsPillards[i] }); };
-}
-tdAction.appendChild(actBtn);
-}
-tr.appendChild(tdNum); tr.appendChild(tdIcon); tr.appendChild(tdNom); tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAction);
-tbody.appendChild(tr);
+        tdAction.appendChild(actBtn);
+        const btnMsg = document.createElement("button");
+        btnMsg.style.marginLeft = "6px";
+        btnMsg.style.background = "#d97706";
+        btnMsg.textContent = "✉️ Message";
+        btnMsg.onclick = function() { ouvrirMessageDirectJoueur(autreJoueur.email, autreJoueur.pseudo); };
+        tdAction.appendChild(btnMsg);
+
+        const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
+        const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
+        const btnAmi = document.createElement("button");
+        btnAmi.style.marginLeft = "6px";
+        if (estAmi) {
+            btnAmi.disabled = false;
+            btnAmi.textContent = "❌ Retirer ami";
+            btnAmi.style.background = "#7f1d1d";
+            btnAmi.style.color = "#fca5a5";
+            btnAmi.onclick = function() { retirerAmi(autreJoueur.email, autreJoueur.pseudo); };
+        } else if (dejaDemande) {
+            btnAmi.disabled = true;
+            btnAmi.textContent = "⏳ Demande envoyée";
+        } else {
+            btnAmi.textContent = "🤝 Ajouter en ami";
+            btnAmi.style.background = "#0284c7";
+            btnAmi.onclick = function() { envoyerDemandeAmi(autreJoueur.email, autreJoueur.pseudo); };
+        }
+        tdAction.appendChild(btnAmi);
+    } else {
+        const actBtn = document.createElement("button");
+        if (penalite10H) { actBtn.disabled = true; actBtn.textContent = "Bloqué (10h)"; }
+        else {
+            actBtn.textContent = "Expédition / Attaque";
+            actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quartier: i, nom: campsPillards[i].chef, estBot: true, botData: campsPillards[i] }); };
+        }
+        tdAction.appendChild(actBtn);
+    }
+    tr.appendChild(tdNum); tr.appendChild(tdIcon); tr.appendChild(tdNom); tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAction);
+    tbody.appendChild(tr);
 }
 }
 function renderTout() {
