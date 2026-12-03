@@ -645,8 +645,7 @@ function declarerGuerreBande() {
         alert("Seul le Chef (ou un rang autorisé par le Chef) peut déclarer la guerre !");
         return;
     }
-    const cibleVal = document.getElementById("war-target-
-select").value;
+    const cibleVal = document.getElementById("war-target-select").value;
 const bandes = getAllBandes();
 const coalMoi = getCoalitionIds(b.id, bandes);
 const autresIds = Object.keys(bandes).filter(function(id) { return coalMoi.indexOf(id) === -1; });
