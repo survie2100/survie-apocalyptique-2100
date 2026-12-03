@@ -333,19 +333,19 @@ saveAllBandes(bandes);
 saveCurrentPlayerState();
 renderBandeSection();
 updateUI();
-    if (typeof cloudPosterCourrierDirect === "function") {
-        (cible.membres || new Array()).forEach(function(m) {
-            if (m.email === currentAccountEmail) return;
-            const rObj = (cible.rangs || new Array()).find(function(r) { return r.id === m.rangId; });
-            const roleStr = (m.email === cible.chefEmail) ? "Chef" : (rObj ? rObj.nom : "Membre");
-            cloudPosterCourrierDirect(m.email, {
-                id: "bnd_sync_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
-                sousType: "bande_sync",
-                bandeObj: cible,
-                nouveauRole: roleStr
-            });
-        });
-    }
+if (typeof cloudPosterCourrierDirect === "function") {
+(cible.membres || new Array()).forEach(function(m) {
+if (m.email === currentAccountEmail) return;
+const rObj = (cible.rangs || new Array()).find(function(r) { return r.id === m.rangId; });
+const roleStr = (m.email === cible.chefEmail) ? "Chef" : (rObj ? rObj.nom : "Membre");
+cloudPosterCourrierDirect(m.email, {
+id: "bnd_sync_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+sousType: "bande_sync",
+bandeObj: cible,
+nouveauRole: roleStr
+});
+});
+}
 alert("✅ Paramètres de la Bande validés et enregistrés !");
 }
 function creerNouveauRangBande() {
@@ -895,37 +895,48 @@ bandes[b.id].tchat = bandes[b.id].tchat.slice(bandes[b.id].tchat.length - 50);
 }
 saveAllBandes(bandes);
 }
-    if (typeof cloudPosterCourrierDirect === "function") {
-        const msgChatPayload = {
-            id: msgId,
-            auteur: (activeBandeChatTab === "alliance") ? (gameState.joueur.pseudo + " [" + b.tag + "]") : gameState.joueur.pseudo,
-            rang: perms.rangNom,
-            texte: texte,
-            heure: heureStr
-        };
-        const ciblesBandesIds = (activeBandeChatTab === "alliance") ? getCoalitionIds(b.id, bandes) : [b.id];
-        ciblesBandesIds.forEach(function(bIdDest) {
-            const bObjDest = bandes[bIdDest];
-            if (!bObjDest) return;
-            (bObjDest.membres || new Array()).forEach(function(m) {
-                if (m.email === currentAccountEmail) return;
-                cloudPosterCourrierDirect(m.email, {
-                    id: "bchat_" + msgId + "_" + m.email,
-                    sousType: "bande_chat",
-                    mode: activeBandeChatTab,
-                    bandeId: b.id,
-                    allianceKey: getAllianceChatKey(b.id, bandes),
-                    chatMsg: msgChatPayload
-                });
-            });
-        });
-    }
+if (typeof cloudPosterCourrierDirect === "function") {
+const msgChatPayload = {
+id: msgId,
+auteur: (activeBandeChatTab === "alliance") ? (gameState.joueur.pseudo + " [" + b.tag + "]") : gameState.joueur.pseudo,
+rang: perms.rangNom,
+texte: texte,
+heure: heureStr
+};
+const ciblesBandesIds = (activeBandeChatTab === "alliance") ? getCoalitionIds(b.id, bandes) : [b.id];
+ciblesBandesIds.forEach(function(bIdDest) {
+const bObjDest = bandes[bIdDest];
+if (!bObjDest) return;
+(bObjDest.membres || new Array()).forEach(function(m) {
+if (m.email === currentAccountEmail) return;
+cloudPosterCourrierDirect(m.email, {
+id: "bchat_" + msgId + "_" + m.email,
+sousType: "bande_chat",
+mode: activeBandeChatTab,
+bandeId: b.id,
+allianceKey: getAllianceChatKey(b.id, bandes),
+chatMsg: msgChatPayload
+});
+});
+});
+}
 inp.value = "";
 renderBandeSection();
 }
 function renderBandeSection() {
 const root = document.getElementById("bande-dynamic-root");
 if (!root) return;
+const activeId = document.activeElement ? document.activeElement.id : null;
+const draftDescEl = document.getElementById("bande-edit-desc");
+const draftDescVal = draftDescEl ? draftDescEl.value : null;
+const draftChatEl = document.getElementById("bande-chat-input");
+const draftChatVal = draftChatEl ? draftChatEl.value : null;
+const draftRankEl = document.getElementById("new-rank-name");
+const draftRankVal = draftRankEl ? draftRankEl.value : null;
+const draftMassSuj = document.getElementById("bande-mass-subject");
+const draftMassSujVal = draftMassSuj ? draftMassSuj.value : null;
+const draftMassBody = document.getElementById("bande-mass-body");
+const draftMassBodyVal = draftMassBody ? draftMassBody.value : null;
 root.innerHTML = "";
 function mk(tag, styleStr, textVal) {
 const el = document.createElement(tag);
@@ -1031,7 +1042,8 @@ const alliesIds = coalMoi.filter(function(id) { return id !== maBande.id; });
 const nonAlliesIds = Object.keys(toutesBandes).filter(function(id) { return coalMoi.indexOf(id) === -1; });
 const header = mk("div", ""); header.className = "section-header";
 const leftH = mk("div", "display:flex;align-items:center;gap:14px;");
-const blasonWrap = mk("div", ""); blasonWrap.innerHTML = genererBlasonSVG(maBande.blason, 72);
+const blasonWrap = mk("div", ""); blasonWrap.innerHTML = genererBlasonSVG(maBande
+.blason, 72);
 const titleWrap = mk("div", "");
 titleWrap.appendChild(mk("h2", "", maBande.nom + " [" + maBande.tag + "]"));
 titleWrap.appendChild(mk("p", "", "Votre rang : " + perms.rangNom + " | Taxe interne : 5 % fixe"));
@@ -1277,4 +1289,27 @@ chatCard.appendChild(mk("p", "color:#f87171;font-size:0.85rem;margin-top:6px;", 
 }
 root.appendChild(chatCard);
 msgListDiv.scrollTop = msgListDiv.scrollHeight;
+if (draftDescVal !== null && document.getElementById("bande-edit-desc")) {
+document.getElementById("bande-edit-desc").value = draftDescVal;
+}
+if (draftChatVal !== null && document.getElementById("bande-chat-input")) {
+document.getElementById("bande-chat-input").value = draftChatVal;
+}
+if (draftRankVal !== null && document.getElementById("new-rank-name")) {
+document.getElementById("new-rank-name").value = draftRankVal;
+}
+if (draftMassSujVal !== null && document.getElementById("bande-mass-subject")) {
+document.getElementById("bande-mass-subject").value = draftMassSujVal;
+}
+if (draftMassBodyVal !== null && document.getElementById("bande-mass-body")) {
+document.getElementById("bande-mass-body").value = draftMassBodyVal;
+}
+if (activeId && document.getElementById(activeId)) {
+const elFocus = document.getElementById(activeId);
+elFocus.focus();
+if (typeof elFocus.setSelectionRange === "function" && elFocus.value) {
+const len = elFocus.value.length;
+elFocus.setSelectionRange(len, len);
+}
+}
 }
