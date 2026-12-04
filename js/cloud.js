@@ -284,7 +284,7 @@ const pubId = row.cle.substring(7);
 const prof = row.valeur;
 if (!prof || !prof.pseudo) return;
 const monPubId = monEmail ? getPublicIdPourEmail(monEmail) : "";
-if (pubId !== monPubId) {
+if (pubId !== monPubId && (!gameState || !gameState.joueur || prof.pseudo !== gameState.joueur.pseudo)) {
 const fakeKey = "public_" + pubId;
 const fakeAcc = {
 personnageCree: true,
