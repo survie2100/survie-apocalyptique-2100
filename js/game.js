@@ -1182,6 +1182,10 @@ function updateUI() {
     const totalCiv = ctx.batimentsCivils.reduce(function(sum, b) { return sum + b.niveau; }, 0);
     const totalMil = ctx.batimentsMilitaires.reduce(function(sum, b) { return sum + b.niveau; }, 0);
     document.getElementById("camp-level").textContent = totalCiv + totalMil;
+        const btnAdminPanel = document.getElementById("btn-admin-panel");
+    if (btnAdminPanel) {
+        btnAdminPanel.style.display = estCompteAdminPerso() ? "inline-block" : "none";
+    }
 }
 
 const tauxMarcheBase = { eau: 1, nourriture: 1, metaux: 3, carburant: 5, metauxRares: 7 };
@@ -2719,5 +2723,210 @@ initEuropeSelectors();
 renderTout();
 const savedActiveUser = localStorage.getItem("survie2100_active_user");
 if (savedActiveUser && getAllAccounts()[savedActiveUser]) {
-ouvrirSessionJoueur(savedActiveUser);
+    ouvrirSessionJoueur(savedActiveUser);
+}
+
+// ============================================================================
+// PANEL D'ADMINISTRATION PRIVÉ (RÉSERVÉ À joakim.bosmans@gmail.com)
+// ============================================================================
+const ADMIN_EMAILS_AUTORISES = ["joakim.bosmans@gmail.com"];
+
+function estCompteAdminPerso() {
+    if (!currentAccountEmail) return false;
+    return ADMIN_EMAILS_AUTORISES.indexOf(currentAccountEmail.trim().toLowerCase()) !== -1;
+}
+
+function ouvrirPanelAdmin() {
+    if (!estCompteAdminPerso()) {
+        alert("Accès refusé.");
+        return;
+    }
+
+    let modal = document.getElementById("admin-super-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "admin-super-modal";
+        modal.className = "modal-overlay";
+        modal.style.zIndex = "10000";
+        document.body.appendChild(modal);
+    }
+
+    const accounts = getAllAccounts();
+    const emails = Object.keys(accounts).filter(function(em) { return accounts[em] && accounts[em].gameState; });
+
+    const optionsJoueurs = ['<option value="ALL">🌍 TOUS LES JOUEURS INSCRITS (' + emails.length + ')</option>'];
+    emails.forEach(function(em) {
+        const j = accounts[em].gameState.joueur || {};
+        optionsJoueurs.push('<option value="' + em + '">' + (j.pseudo || em) + ' (' + em + ') — ' + (j.pays || "?") + '</option>');
+    });
+
+    const lignesTableau = emails.map(function(em) {
+        const st = accounts[em].gameState;
+        const j = st.joueur || {};
+        const r = st.ressources || {};
+        const statut = (typeof getStatutActiviteJoueur === "function") ? getStatutActiviteJoueur(st).texte : "-";
+        return '<tr style="border-bottom:1px solid #44403c;">' +
+            '<td style="padding:6px;"><strong>' + (j.pseudo || "Sans pseudo") + '</strong><br><small style="color:#a8a29e;">' + em + '</small></td>' +
+            '<td style="padding:6px;">' + (j.pays || "-") + ' (' + (j.ville || "-") + ' #' + (j.quartier || "-") + ')</td>' +
+            '<td style="padding:6px;font-size:0.82rem;">🥖' + Math.floor(r.nourriture || 0) + ' | 💧' + Math.floor(r.eau || 0) + ' | ⚙️' + Math.floor(r.metaux || 0) + ' | 💎' + Math.floor(r.metauxRares || 0) + ' | ⛽' + Math.floor(r.carburant || 0) + '</td>' +
+            '<td style="padding:6px;">' + statut + '</td>' +
+            '</tr>';
+    }).join("");
+
+    modal.innerHTML =
+        '<div class="modal-box modal-wide" style="max-width:860px;max-height:90vh;overflow-y:auto;border:2px solid #a855f7;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
+                '<h2 style="color:#c084fc;margin:0;">🛠️ Tableau de Bord Administrateur — Europe 2100</h2>' +
+                '<button type="button" onclick="fermerPanelAdmin()" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:bold;">Fermer ✖</button>' +
+            '</div>' +
+
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">' +
+                // COLONNE 1 : COURRIER ADMIN
+                '<div class="logistics-summary" style="border-color:#a855f7;">' +
+                    '<h3 style="color:#c084fc;margin-top:0;">📨 Envoyer un Courrier Admin</h3>' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Destinataire(s) :</label>' +
+                    '<select id="adm-mail-target" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
+                        optionsJoueurs.join("") +
+                    '</select>' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Sujet :</label>' +
+                    '<input type="text" id="adm-mail-subject" value="📢 Mise à jour Bêta : Merci pour vos premiers retours !" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Message :</label>' +
+                    '<textarea id="adm-mail-body" rows="6" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:10px;">' +
+                        'Bonjour à tous les survivants,\n\n' +
+                        'Merci d\'être présents pour tester cette version Bêta de Survie Apocalyptique : Europe 2100 !\n\n' +
+                        'Grâce à vos premiers retours, deux nouveautés sont en ligne :\n' +
+                        '• Le gain par heure (+X/h) s\'affiche directement à côté de chaque ressource en haut de l\'écran.\n' +
+                        '• Un compte à rebours avec l\'heure précise de fin s\'affiche directement sur les cartes de bâtiments et recherches en cours.\n\n' +
+                        'Continuez à me faire vos retours (bugs, ressentis, questions, envies, idées) par Facebook, SMS ou par e-mail à casualgamerbelge@gmail.com !\n\n' +
+                        'Bon jeu à tous,\nLe créateur du jeu' +
+                    '</textarea>' +
+                    '<button type="button" onclick="executerEnvoiCourrierAdmin()" style="width:100%;padding:9px;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🚀 Envoyer le courrier Admin</button>' +
+                '</div>' +
+
+                // COLONNE 2 : ENVOI DE RESSOURCES
+                '<div class="logistics-summary" style="border-color:#22c55e;">' +
+                    '<h3 style="color:#4ade80;margin-top:0;">🎁 Envoyer des Ressources</h3>' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Bénéficiaire(s) :</label>' +
+                    '<select id="adm-res-target" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
+                        optionsJoueurs.join("") +
+                    '</select>' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Ressource à créditer :</label>' +
+                    '<select id="adm-res-type" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
+                        '<option value="metaux">⚙️ Métaux</option>' +
+                        '<option value="metauxRares">💎 Métaux rares</option>' +
+                        '<option value="nourriture">🥖 Nourriture</option>' +
+                        '<option value="eau">💧 Eau</option>' +
+                        '<option value="carburant">⛽ Carburant</option>' +
+                    '</select>' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Quantité à envoyer :</label>' +
+                    '<input type="number" id="adm-res-qty" value="500" min="1" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
+                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Motif (affiché dans le courrier du joueur) :</label>' +
+                    '<input type="text" id="adm-res-motif" value="Cadeau / Compensation Bêta de l\'administrateur" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:10px;">' +
+                    '<button type="button" onclick="executerEnvoiRessourcesAdmin()" style="width:100%;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">📦 Créditer les ressources</button>' +
+                '</div>' +
+            '</div>' +
+
+            // TABLEAU DES JOUEURS INSCRITS
+            '<div class="logistics-summary">' +
+                '<h3 style="color:#fbbf24;margin-top:0;">👥 Survivants inscrits (' + emails.length + ')</h3>' +
+                '<div style="max-height:220px;overflow-y:auto;">' +
+                    '<table class="galaxy-table" style="width:100%;font-size:0.85rem;">' +
+                        '<thead><tr><th>Joueur</th><th>Quartier Principal</th><th>Stocks</th><th>Statut</th></tr></thead>' +
+                        '<tbody>' + lignesTableau + '</tbody>' +
+                    '</table>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+    modal.classList.remove("hidden");
+}
+
+function fermerPanelAdmin() {
+    const modal = document.getElementById("admin-super-modal");
+    if (modal) modal.classList.add("hidden");
+}
+
+async function executerEnvoiCourrierAdmin() {
+    if (!estCompteAdminPerso()) return;
+    const target = document.getElementById("adm-mail-target").value;
+    const sujet = (document.getElementById("adm-mail-subject").value || "").trim();
+    const contenu = (document.getElementById("adm-mail-body").value || "").trim();
+    if (!sujet || !contenu) { alert("Remplissez le sujet et le message !"); return; }
+
+    const accounts = getAllAccounts();
+    const cibles = (target === "ALL") ? Object.keys(accounts) : [target];
+    const baseId = "adm_mail_" + Date.now();
+    let nb = 0;
+
+    for (let i = 0; i < cibles.length; i++) {
+        const em = cibles[i];
+        if (!accounts[em] || !accounts[em].gameState) continue;
+        const msgObj = {
+            id: baseId + "_" + em,
+            categorie: "joueur",
+            sousType: "message",
+            expediteur: "Commandement Europe 2100 (Admin)",
+            expediteurEmail: currentAccountEmail,
+            sujet: sujet,
+            contenu: contenu,
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false
+        };
+        if (em === currentAccountEmail) {
+            if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
+            gameState.courrier.unshift(msgObj);
+        }
+        if (typeof cloudPosterCourrierDirect === "function") {
+await cloudPosterCourrierDirect(em, msgObj);
+}
+nb++;
+}
+saveCurrentPlayerState();
+renderCourrier();
+updateUI();
+alert("✅ Courrier Admin envoyé à " + nb + " joueur(s) !");
+}
+async function executerEnvoiRessourcesAdmin() {
+if (!estCompteAdminPerso()) return;
+const target = document.getElementById("adm-res-target").value;
+const resKey = document.getElementById("adm-res-type").value;
+const qty = Math.max(1, Math.floor(Number(document.getElementById("adm-res-qty").value) || 0));
+const motif = (document.getElementById("adm-res-motif").value || "").trim() || "Don de l'administrateur";
+if (qty <= 0) { alert("Quantité invalide !"); return; }
+const nomsRes = { metaux: "Métaux", metauxRares: "Métaux rares", nourriture: "Nourriture", eau: "Eau", carburant: "Carburant" };
+const accounts = getAllAccounts();
+const cibles = (target === "ALL") ? Object.keys(accounts) : [target];
+const baseId = "adm_gift_" + Date.now();
+let nb = 0;
+for (let i = 0; i < cibles.length; i++) {
+const em = cibles[i];
+if (!accounts[em] || !accounts[em].gameState) continue;
+if (em === currentAccountEmail) {
+gameState.ressources[resKey] = (gameState.ressources[resKey] || 0) + qty;
+}
+const msgGift = {
+id: baseId + "_" + em,
+categorie: "joueur",
+sousType: "admin_gift",
+giftData: { resKey: resKey, qty: qty },
+expediteur: "Commandement Europe 2100 (Admin)",
+expediteurEmail: currentAccountEmail,
+sujet: "🎁 Ravitaillement Admin : +" + qty + " " + nomsRes[resKey],
+contenu: "Vous avez reçu +" + qty + " " + nomsRes[resKey] + " sur votre QG Principal !\n\nMotif : " + motif,
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+};
+if (em === currentAccountEmail) {
+if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
+gameState.courrier.unshift(msgGift);
+} else if (typeof cloudPosterCourrierDirect === "function") {
+await cloudPosterCourrierDirect(em, msgGift);
+}
+nb++;
+}
+saveCurrentPlayerState();
+updateUI();
+renderCourrier();
+ouvrirPanelAdmin();
+alert("✅ +" + qty + " " + nomsRes[resKey] + " envoyé(s) à " + nb + " joueur(s) !");
 }

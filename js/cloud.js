@@ -243,6 +243,11 @@ accountsObj[monEmail].gameState.demandesAmisEnvoyees = gameState.demandesAmisEnv
 if (mDist.sousType === "impact_combat") {
 appliquerImpactCombatSubi(mDist);
 }
+if (mDist.sousType === "admin_gift" && mDist.giftData && gameState && gameState.ressources) {
+    const rk = mDist.giftData.resKey;
+    const q = Number(mDist.giftData.qty) || 0;
+    if (rk && q > 0) gameState.ressources[rk] = (gameState.ressources[rk] || 0) + q;
+}
 gameState.courrier.unshift(mDist);
 if (accountsObj[monEmail] && accountsObj[monEmail].gameState) {
 accountsObj[monEmail].gameState = gameState;

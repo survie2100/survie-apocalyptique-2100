@@ -357,14 +357,16 @@ el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée un
         el("div", { className: "res-box" }, ["Énergie : ", el("span", { id: "res-energie", text: "0 / 50" })]),
         el("div", { className: "res-box" }, ["Civils : ", el("span", { id: "res-cap-civile", text: "0 / 20" })]),
         el("div", { className: "res-box" }, ["Cap. Militaire : ", el("span", { id: "res-cap-militaire", text: "0 / 30" })]),
-                el("div", { className: "audio-controls" }, [
+            el("div", { className: "audio-controls" }, [
             el("audio", { id: "bg-music", loop: "true", src: "assets/audio/ambiance.mp3" }),
+            el("button", { id: "btn-admin-panel", style: "display:none;background:#7c3aed;color:#fff;border:1px solid #c4b5fd;font-weight:bold;", text: "🛠️ Panel Admin", onclick: function() { ouvrirPanelAdmin(); } }),
             el("button", { id: "btn-music", text: "Musique OFF", onclick: function() { toggleMusic(); } }),
             el("button", { id: "btn-test-res", text: "+Test Res", onclick: function() { handleAdminAddTestResources(); } }),
             el("button", { id: "btn-finish-timers", text: "⚡ Finir Timers", onclick: function() { handleAdminFinishTimers(); } }),
             el("button", { id: "btn-reset-admin", text: "🔄 Reset Monde", onclick: function() { handleAdminResetWorld(); } }),
             el("button", { id: "btn-logout", text: "Quitter", onclick: function() { handleLogout(); } })
         ])
+
 ]);
 // 7. MENU LATÉRAL
 function navBtn(secId, label, active, customId) {
