@@ -221,8 +221,9 @@ function getClassementComplet() {
     Object.keys(accounts).forEach(function(email) {
         const acc = accounts[email];
                 if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
-        const st = (email === currentAccountEmail) ? gameState : acc.gameState;
-        const pts = calculerPointsJoueurOgame(st);
+                const monMail = (currentAccountEmail || "").trim().toLowerCase();
+        const st = (email.trim().toLowerCase() === monMail) ? gameState : acc.gameState;
+        const pts = st.pointsOgamePrecalc || calculerPointsJoueurOgame(st);
         const sc = st.statsCombat || { attaque: 0, defence: 0 };
         joueurs.push({
             email: email,

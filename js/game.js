@@ -80,8 +80,8 @@ function onPaysChange() {
     const selVille = document.getElementById("select-ville");
     if (!selPays || !selVille || typeof europeData === "undefined") return;
     const pays = selPays.value;
-    const villes = europeData[pays] || [];
-    const villeCourante = (gameState.joueur && gameState.joueur.pays === pays) ? gameState.joueur.ville : (villes[0] || "");
+    const villes = europeData[pays] || new Array();
+    const villeCourante = (gameState.joueur && gameState.joueur.pays === pays) ? gameState.joueur.ville : (villes.at(0) || "");
     selVille.innerHTML = "";
     villes.forEach(function(v) {
         const opt = document.createElement("option");
@@ -90,6 +90,9 @@ function onPaysChange() {
         if (v === villeCourante) opt.selected = true;
         selVille.appendChild(opt);
     });
+    if (typeof chargerOccupantsVilleCloud === "function") {
+        chargerOccupantsVilleCloud(pays, selVille.value);
+    }
     updateMap();
 }
 
@@ -102,25 +105,43 @@ function updateMap() {
     const pays = selPays.value;
     const ville = selVille.value;
     const pillards = getPillardsPourVille(pays, ville);
-    const accounts = getAllAccounts();
     const monMail = (currentAccountEmail || "").trim().toLowerCase();
+    const cleVille = "carte_" + pays + "_" + ville;
+    const mapCloudVille = (typeof cloudCarteVilleCache !== "undefined" && cloudCarteVilleCache[cleVille]) ? cloudCarteVilleCache[cleVille] : new Object();
 
-    const occupantsJoueurs = {};
-    Object.keys(accounts).forEach(function(email) {
-        const acc = accounts[email];
-        if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
-        const st = acc.gameState;
-        const mailNorm = email.trim().toLowerCase();
-        if (st.joueur.pays === pays && st.joueur.ville === ville) {
-            const qNum = Number(st.joueur.quartier);
-            occupantsJoueurs[qNum] = { email: mailNorm, st: st, estColonie: false, nomCamp: st.joueur.nomCamp || "Campement" };
+    const occupantsJoueurs = new Object();
+    Object.keys(mapCloudVille).forEach(function(qKey) {
+        const ent = mapCloudVille[qKey];
+        if (!ent || !ent.pseudo) return;
+        const qNum = Number(ent.quartier || qKey);
+        occupantsJoueurs[qNum] = {
+            email: (ent.email || "").trim().toLowerCase(),
+            pseudo: ent.pseudo,
+            estColonie: Boolean(ent.estColonie),
+            nomCamp: ent.nomCamp || "Campement",
+            bande: ent.bande || null
+        };
+    });
+
+    if (gameState && gameState.joueur && gameState.joueur.pays === pays && gameState.joueur.ville === ville) {
+        occupantsJoueurs[Number(gameState.joueur.quartier)] = {
+            email: monMail,
+            pseudo: gameState.joueur.pseudo,
+            estColonie: false,
+            nomCamp: gameState.joueur.nomCamp || "Campement",
+            bande: gameState.bande || null
+        };
+    }
+    (gameState.colonies || new Array()).forEach(function(col) {
+        if (col.pays === pays && col.ville === ville) {
+            occupantsJoueurs[Number(col.quartier)] = {
+                email: monMail,
+                pseudo: gameState.joueur.pseudo,
+                estColonie: true,
+                nomCamp: col.nom || "Colonie",
+                bande: gameState.bande || null
+            };
         }
-        (st.colonies || []).forEach(function(col) {
-            if (col.pays === pays && col.ville === ville) {
-                const qCol = Number(col.quartier);
-                occupantsJoueurs[qCol] = { email: mailNorm, st: st, estColonie: true, nomCamp: col.nom || "Colonie" };
-            }
-        });
     });
 
     tbody.innerHTML = "";
@@ -142,8 +163,8 @@ function updateMap() {
             tdEtat.textContent = estMoi ? "Votre zone" : "Occupé";
             tdEtat.style.color = estMoi ? "#4ade80" : "#fbbf24";
             tdCamp.textContent = occJ.nomCamp;
-            tdJoueur.textContent = occJ.st.joueur.pseudo;
-            tdBande.textContent = occJ.st.bande ? ("[" + occJ.st.bande.tag + "] " + occJ.st.bande.nom) : "—";
+            tdJoueur.textContent = occJ.pseudo;
+            tdBande.textContent = occJ.bande ? ("[" + occJ.bande.tag + "] " + occJ.bande.nom) : "—";
 
             if (!estMoi) {
                 const btnAtk = document.createElement("button");
@@ -153,19 +174,18 @@ function updateMap() {
                         ouvrirCombatModal({
                             type: "joueur",
                             estBot: false,
-                            nom: occJ.st.joueur.pseudo,
+                            nom: occJ.pseudo,
                             email: occJ.email,
-                            pseudo: occJ.st.joueur.pseudo,
+                            pseudo: occJ.pseudo,
                             pays: pays,
                             ville: ville,
-                            quartier: q,
-                            state: occJ.st
+                            quartier: q
                         });
                     }
                 };
                 const btnMsg = document.createElement("button");
                 btnMsg.textContent = "✉️ Message";
-                btnMsg.onclick = function() { ouvrirMessageDirectJoueur(occJ.email, occJ.st.joueur.pseudo); };
+                btnMsg.onclick = function() { ouvrirMessageDirectJoueur(occJ.email, occJ.pseudo); };
                 tdAct.appendChild(btnAtk);
                 tdAct.appendChild(btnMsg);
             }
@@ -213,7 +233,7 @@ function updateMap() {
         }
         tr.appendChild(tdQ); tr.appendChild(tdEtat); tr.appendChild(tdCamp);
         tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAct);
-                tbody.appendChild(tr);
+        tbody.appendChild(tr);
     }
 }
 
