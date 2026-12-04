@@ -7,6 +7,19 @@ function estAdminAutorise(email) {
     return m === "test_dev@survie2100.local" || m === "casualgamerbelge@gmail.com" || m === "joakim.bosmans@gmail.com";
 }
 
+async function hasherMotDePasseSHA256(texte) {
+    if (!texte) return "";
+    try {
+        const enc = new TextEncoder().encode("survie2100_salt_" + texte);
+        const buf = await crypto.subtle.digest("SHA-256", enc);
+        return Array.from(new Uint8Array(buf)).map(function(b) {
+            return b.toString(16).padStart(2, "0");
+        }).join("");
+    } catch (e) {
+        return "h_" + btoa(unescape(encodeURIComponent(texte)));
+    }
+}
+
 function switchAuthTab(tab) {
     document.getElementById("tab-login").classList.toggle("active", tab === "login");
     document.getElementById("tab-register").classList.toggle("active", tab === "register");
@@ -28,8 +41,9 @@ function saveCurrentPlayerState() {
     const mailNorm = currentAccountEmail.trim().toLowerCase();
     const accounts = getAllAccounts();
     if (!accounts[mailNorm]) {
-        accounts[mailNorm] = { password: null, provider: "cloud", personnageCree: false, gameState: gameState };
+        accounts[mailNorm] = { passwordHash: null, provider: "cloud", personnageCree: false, gameState: gameState };
     } else {
+        delete accounts[mailNorm].password;
         accounts[mailNorm].gameState = gameState;
     }
     if (gameState && gameState.joueur && gameState.joueur.pseudo && gameState.joueur.pseudo !== "Survivant_01") {
@@ -52,6 +66,7 @@ async function recupererCompteDepuisCloud(email) {
         const rows = await res.json();
         const firstRow = rows.at(0);
         if (firstRow && firstRow.valeur && firstRow.valeur.gameState) {
+            delete firstRow.valeur.password;
             return firstRow.valeur;
         }
     } catch (e) {}
@@ -76,9 +91,10 @@ async function handleRegister() {
         switchAuthTab("login");
         return;
     }
+    const passHash = await hasherMotDePasseSHA256(pass);
     const nouvelEtat = createDefaultGameState();
     nouvelEtat.protectionFinTimestamp = Date.now() + (3 * 24 * 3600 * 1000);
-    accounts[email] = { password: pass, provider: "email", personnageCree: false, gameState: nouvelEtat };
+    accounts[email] = { passwordHash: passHash, provider: "email", personnageCree: false, gameState: nouvelEtat };
     saveAllAccounts(accounts);
     ouvrirSessionJoueur(email);
 }
@@ -99,12 +115,41 @@ async function handleLogin() {
         }
     }
 
-    if (!compte || (compte.provider === "email" && compte.password !== pass)) {
+    if (!compte) {
         alert("Adresse e-mail ou mot de passe incorrect !");
         return;
     }
+
+    const passHash = await hasherMotDePasseSHA256(pass);
+
+    if (compte.provider === "email") {
+        if (compte.passwordHash) {
+            if (compte.passwordHash !== passHash) {
+                alert("Adresse e-mail ou mot de passe incorrect !");
+                return;
+            }
+        } else if (compte.password) {
+            if (compte.password !== pass) {
+                alert("Adresse e-mail ou mot de passe incorrect !");
+                return;
+            }
+            compte.passwordHash = passHash;
+            delete compte.password;
+            accounts[email] = compte;
+            saveAllAccounts(accounts);
+        } else {
+            if (pass.length < 6) {
+                alert("Veuillez entrer un nouveau mot de passe (6 caractères minimum) pour sécuriser votre compte.");
+                return;
+            }
+            compte.passwordHash = passHash;
+            accounts[email] = compte;
+            saveAllAccounts(accounts);
+        }
+    }
+
     if (chkRem && chkRem.checked) {
-        localStorage.setItem("survie2100_remember_creds", JSON.stringify({ email: email, pass: pass }));
+        localStorage.setItem("survie2100_remember_creds", JSON.stringify({ email: email }));
     } else {
         localStorage.removeItem("survie2100_remember_creds");
     }
@@ -126,7 +171,7 @@ async function handleGoogleAuth() {
         } else if (!accounts[emailClean]) {
             const nouvelEtat = createDefaultGameState();
             nouvelEtat.protectionFinTimestamp = Date.now() + (3 * 24 * 3600 * 1000);
-            accounts[emailClean] = { password: null, provider: "google", personnageCree: false, gameState: nouvelEtat };
+            accounts[emailClean] = { passwordHash: null, provider: "google", personnageCree: false, gameState: nouvelEtat };
             saveAllAccounts(accounts);
         }
     }
@@ -140,7 +185,7 @@ function handleDevQuickLogin() {
         const etatTest = createDefaultGameState();
         etatTest.joueur.pseudo = "Testeur_Dev";
         accounts[devEmail] = {
-            password: null,
+            passwordHash: null,
             provider: "dev",
             personnageCree: true,
             gameState: etatTest
@@ -190,37 +235,33 @@ function ouvrirSessionJoueur(email) {
             return m && gameState.courrierSupprimesIds.indexOf(String(m.id)) === -1;
         });
         if (!Array.isArray(gameState.amis)) gameState.amis = new Array();
-        if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = new Array();
-        if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
-        if (!gameState.filesProduction) gameState.filesProduction = { batiments: new Array(), recherche: null, armee: null, defense: null };
-        if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = new Array();
-
-        const bQg = (gameState.batimentsCivils || new Array()).find(function(b) { return b.id === "qg"; });
-        if (bQg) bQg.coutEnergie = 0;
-
-        def.recherches.forEach(function(rDef) {
-            const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
-            if (!existante) {
-                gameState.recherches.unshift(rDef);
-            } else {
-                existante.image = rDef.image;
-                existante.effetTexte = rDef.effetTexte;
-            }
-        });
-
-        if (typeof rattraperTempsHorsLigne === "function") {
-            rattraperTempsHorsLigne();
-        }
-        saveCurrentPlayerState();
-
-        document.getElementById("creation-modal").classList.add("hidden");
-        appliquerProfilJoueurUI();
-        renderTout();
-    } else {
-        recupererCompteDepuisCloud(emailNorm).then(function(compteCloud) {
-            if (compteCloud && compteCloud.gameState && compteCloud.gameState.joueur && compteCloud.gameState.joueur.pseudo && compteCloud.gameState.joueur.pseudo !== "Survivant_01") {
-                compteCloud.personnageCree = true;
-                const allAcc = getAllAccounts();
+if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = new Array();
+if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
+if (!gameState.filesProduction) gameState.filesProduction = { batiments: new Array(), recherche: null, armee: null, defense: null };
+if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = new Array();
+const bQg = (gameState.batimentsCivils || new Array()).find(function(b) { return b.id === "qg"; });
+if (bQg) bQg.coutEnergie = 0;
+def.recherches.forEach(function(rDef) {
+const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
+if (!existante) {
+gameState.recherches.unshift(rDef);
+} else {
+existante.image = rDef.image;
+existante.effetTexte = rDef.effetTexte;
+}
+});
+if (typeof rattraperTempsHorsLigne === "function") {
+rattraperTempsHorsLigne();
+}
+saveCurrentPlayerState();
+document.getElementById("creation-modal").classList.add("hidden");
+appliquerProfilJoueurUI();
+renderTout();
+} else {
+recupererCompteDepuisCloud(emailNorm).then(function(compteCloud) {
+if (compteCloud && compteCloud.gameState && compteCloud.gameState.joueur && compteCloud.gameState.joueur.pseudo && compteCloud.gameState.joueur.pseudo !== "Survivant_01") {
+compteCloud.personnageCree = true;
+const allAcc = getAllAccounts();
 allAcc[emailNorm] = compteCloud;
 saveAllAccounts(allAcc);
 ouvrirSessionJoueur(emailNorm);
