@@ -1693,84 +1693,87 @@ renderCourrier();
 updateUI();
 }
 function renderCourrier() {
-const pRap = document.getElementById("mpanel-rapports");
-const pJou = document.getElementById("mpanel-joueurs");
-if (!pRap || !pJou) return;
-pRap.innerHTML = "";
-pJou.innerHTML = "";
-const liste = gameState.courrier || [];
-const rapports = liste.filter(function(m) { return m.categorie !== "joueur"; });
-const msgsJoueurs = liste.filter(function(m) { return m.categorie === "joueur"; });
-if (rapports.length === 0) {
-pRap.innerHTML = "Aucun rapport de combat, espionnage ou convoi pour le moment.";
-} else {
-rapports.forEach(function(m) {
-const card = document.createElement("div");
-card.className = "logistics-summary";
-card.style.marginBottom = "10px";
-card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
-const sujetTxt = m.sujet || m.titre || "Rapport";
-card.innerHTML = "" + sujetTxt + " (" + (m.date || "") + ")" + (m.contenu || "") + "";
-card.onclick = function() { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; };
-pRap.appendChild(card);
-});
-}
-if (msgsJoueurs.length === 0) {
-pJou.innerHTML = "Aucun message de survivant.";
-} else {
-msgsJoueurs.forEach(function(m) {
-const card = document.createElement("div");
-card.className = "logistics-summary";
-card.style.marginBottom = "10px";
-card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
-const expTxt = m.expediteur || m.fromPseudo || "Survivant";
-const sujetTxt = m.sujet || m.titre || "Message";
-let extraHtml = "";
-if (m.troc) {
-extraHtml += "Proposition : Vous recevez " + m.troc.giveQty + " " + nomsRessourcesMarche[m.troc.giveRes] + " contre " + m.troc.wantQty + " " + nomsRessourcesMarche[m.troc.wantRes] + " (" + m.troc.statut + ")";
-}
-if (m.inviteBande) {
-extraHtml += "Invitation Bande : " + m.inviteBande.nom + " [" + m.inviteBande.tag + "] (" + m.inviteBande.statut + ")";
-}
-card.innerHTML = "De : " + expTxt + " — " + sujetTxt + " (" + (m.date || "") + ")" + (m.contenu || "") + "" + extraHtml;
-card.onclick = function() { if (!m.lu) { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; } };
-if (m.troc && m.troc.statut === "en_attente") {
-const btnAcc = document.createElement("button");
-btnAcc.textContent = "✅ Accepter l'échange";
-btnAcc.style.marginTop = "6px";
-btnAcc.onclick = function(e) { e.stopPropagation(); accepterTrocMessage(m.id); };
-card.appendChild(btnAcc);
-}
-if (m.inviteBande && m.inviteBande.statut === "en_attente") {
-const btnInv = document.createElement("button");
-btnInv.textContent = "🛡️ Rejoindre la Bande";
-btnInv.style.marginTop = "6px";
-btnInv.onclick = function(e) { e.stopPropagation(); accepterInvitationBandeMessage(m.id); };
-card.appendChild(btnInv);
-}
-if (m.sousType === "alliance_bande" && m.statutAction === "en_attente" && typeof repondreDemandeAllianceBande === "function") {
-const rowAl = document.createElement("div");
-rowAl.style.cssText = "display:flex;gap:8px;margin-top:6px;";
-const bOk = document.createElement("button"); bOk.textContent = "🤝 Signer l'Alliance";
-bOk.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, true); };
-const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
-bNo.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, false); };
-rowAl.appendChild(bOk); rowAl.appendChild(bNo);
-card.appendChild(rowAl);
-}
-if (m.sousType === "paix_bande" && m.statutAction === "en_attente" && typeof repondreDemandePaixBande === "function") {
-const rowPx = document.createElement("div");
-rowPx.style.cssText = "display:flex;gap:8px;margin-top:6px;";
-const bOk = document.createElement("button"); bOk.textContent = "🕊️ Accepter la Paix";
-bOk.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, true); };
-const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
-bNo.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, false); };
-rowPx.appendChild(bOk); rowPx.appendChild(bNo);
-card.appendChild(rowPx);
-}
-pJou.appendChild(card);
-});
-}
+    const pRap = document.getElementById("mpanel-rapports");
+    const pJou = document.getElementById("mpanel-joueurs");
+    if (!pRap || !pJou) return;
+    pRap.innerHTML = "";
+    pJou.innerHTML = "";
+    const liste = gameState.courrier || new Array();
+    const rapports = liste.filter(function(m) { return m.categorie !== "joueur"; });
+    const msgsJoueurs = liste.filter(function(m) { return m.categorie === "joueur"; });
+
+    if (rapports.length === 0) {
+        pRap.innerHTML = "<p style='color:#a8a29e;'>Aucun rapport de combat, espionnage ou convoi pour le moment.</p>";
+    } else {
+        rapports.forEach(function(m) {
+            const card = document.createElement("div");
+            card.className = "logistics-summary";
+            card.style.marginBottom = "10px";
+            card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
+            const sujetTxt = m.sujet || m.titre || "Rapport";
+            card.innerHTML = "<strong style='color:#fbbf24;'>" + sujetTxt + "</strong> <small style='color:#a8a29e;'>(" + (m.date || "") + ")</small><pre style='white-space:pre-wrap;font-family:inherit;margin-top:6px;color:#e7e5e4;'>" + (m.contenu || "") + "</pre>";
+            card.onclick = function() { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; };
+            pRap.appendChild(card);
+        });
+    }
+
+    if (msgsJoueurs.length === 0) {
+        pJou.innerHTML = "<p style='color:#a8a29e;'>Aucun message de survivant.</p>";
+    } else {
+        msgsJoueurs.forEach(function(m) {
+            const card = document.createElement("div");
+            card.className = "logistics-summary";
+            card.style.marginBottom = "10px";
+            card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
+            const expTxt = m.expediteur || m.fromPseudo || "Survivant";
+            const sujetTxt = m.sujet || m.titre || "Message";
+            let extraHtml = "";
+            if (m.troc) {
+                extraHtml += "<div style='margin-top:6px;color:#86efac;'>Proposition : Vous recevez " + m.troc.giveQty + " " + nomsRessourcesMarche[m.troc.giveRes] + " contre " + m.troc.wantQty + " " + nomsRessourcesMarche[m.troc.wantRes] + " (" + m.troc.statut + ")</div>";
+            }
+            if (m.inviteBande) {
+                extraHtml += "<div style='margin-top:6px;color:#93c5fd;'>Invitation Bande : " + m.inviteBande.nom + " [" + m.inviteBande.tag + "] (" + m.inviteBande.statut + ")</div>";
+            }
+            card.innerHTML = "<strong style='color:#fbbf24;'>De : " + expTxt + " — " + sujetTxt + "</strong> <small style='color:#a8a29e;'>(" + (m.date || "") + ")</small><p style='margin:6px 0;color:#e7e5e4;white-space:pre-wrap;'>" + (m.contenu || "") + "</p>" + extraHtml;
+            card.onclick = function() { if (!m.lu) { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; } };
+
+            if (m.troc && m.troc.statut === "en_attente") {
+                const btnAcc = document.createElement("button");
+                btnAcc.textContent = "✅ Accepter l'échange";
+                btnAcc.style.marginTop = "6px";
+                btnAcc.onclick = function(e) { e.stopPropagation(); accepterTrocMessage(m.id); };
+                card.appendChild(btnAcc);
+            }
+            if (m.inviteBande && m.inviteBande.statut === "en_attente") {
+                const btnInv = document.createElement("button");
+                btnInv.textContent = "🛡️ Rejoindre la Bande";
+                btnInv.style.marginTop = "6px";
+                btnInv.onclick = function(e) { e.stopPropagation(); accepterInvitationBandeMessage(m.id); };
+                card.appendChild(btnInv);
+            }
+            if (m.sousType === "alliance_bande" && m.statutAction === "en_attente" && typeof repondreDemandeAllianceBande === "function") {
+                const rowAl = document.createElement("div");
+                rowAl.style.cssText = "display:flex;gap:8px;margin-top:6px;";
+                const bOk = document.createElement("button"); bOk.textContent = "🤝 Signer l'Alliance";
+                bOk.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, true); };
+                const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
+                bNo.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, false); };
+                rowAl.appendChild(bOk); rowAl.appendChild(bNo);
+                card.appendChild(rowAl);
+            }
+            if (m.sousType === "paix_bande" && m.statutAction === "en_attente" && typeof repondreDemandePaixBande === "function") {
+                const rowPx = document.createElement("div");
+                rowPx.style.cssText = "display:flex;gap:8px;margin-top:6px;";
+                const bOk = document.createElement("button"); bOk.textContent = "🕊️ Accepter la Paix";
+                bOk.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, true); };
+                const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
+                bNo.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, false); };
+                rowPx.appendChild(bOk); rowPx.appendChild(bNo);
+                card.appendChild(rowPx);
+            }
+            pJou.appendChild(card);
+        });
+    }
 }
 // =========================================================
 // ARMÉE & DÉFENSES
