@@ -388,172 +388,199 @@ saveCurrentPlayerState();
 renderTout();
 }
 function renderFilesProductionUI() {
-const ctx = getActiveQuartierContext();
-const fpZone = ctx.filesProduction || { batiments: [], armee: null, defense: null };
-const rechGlobale = (gameState.filesProduction && gameState.filesProduction.recherche) ? gameState.filesProduction.recherche : null;
-const now = Date.now();
-const maxFile = getMaxFileBatiments();
-const capCiv = document.getElementById("build-queue-cap-civ");
-const capMil = document.getElementById("build-queue-cap-mil");
-if (capCiv) capCiv.textContent = fpZone.batiments.length + " / " + maxFile;
-if (capMil) capMil.textContent = fpZone.batiments.length + " / " + maxFile;
-function remplirChantierBat(contId) {
-const cont = document.getElementById(contId);
-if (!cont) return;
-cont.innerHTML = "";
-if (fpZone.batiments.length === 0) return;
-const box = document.createElement("div");
-box.className = "logistics-summary";
-const titre = document.createElement("strong");
-titre.style.color = "#fbbf24";
-titre.textContent = "Chantier Bâtiments (" + fpZone.batiments.length + " / " + maxFile + ") :";
-box.appendChild(titre);
-fpZone.batiments.forEach(function(b, i) {
-const reste = (i === 0)
-? formatDureeSecondes(Math.ceil((b.finTimestamp - now) / 1000))
-: ("En attente (" + formatDureeSecondes(b.dureeSec) + ")");
-const row = document.createElement("div");
-row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-const span = document.createElement("span");
-span.appendChild(document.createTextNode((i + 1) + ". " + b.nom + " -> Niv. " + b.cibleNiv + " : "));
-const st = document.createElement("strong");
-st.textContent = reste;
-span.appendChild(st);
-const btnCancel = document.createElement("button");
-btnCancel.type = "button";
-btnCancel.textContent = "Annuler";
-btnCancel.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
-btnCancel.onclick = function() { annulerChantierBatiment(i); };
-row.appendChild(span);
-row.appendChild(btnCancel);
-box.appendChild(row);
-});
-cont.appendChild(box);
+    const ctx = getActiveQuartierContext();
+    const fpZone = ctx.filesProduction || { batiments: [], armee: null, defense: null };
+    const rechGlobale = (gameState.filesProduction && gameState.filesProduction.recherche) ? gameState.filesProduction.recherche : null;
+    const now = Date.now();
+    const maxFile = getMaxFileBatiments();
+    const capCiv = document.getElementById("build-queue-cap-civ");
+    const capMil = document.getElementById("build-queue-cap-mil");
+    if (capCiv) capCiv.textContent = fpZone.batiments.length + " / " + maxFile;
+    if (capMil) capMil.textContent = fpZone.batiments.length + " / " + maxFile;
+
+    function remplirChantierBat(contId) {
+        const cont = document.getElementById(contId);
+        if (!cont) return;
+        cont.innerHTML = "";
+        if (fpZone.batiments.length === 0) return;
+        const box = document.createElement("div");
+        box.className = "logistics-summary";
+        const titre = document.createElement("strong");
+        titre.style.color = "#fbbf24";
+        titre.textContent = "Chantier Bâtiments (" + fpZone.batiments.length + " / " + maxFile + ") :";
+        box.appendChild(titre);
+        fpZone.batiments.forEach(function(b, i) {
+            const reste = (i === 0)
+                ? formatDureeSecondes(Math.ceil((b.finTimestamp - now) / 1000))
+                : ("En attente (" + formatDureeSecondes(b.dureeSec) + ")");
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+            const span = document.createElement("span");
+            span.appendChild(document.createTextNode((i + 1) + ". " + b.nom + " -> Niv. " + b.cibleNiv + " : "));
+            const st = document.createElement("strong");
+            st.textContent = reste;
+            span.appendChild(st);
+            const btnCancel = document.createElement("button");
+            btnCancel.type = "button";
+            btnCancel.textContent = "Annuler";
+            btnCancel.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
+            btnCancel.onclick = function() { annulerChantierBatiment(i); };
+            row.appendChild(span);
+            row.appendChild(btnCancel);
+            box.appendChild(row);
+        });
+        cont.appendChild(box);
+    }
+    remplirChantierBat("queue-box-civils");
+    remplirChantierBat("queue-box-militaires");
+
+    const qRech = document.getElementById("queue-box-recherche");
+    if (qRech) {
+        qRech.innerHTML = "";
+        if (rechGlobale) {
+            const resteR = formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000));
+            const boxR = document.createElement("div");
+            boxR.className = "logistics-summary";
+            const rowR = document.createElement("div");
+            rowR.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+            const spanR = document.createElement("span");
+            spanR.appendChild(document.createTextNode("Recherche en cours : "));
+            const stNom = document.createElement("strong");
+            stNom.style.color = "#fbbf24";
+            stNom.textContent = rechGlobale.nom + " (Niv. " + rechGlobale.cibleNiv + ")";
+            spanR.appendChild(stNom);
+            spanR.appendChild(document.createTextNode(" — Temps restant : "));
+            const stT = document.createElement("strong");
+            stT.textContent = resteR;
+            spanR.appendChild(stT);
+            const btnCancelR = document.createElement("button");
+            btnCancelR.type = "button";
+            btnCancelR.textContent = "Annuler";
+            btnCancelR.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
+            btnCancelR.onclick = annulerRechercheEnCours;
+            rowR.appendChild(spanR);
+            rowR.appendChild(btnCancelR);
+            boxR.appendChild(rowR);
+            qRech.appendChild(boxR);
+        }
+    }
+
+    const qArmee = document.getElementById("queue-box-usine-armee");
+    if (qArmee) {
+        qArmee.innerHTML = "";
+        if (fpZone.armee) {
+            const resteU = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000));
+            const resteTot = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000) + (fpZone.armee.restants - 1) * fpZone.armee.dureeUniteSec);
+            const boxA = document.createElement("div");
+            boxA.className = "logistics-summary";
+            const tA = document.createElement("strong");
+            tA.style.color = "#fbbf24";
+            tA.textContent = "Recrutement / Assemblage en cours : " + fpZone.armee.nom + " (" + fpZone.armee.restants + " restant(s))";
+            const sA = document.createElement("span");
+            sA.appendChild(document.createTextNode("Prochaine unité dans : "));
+            const st1 = document.createElement("strong"); st1.textContent = resteU; sA.appendChild(st1);
+            sA.appendChild(document.createTextNode(" | Fin complète du lot : "));
+            const st2 = document.createElement("strong"); st2.textContent = resteTot; sA.appendChild(st2);
+            boxA.appendChild(tA);
+            boxA.appendChild(sA);
+            qArmee.appendChild(boxA);
+        }
+    }
+
+    const qDef = document.getElementById("queue-box-usine-def");
+    if (qDef) {
+        qDef.innerHTML = "";
+        if (fpZone.defense) {
+            const resteD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000));
+            const resteTotD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000) + (fpZone.defense.restants - 1) * fpZone.defense.dureeUniteSec);
+            const boxD = document.createElement("div");
+            boxD.className = "logistics-summary";
+            const tD = document.createElement("strong");
+            tD.style.color = "#fbbf24";
+            tD.textContent = "Construction Défense en cours : " + fpZone.defense.nom + " (" + fpZone.defense.restants + " restante(s))";
+            const sD = document.createElement("span");
+            sD.appendChild(document.createTextNode("Prochaine défense dans : "));
+            const st1 = document.createElement("strong"); st1.textContent = resteD; sD.appendChild(st1);
+            sD.appendChild(document.createTextNode(" | Fin complète du lot : "));
+            const st2 = document.createElement("strong"); st2.textContent = resteTotD; sD.appendChild(st2);
+            boxD.appendChild(tD);
+            boxD.appendChild(sD);
+            qDef.appendChild(boxD);
+        }
+    }
+
+    const ovBox = document.getElementById("overview-queues-box");
+    if (ovBox) {
+        ovBox.innerHTML = "";
+        let nbActifs = 0;
+        function addOverviewLine(prefixe, gras, fin) {
+            if (nbActifs > 0) ovBox.appendChild(document.createElement("br"));
+            ovBox.appendChild(document.createTextNode(prefixe));
+            const st = document.createElement("strong");
+            st.textContent = gras;
+            ovBox.appendChild(st);
+            ovBox.appendChild(document.createTextNode(fin));
+            nbActifs++;
+        }
+        if (fpZone.batiments.length > 0) {
+            const b0 = fpZone.batiments[0];
+            addOverviewLine(
+                "• Chantier Bâtiments (" + fpZone.batiments.length + "/" + maxFile + ") : ",
+                b0.nom + " Niv. " + b0.cibleNiv,
+                " (" + formatDureeSecondes(Math.ceil((b0.finTimestamp - now) / 1000)) + ")"
+            );
+        }
+        if (rechGlobale) {
+            addOverviewLine(
+                "• Laboratoire : ",
+                rechGlobale.nom + " Niv. " + rechGlobale.cibleNiv,
+                " (" + formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000)) + ")"
+            );
+        }
+        if (fpZone.armee) {
+            addOverviewLine(
+                "• Armée : ",
+                fpZone.armee.nom,
+                " (" + fpZone.armee.restants + " restant(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000)) + ")"
+            );
+        }
+        if (fpZone.defense) {
+            addOverviewLine(
+                "• Défenses : ",
+                fpZone.defense.nom,
+                " (" + fpZone.defense.restants + " restante(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000)) + ")"
+            );
+        }
+        if (nbActifs === 0) {
+            const vide = document.createElement("span");
+            vide.style.color = "#a8a29e";
+            vide.textContent = "Aucune construction, recherche ou production en cours sur ce quartier.";
+            ovBox.appendChild(vide);
+        }
+    }
+
+    document.querySelectorAll(".bat-live-timer").forEach(function(el) {
+        const cat = el.getAttribute("data-cat");
+        const id = el.getAttribute("data-id");
+        const item = (fpZone.batiments || []).find(function(x) { return x.categorie === cat && x.id === id; });
+        if (!item) { el.style.display = "none"; return; }
+        if (item.finTimestamp > 0) {
+            const resteSec = Math.max(0, Math.ceil((item.finTimestamp - now) / 1000));
+            const heureFin = new Date(item.finTimestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            el.textContent = "⏳ Niv. " + item.cibleNiv + " atteint dans " + formatDureeSecondes(resteSec) + " (à " + heureFin + ")";
+        } else {
+            el.textContent = "🕒 En file d'attente -> Niv. " + item.cibleNiv + " (durée : " + formatDureeSecondes(item.dureeSec) + ")";
+        }
+    });
+
+        const timerRechEl = document.getElementById("rech-card-live-timer");
+    if (timerRechEl && rechGlobale) {
+        const resteSecR = Math.max(0, Math.ceil((rechGlobale.finTimestamp - now) / 1000));
+        const heureFinR = new Date(rechGlobale.finTimestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        timerRechEl.textContent = "⏳ Niv. " + rechGlobale.cibleNiv + " atteint dans " + formatDureeSecondes(resteSecR) + " (à " + heureFinR + ")";
+    }
 }
-remplirChantierBat("queue-box-civils");
-remplirChantierBat("queue-box-militaires");
-const qRech = document.getElementById("queue-box-recherche");
-if (qRech) {
-qRech.innerHTML = "";
-if (rechGlobale) {
-const resteR = formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000));
-const boxR = document.createElement("div");
-boxR.className = "logistics-summary";
-const rowR = document.createElement("div");
-rowR.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-const spanR = document.createElement("span");
-spanR.appendChild(document.createTextNode("Recherche en cours : "));
-const stNom = document.createElement("strong");
-stNom.style.color = "#fbbf24";
-stNom.textContent = rechGlobale.nom + " (Niv. " + rechGlobale.cibleNiv + ")";
-spanR.appendChild(stNom);
-spanR.appendChild(document.createTextNode(" — Temps restant : "));
-const stT = document.createElement("strong");
-stT.textContent = resteR;
-spanR.appendChild(stT);
-const btnCancelR = document.createElement("button");
-btnCancelR.type = "button";
-btnCancelR.textContent = "Annuler";
-btnCancelR.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
-btnCancelR.onclick = annulerRechercheEnCours;
-rowR.appendChild(spanR);
-rowR.appendChild(btnCancelR);
-boxR.appendChild(rowR);
-qRech.appendChild(boxR);
-}
-}
-const qArmee = document.getElementById("queue-box-usine-armee");
-if (qArmee) {
-qArmee.innerHTML = "";
-if (fpZone.armee) {
-const resteU = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000));
-const resteTot = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000) + (fpZone.armee.restants - 1) * fpZone.armee.dureeUniteSec);
-const boxA = document.createElement("div");
-boxA.className = "logistics-summary";
-const tA = document.createElement("strong");
-tA.style.color = "#fbbf24";
-tA.textContent = "Recrutement / Assemblage en cours : " + fpZone.armee.nom + " (" + fpZone.armee.restants + " restant(s))";
-const sA = document.createElement("span");
-sA.appendChild(document.createTextNode("Prochaine unité dans : "));
-const st1 = document.createElement("strong"); st1.textContent = resteU; sA.appendChild(st1);
-sA.appendChild(document.createTextNode(" | Fin complète du lot : "));
-const st2 = document.createElement("strong"); st2.textContent = resteTot; sA.appendChild(st2);
-boxA.appendChild(tA);
-boxA.appendChild(sA);
-qArmee.appendChild(boxA);
-}
-}
-const qDef = document.getElementById("queue-box-usine-def");
-if (qDef) {
-qDef.innerHTML = "";
-if (fpZone.defense) {
-const resteD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000));
-const resteTotD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000) + (fpZone.defense.restants - 1) * fpZone.defense.dureeUniteSec);
-const boxD = document.createElement("div");
-boxD.className = "logistics-summary";
-const tD = document.createElement("strong");
-tD.style.color = "#fbbf24";
-tD.textContent = "Construction Défense en cours : " + fpZone.defense.nom + " (" + fpZone.defense.restants + " restante(s))";
-const sD = document.createElement("span");
-sD.appendChild(document.createTextNode("Prochaine défense dans : "));
-const st1 = document.createElement("strong"); st1.textContent = resteD; sD.appendChild(st1);
-sD.appendChild(document.createTextNode(" | Fin complète du lot : "));
-const st2 = document.createElement("strong"); st2.textContent = resteTotD; sD.appendChild(st2);
-boxD.appendChild(tD);
-boxD.appendChild(sD);
-qDef.appendChild(boxD);
-}
-}
-const ovBox = document.getElementById("overview-queues-box");
-if (ovBox) {
-ovBox.innerHTML = "";
-let nbActifs = 0;
-function addOverviewLine(prefixe, gras, fin) {
-if (nbActifs > 0) ovBox.appendChild(document.createElement("br"));
-ovBox.appendChild(document.createTextNode(prefixe));
-const st = document.createElement("strong");
-st.textContent = gras;
-ovBox.appendChild(st);
-ovBox.appendChild(document.createTextNode(fin));
-nbActifs++;
-}
-if (fpZone.batiments.length > 0) {
-const b0 = fpZone.batiments[0];
-addOverviewLine(
-"• Chantier Bâtiments (" + fpZone.batiments.length + "/" + maxFile + ") : ",
-b0.nom + " Niv. " + b0.cibleNiv,
-" (" + formatDureeSecondes(Math.ceil((b0.finTimestamp - now) / 1000)) + ")"
-);
-}
-if (rechGlobale) {
-addOverviewLine(
-"• Laboratoire : ",
-rechGlobale.nom + " Niv. " + rechGlobale.cibleNiv,
-" (" + formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000)) + ")"
-);
-}
-if (fpZone.armee) {
-addOverviewLine(
-"• Armée : ",
-fpZone.armee.nom,
-" (" + fpZone.armee.restants + " restant(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000)) + ")"
-);
-}
-if (fpZone.defense) {
-addOverviewLine(
-"• Défenses : ",
-fpZone.defense.nom,
-" (" + fpZone.defense.restants + " restante(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000)) + ")"
-);
-}
-if (nbActifs === 0) {
-const vide = document.createElement("span");
-vide.style.color = "#a8a29e";
-vide.textContent = "Aucune construction, recherche ou production en cours sur ce quartier.";
-ovBox.appendChild(vide);
-}
-}
-}
+
 // VÉRIFICATION SI UN QUARTIER EST ENCORE LIBRE À L'ARRIVÉE DU CONVOI EXCEPTIONNEL
 function estQuartierLibrePourColonisation(pays, ville, quartier) {
 const j = gameState.joueur;
@@ -1045,6 +1072,25 @@ function updateUI() {
     document.getElementById("res-metaux").textContent = Math.floor(ctx.ressources.metaux);
     document.getElementById("res-metaux-rares").textContent = Math.floor(ctx.ressources.metauxRares);
     document.getElementById("res-carburant").textContent = Math.floor(ctx.ressources.carburant);
+        const mapRates = {
+        nourriture: "rate-nourriture",
+        eau: "rate-eau",
+        metaux: "rate-metaux",
+        metauxRares: "rate-metaux-rares",
+        carburant: "rate-carburant"
+    };
+    Object.keys(mapRates).forEach(function(resKey) {
+        const rateEl = document.getElementById(mapRates[resKey]);
+        if (!rateEl) return;
+        const baseH = ctx.productionBaseHoraire[resKey] || 0;
+        let batH = 0;
+        ctx.batimentsCivils.forEach(function(bat) {
+            if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += bat.valeurEffet * bat.niveau;
+        });
+        const bonusPct = getBonusRechRessource(resKey);
+        const totalH = Math.round((baseH + batH) * (1 + bonusPct / 100) * 10) / 10;
+        rateEl.textContent = "(+" + totalH + "/h)";
+    });
     document.getElementById("res-terrain").textContent = stats.terrainUsed + " / " + stats.terrainMax;
     document.getElementById("res-energie").textContent = stats.energieUsed + " / " + stats.energieMax;
     document.getElementById("res-cap-civile").textContent = stats.civilsUsed + " / " + stats.civilsMax;
@@ -1202,70 +1248,81 @@ recalculerMarche();
 alert("Échange effectué : -" + calc.qty + " " + nomsRessourcesMarche[calc.resSell] + " / +" + calc.net + " " + nomsRessourcesMarche[calc.resBuy] + " !");
 }
 function renderListeBatiments(liste, containerId, categorie) {
-const container = document.getElementById(containerId);
-if (!container) return;
-const ctx = getActiveQuartierContext();
-const stats = getStatsGlobales();
-const fp = ctx.filesProduction || { batiments: [] };
-const filePleine = fp.batiments.length >= getMaxFileBatiments();
-container.innerHTML = "";
-liste.forEach(function(bat, index) {
-const isQG = bat.id === "qg";
-const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
-const pre = verifierPrerequis(bat.id);
-const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
-const verrouille = !pre.ok || bloqueParQG;
-const dureeSec = getDureeBatimentSec(bat, categorie);
-let listeCouts = ["Métaux: " + bat.coutMetaux];
-if (bat.coutMetauxRares > 0) listeCouts.push("Métaux rares: " + bat.coutMetauxRares);
-if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
-if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
-if (bat.coutCivils > 0) listeCouts.push("Civils: " + bat.coutCivils);
-listeCouts.push("Durée: " + formatDureeSecondes(dureeSec));
-const card = document.createElement("div");
-card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = bat.image;
-img.alt = bat.nom;
-img.className = "card-img";
-img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
-const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = bat.effetTexte;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs"; costsDiv.textContent = "Coût prochain niveau : " + listeCouts.join(" | ");
-const btn = document.createElement("button");
-if (!pre.ok) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
-} else if (bloqueParQG) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert QG Niv. " + (nivPlanifie + 1);
-} else if (filePleine) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "File chantier pleine (" + fp.batiments.length + "/" + getMaxFileBatiments() + ")";
-} else {
-btn.textContent = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Améliorer (Niv. " + (nivPlanifie + 1) + ")";
-btn.onclick = function() { upgradeBatiment(categorie, index); };
-}
-bottomDiv.appendChild(costsDiv);
-bottomDiv.appendChild(btn);
-if (bat.niveau > 0) {
-const btnDemolish = document.createElement("button");
-btnDemolish.type = "button";
-btnDemolish.textContent = "Démolir (-1 Niv. — Aucune ressource rendue)";
-btnDemolish.style.marginTop = "6px";
-btnDemolish.style.background = "#7f1d1d";
-btnDemolish.style.color = "#fca5a5";
-btnDemolish.style.border = "1px solid #ef4444";
-btnDemolish.onclick = function() { demolirBatiment(categorie, index); };
-bottomDiv.appendChild(btnDemolish);
-}
-card.appendChild(topDiv);
-card.appendChild(bottomDiv);
-container.appendChild(card);
-});
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const ctx = getActiveQuartierContext();
+    const stats = getStatsGlobales();
+    const fp = ctx.filesProduction || { batiments: [] };
+    const filePleine = fp.batiments.length >= getMaxFileBatiments();
+    container.innerHTML = "";
+    liste.forEach(function(bat, index) {
+        const isQG = bat.id === "qg";
+        const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
+        const pre = verifierPrerequis(bat.id);
+        const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
+        const verrouille = !pre.ok || bloqueParQG;
+        const dureeSec = getDureeBatimentSec(bat, categorie);
+        let listeCouts = ["Métaux: " + bat.coutMetaux];
+        if (bat.coutMetauxRares > 0) listeCouts.push("Métaux rares: " + bat.coutMetauxRares);
+        if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
+        if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
+        if (bat.coutCivils > 0) listeCouts.push("Civils: " + bat.coutCivils);
+        listeCouts.push("Durée: " + formatDureeSecondes(dureeSec));
+        const card = document.createElement("div");
+        card.className = "card";
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = bat.image;
+        img.alt = bat.nom;
+        img.className = "card-img";
+        img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
+        const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
+        const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
+        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = bat.effetTexte;
+        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
+
+        const enChantier = (fp.batiments || []).find(function(x) { return x.categorie === categorie && x.id === bat.id; });
+        if (enChantier) {
+            const timerTag = document.createElement("div");
+            timerTag.className = "bat-live-timer";
+            timerTag.setAttribute("data-cat", categorie);
+            timerTag.setAttribute("data-id", bat.id);
+            timerTag.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
+            topDiv.appendChild(timerTag);
+        }
+
+        const bottomDiv = document.createElement("div");
+        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs"; costsDiv.textContent = "Coût prochain niveau : " + listeCouts.join(" | ");
+        const btn = document.createElement("button");
+        if (!pre.ok) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
+        } else if (bloqueParQG) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert QG Niv. " + (nivPlanifie + 1);
+        } else if (filePleine) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "File chantier pleine (" + fp.batiments.length + "/" + getMaxFileBatiments() + ")";
+        } else {
+            btn.textContent = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Améliorer (Niv. " + (nivPlanifie + 1) + ")";
+            btn.onclick = function() { upgradeBatiment(categorie, index); };
+        }
+        bottomDiv.appendChild(costsDiv);
+        bottomDiv.appendChild(btn);
+        if (bat.niveau > 0) {
+            const btnDemolish = document.createElement("button");
+            btnDemolish.type = "button";
+            btnDemolish.textContent = "Démolir (-1 Niv. — Aucune ressource rendue)";
+            btnDemolish.style.marginTop = "6px";
+            btnDemolish.style.background = "#7f1d1d";
+            btnDemolish.style.color = "#fca5a5";
+            btnDemolish.style.border = "1px solid #ef4444";
+            btnDemolish.onclick = function() { demolirBatiment(categorie, index); };
+            bottomDiv.appendChild(btnDemolish);
+        }
+        card.appendChild(topDiv);
+        card.appendChild(bottomDiv);
+        container.appendChild(card);
+    });
 }
 function upgradeBatiment(categorie, index) {
 const ctx = getActiveQuartierContext();
@@ -1334,49 +1391,57 @@ metauxRares: Math.floor(rech.coutMetauxRares * facteur)
 };
 }
 function renderRecherches() {
-const container = document.getElementById("list-recherches");
-if (!container) return;
-const biblioLvl = getBatCivilLevel("bibliotheque");
-const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
-container.innerHTML = "";
-gameState.recherches.forEach(function(rech, index) {
-const cout = getCoutRecherche(rech);
-const pre = verifierPrerequis(rech.id);
-const bloqueParBiblio = (rech.niveau >= biblioLvl);
-const dureeSec = getDureeRechercheSec(cout);
-const card = document.createElement("div");
-card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = rech.image || ("assets/images/" + rech.id + ".png");
-img.alt = rech.nom;
-img.className = "card-img";
-img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (biblioLvl <= 0 || !pre.ok || (bloqueParBiblio && rech.niveau === 0)) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = rech.nom + " (Niv. " + rech.niveau + ")";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = rech.effetTexte;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(effect);
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-costsDiv.textContent = "Coût : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Durée : " + formatDureeSecondes(dureeSec);
-const btn = document.createElement("button");
-if (biblioLvl <= 0) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. 1";
-} else if (rechEnCours) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Laboratoire occupé";
-} else if (!pre.ok) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
-} else if (bloqueParBiblio) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. " + (rech.niveau + 1);
-} else {
-btn.textContent = "Rechercher (Niv. " + (rech.niveau + 1) + ")";
-btn.onclick = function() { lancerRecherche(index); };
-}
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btn);
-card.appendChild(topDiv); card.appendChild(bottomDiv);
-container.appendChild(card);
-});
+    const container = document.getElementById("list-recherches");
+    if (!container) return;
+    const biblioLvl = getBatCivilLevel("bibliotheque");
+    const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
+    container.innerHTML = "";
+    gameState.recherches.forEach(function(rech, index) {
+        const cout = getCoutRecherche(rech);
+        const pre = verifierPrerequis(rech.id);
+        const bloqueParBiblio = (rech.niveau >= biblioLvl);
+        const dureeSec = getDureeRechercheSec(cout);
+        const card = document.createElement("div");
+        card.className = "card";
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = rech.image || ("assets/images/" + rech.id + ".png");
+        img.alt = rech.nom;
+        img.className = "card-img";
+        img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if (biblioLvl <= 0 || !pre.ok || (bloqueParBiblio && rech.niveau === 0)) img.classList.add("img-locked");
+        const title = document.createElement("h3"); title.textContent = rech.nom + " (Niv. " + rech.niveau + ")";
+        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = rech.effetTexte;
+        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(effect);
+
+        if (rechEnCours && rechEnCours.id === rech.id) {
+            const timerRech = document.createElement("div");
+            timerRech.id = "rech-card-live-timer";
+            timerRech.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
+            topDiv.appendChild(timerRech);
+        }
+
+        const bottomDiv = document.createElement("div");
+        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
+        costsDiv.textContent = "Coût : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Durée : " + formatDureeSecondes(dureeSec);
+        const btn = document.createElement("button");
+        if (biblioLvl <= 0) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. 1";
+        } else if (rechEnCours) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Laboratoire occupé";
+        } else if (!pre.ok) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
+        } else if (bloqueParBiblio) {
+            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. " + (rech.niveau + 1);
+        } else {
+            btn.textContent = "Rechercher (Niv. " + (rech.niveau + 1) + ")";
+            btn.onclick = function() { lancerRecherche(index); };
+        }
+        bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btn);
+        card.appendChild(topDiv); card.appendChild(bottomDiv);
+        container.appendChild(card);
+    });
 }
 function lancerRecherche(index) {
 const ctx = getActiveQuartierContext();
@@ -2045,110 +2110,111 @@ renderListeMessagesPanel(msgsJoueurs, "mpanel-joueurs", true);
 }
 // ARMÉE & DÉFENSES (PAR QUARTIER ACTIF)
 function getCoutUniteAvecRecherche(u) {
-const nivChaine = getRechLevel("rech_chaine");
-const facteur = Math.max(0.2, Math.pow(0.9, nivChaine));
-return {
-nourriture: Math.floor((u.coutNourriture || 0) * facteur),
-metaux: Math.floor((u.coutMetaux || 0) * facteur),
-metauxRares: Math.floor((u.coutMetauxRares || 0) * facteur)
-};
+    const nivChaine = getRechLevel("rech_chaine");
+    const facteur = Math.max(0.2, Math.pow(0.9, nivChaine));
+    return {
+        nourriture: Math.floor((u.coutNourriture || 0) * facteur),
+        metaux: Math.floor((u.coutMetaux || 0) * facteur),
+        metauxRares: Math.floor((u.coutMetauxRares || 0) * facteur)
+    };
 }
+
 function renderArmee() {
-const ctx = getActiveQuartierContext();
-const contSol = document.getElementById("list-unites-sol");
-const contVeh = document.getElementById("list-vehicules");
-if (!contSol || !contVeh || !ctx) return;
-const armeeOccupee = Boolean(ctx.filesProduction && ctx.filesProduction.armee);
-const bonusAtkInf = 1 + getRechLevel("rech_tir") * 0.1;
-const bonusDefInf = 1 + getRechLevel("rech_muscu") * 0.1;
-const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
-contSol.innerHTML = "";
-ctx.unitesSol.forEach(function(u, index) {
-const pre = verifierPrerequis(u.id);
-const cout = getCoutUniteAvecRecherche(u);
-const dureeUnitSec = getDureeUnitaireSec("sol", u, cout);
-const card = document.createElement("div"); card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = u.image;
-img.alt = u.nom;
-img.className = "card-img";
-img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (!pre.ok) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = u.nom + " (En stock : " + u.quantite + ")";
-const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + u.blague + " »";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = u.effetTexte;
-const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
-statsDiv.textContent = "Atk: " + Math.round(u.attaque * bonusAtkInf) + " | Def: " + Math.round(u.defence * bonusDefInf) + " | Vit: " + Math.round(u.vitesse * bonusVitInf) + " | Fret: " + u.fret + " | Cap.Mil: " + u.capMilitaire;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-costsDiv.textContent = "Coût/u : Nourr. " + cout.nourriture + " | Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Cap. Mil. " + u.capMilitaire + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
-if (!pre.ok) {
-const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
-btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
-} else if (armeeOccupee) {
-const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
-btnBusy.textContent = "Production d'armée en cours...";
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
-} else {
-const row = document.createElement("div"); row.className = "recruit-row";
-const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-sol-" + index;
-const btn = document.createElement("button"); btn.textContent = "Recruter";
-btn.onclick = function() { recruterUnite("sol", index); };
-row.appendChild(inp); row.appendChild(btn);
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
-}
-card.appendChild(topDiv); card.appendChild(bottomDiv);
-contSol.appendChild(card);
-});
-const bonusAtkVeh = 1 + getRechLevel("rech_munitions") * 0.1;
-const bonusDefVeh = 1 + getRechLevel("rech_blindage") * 0.1;
-const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
-contVeh.innerHTML = "";
-ctx.vehicules.forEach(function(v, index) {
-const pre = verifierPrerequis(v.id);
-const cout = getCoutUniteAvecRecherche(v);
-const dureeUnitSec = getDureeUnitaireSec("vehicule", v, cout);
-const card = document.createElement("div"); card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = v.image;
-img.alt = v.nom;
-img.className = "card-img";
-img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (!pre.ok) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = v.nom + " (En stock : " + v.quantite + ")";
-const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + v.blague + " »";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = v.effetTexte;
-const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
-statsDiv.textContent = "Atk: " + Math.round(v.attaque * bonusAtkVeh) + " | Def: " + Math.round(v.defence * bonusDefVeh) + " | Vit: " + Math.round(v.vitesse * bonusVitVeh) + " | Fret: " + v.fret + " | Embarque: " + v.transportCap + " | Conso trajet: " + v.consoCarburant;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-costsDiv.textContent = "Coût/u : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Cap. Mil. " + v.capMilitaire + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
-if (!pre.ok) {
-const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
-btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
-} else if (armeeOccupee) {
-const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
-btnBusy.textContent = "Production d'armée en cours...";
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
-} else {
-const row = document.createElement("div"); row.className = "recruit-row";
-const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-veh-" + index;
-const btn = document.createElement("button"); btn.textContent = "Assembler";
-btn.onclick = function() { recruterUnite("vehicule", index); };
-row.appendChild(inp); row.appendChild(btn);
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
-}
-card.appendChild(topDiv); card.appendChild(bottomDiv);
-contVeh.appendChild(card);
-});
+    const ctx = getActiveQuartierContext();
+    const contSol = document.getElementById("list-unites-sol");
+    const contVeh = document.getElementById("list-vehicules");
+    if (!contSol || !contVeh || !ctx) return;
+    const armeeOccupee = Boolean(ctx.filesProduction && ctx.filesProduction.armee);
+    const bonusAtkInf = 1 + getRechLevel("rech_tir") * 0.1;
+    const bonusDefInf = 1 + getRechLevel("rech_muscu") * 0.1;
+    const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
+    contSol.innerHTML = "";
+    ctx.unitesSol.forEach(function(u, index) {
+        const pre = verifierPrerequis(u.id);
+        const cout = getCoutUniteAvecRecherche(u);
+        const dureeUnitSec = getDureeUnitaireSec("sol", u, cout);
+        const card = document.createElement("div"); card.className = "card";
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = u.image;
+        img.alt = u.nom;
+        img.className = "card-img";
+        img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if (!pre.ok) img.classList.add("img-locked");
+        const title = document.createElement("h3"); title.textContent = u.nom + " (En stock : " + u.quantite + ")";
+        const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + u.blague + " »";
+        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = u.effetTexte;
+        const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
+        statsDiv.textContent = "Atk: " + Math.round(u.attaque * bonusAtkInf) + " | Def: " + Math.round(u.defence * bonusDefInf) + " | Vit: " + Math.round(u.vitesse * bonusVitInf) + " | Fret: " + u.fret + " | Cap.Mil: " + u.capMilitaire;
+        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
+        const bottomDiv = document.createElement("div");
+        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
+        costsDiv.textContent = "Coût/u : Nourr. " + cout.nourriture + " | Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Cap. Mil. " + u.capMilitaire + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
+        if (!pre.ok) {
+            const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
+            btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
+            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
+        } else if (armeeOccupee) {
+            const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
+            btnBusy.textContent = "Production d'armée en cours...";
+            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
+        } else {
+            const row = document.createElement("div"); row.className = "recruit-row";
+            const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-sol-" + index;
+            const btn = document.createElement("button"); btn.textContent = "Recruter";
+            btn.onclick = function() { recruterUnite("sol", index); };
+            row.appendChild(inp); row.appendChild(btn);
+            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
+        }
+        card.appendChild(topDiv); card.appendChild(bottomDiv);
+        contSol.appendChild(card);
+    });
+    const bonusAtkVeh = 1 + getRechLevel("rech_munitions") * 0.1;
+    const bonusDefVeh = 1 + getRechLevel("rech_blindage") * 0.1;
+    const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
+    contVeh.innerHTML = "";
+    ctx.vehicules.forEach(function(v, index) {
+        const pre = verifierPrerequis(v.id);
+        const cout = getCoutUniteAvecRecherche(v);
+        const dureeUnitSec = getDureeUnitaireSec("vehicule", v, cout);
+        const card = document.createElement("div"); card.className = "card";
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = v.image;
+        img.alt = v.nom;
+        img.className = "card-img";
+        img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if (!pre.ok) img.classList.add("img-locked");
+        const title = document.createElement("h3"); title.textContent = v.nom + " (En stock : " + v.quantite + ")";
+        const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + v.blague + " »";
+        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = v.effetTexte;
+        const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
+        statsDiv.textContent = "Atk: " + Math.round(v.attaque * bonusAtkVeh) + " | Def: " + Math.round(v.defence * bonusDefVeh) + " | Vit: " + Math.round(v.vitesse * bonusVitVeh) + " | Fret: " + v.fret + " | Embarque: " + v.transportCap + " | Conso trajet: " + v.consoCarburant;
+        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
+        const bottomDiv = document.createElement("div");
+        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
+        costsDiv.textContent = "Coût/u : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Cap. Mil. " + v.capMilitaire + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
+        if (!pre.ok) {
+            const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
+            btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
+            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
+        } else if (armeeOccupee) {
+            const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
+            btnBusy.textContent = "Production d'armée en cours...";
+            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
+        } else {
+            const row = document.createElement("div"); row.className = "recruit-row";
+            const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-veh-" + index;
+            const btn = document.createElement("button"); btn.textContent = "Assembler";
+            btn.onclick = function() { recruterUnite("vehicule", index); };
+            row.appendChild(inp); row.appendChild(btn);
+            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
+        }
+        card.appendChild(topDiv); card.appendChild(bottomDiv);
+        contVeh.appendChild(card);
+    });
 }
 function recruterUnite(type, index) {
 const ctx = getActiveQuartierContext();
