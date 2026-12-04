@@ -1070,6 +1070,14 @@ window.addEventListener("beforeunload", function() {
         gameState.lastTickTimestamp = Date.now();
         saveCurrentPlayerState();
     }
+    document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible" && currentAccountEmail && gameState) {
+        rattraperTempsHorsLigne();
+        saveCurrentPlayerState();
+        updateUI();
+    }
+});
+
 });
 
 
