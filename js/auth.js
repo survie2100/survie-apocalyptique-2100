@@ -397,8 +397,4 @@ async function restaurerSessionAuChargement() {
     }
 }
 
-if (document.readyState === "loading") {
-    window.addEventListener("DOMContentLoaded", restaurerSessionAuChargement);
-} else {
-    restaurerSessionAuChargement();
-}
+window.addEventListener("load", restaurerSessionAuChargement);
