@@ -33,7 +33,7 @@
 
     const estLocal = (window.location.protocol === "file:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
-        const teaserVideo = el("video", {
+    const teaserVideo = el("video", {
         id: "landing-teaser-video",
         src: "assets/video/teaser.mp4",
         controls: "true",
@@ -161,7 +161,7 @@
                         el("h3", { text: "🗺️ Feuille de route (Roadmap Bêta)" }),
                         el("div", { className: "roadmap-item" }, [
                             el("span", { className: "roadmap-badge-done", text: "✅ PHASE 1 — DISPONIBLE DANS CETTE BÊTA" }),
-                            el("p", { text: "Campement visuel avec zoom, 21 bâtiments, 18 recherches, marché, courrier, espionnage, combats détaillés, multi-quartiers, classement général et gestion complète des Bandes." })
+                            el("p", { text: "Campement visuel avec zoom, 21 bâtiments, 18 recherches, marché et troc entre joueurs, courrier, amis, espionnage, alertes d'attaques entrantes en temps réel, combats PvP/PvE détaillés, multi-quartiers, classement général et gestion complète des Bandes." })
                         ]),
                         el("div", { className: "roadmap-item" }, [
                             el("span", { className: "roadmap-badge-wip", text: "🚧 PHASE 2 — EN COURS DE DÉVELOPPEMENT" }),
@@ -175,10 +175,10 @@
 
                     el("div", { className: "landing-card donation-box" }, [
                         el("div", {}, [
-                            el("h3", { text: "☕ Soutenir le développement du projet" }),
-                            el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
-                            el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
-                        ]),
+el("h3", { text: "☕ Soutenir le développement du projet" }),
+el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
+el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
+]),
 el("a", {
 href: LIEN_DONATION_PROJET,
 target: "_blank",
@@ -197,176 +197,169 @@ el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée un
 ])
 ])
 ]);
-    // Couper automatiquement la vidéo teaser dès que la page d'accueil se ferme
-        const landingObserver = new MutationObserver(function() {
-        if (landingPage.classList.contains("hidden")) {
-            stopTeaserVideo();
-        } else {
-            startTeaserVideo();
-        }
-    });
-    landingObserver.observe(landingPage, { attributes: true, attributeFilter: ["class"] });
-
-    // Coupure immédiate dès qu'un bouton de connexion ou création de compte est cliqué
-    landingPage.addEventListener("click", function(e) {
-        const t = e.target;
-        if (t && (t.classList.contains("start-game-btn") || t.classList.contains("google-btn") || t.textContent.indexOf("Mode Test") !== -1)) {
-            stopTeaserVideo();
-        }
-    });
-
-    setTimeout(function() {
-        if (landingPage.classList.contains("hidden")) stopTeaserVideo();
-        else startTeaserVideo();
-    }, 150);
-    // 2. MODALE CRÉATION PERSONNAGE
-    const creationModal = el("div", { id: "creation-modal", className: "modal-overlay hidden" }, [
-        el("div", { className: "modal-box" }, [
-            el("h2", { text: "Nouveau Survivant - Europe 2100" }),
-            el("p", { className: "modal-subtitle", text: "Choisissez votre identité et votre pays de départ en Europe" }),
-            el("div", { className: "form-group" }, [
-                el("label", { text: "Sexe du personnage :" }),
-                el("div", { className: "sexe-selector" }, [
-                    el("button", { type: "button", id: "btn-sexe-h", className: "sexe-btn active", text: "Homme", onclick: function() { setCreationSexe("H"); } }),
-                    el("button", { type: "button", id: "btn-sexe-f", className: "sexe-btn", text: "Femme", onclick: function() { setCreationSexe("F"); } })
-                ])
-            ]),
-            el("div", { className: "portrait-preview-box" }, [
-                el("img", { id: "creation-avatar-preview", src: "", alt: "Portrait" }),
-                el("button", { type: "button", className: "random-btn", text: "Changer de visage", onclick: function() { randomizePortrait(); } })
-            ]),
-            el("div", { className: "form-group" }, [
-                el("label", { text: "Pseudo du survivant :" }),
-                el("input", { type: "text", id: "input-pseudo", maxlength: "18", placeholder: "Ex: MadMax_2100" })
-            ]),
-            el("div", { className: "form-group" }, [
-                el("label", { text: "Pays de départ (Europe) :" }),
-                el("select", { id: "creation-pays", onchange: function() { updateCreationPaysInfo(); } }),
-                el("div", { id: "pays-dispo-info", className: "dispo-box" })
-            ]),
-            el("button", { type: "button", className: "start-game-btn", text: "Fonder mon campement", onclick: function() { validerCreationPersonnage(); } })
-        ])
-    ]);
-
-    // 3. MODALE EXPÉDITION / COMBAT / ESPIONNAGE / MISSILES
-    const combatModal = el("div", { id: "combat-modal", className: "modal-overlay hidden" }, [
-        el("div", { className: "modal-box modal-wide" }, [
-            el("h2", { id: "combat-modal-title", text: "Expédition Militaire" }),
-            el("p", { id: "combat-modal-target", className: "modal-subtitle" }),
-            el("div", { className: "auth-tabs" }, [
-                el("button", { type: "button", id: "ctab-raid", className: "auth-tab active", text: "Attaque / Pillage", onclick: function() { switchCombatTab("raid"); } }),
-                el("button", { type: "button", id: "ctab-spy", className: "auth-tab", text: "Espionnage (1 Espionne)", onclick: function() { switchCombatTab("spy"); } }),
-                el("button", { type: "button", id: "ctab-missile", className: "auth-tab", text: "Tir de Missiles", onclick: function() { switchCombatTab("missile"); } })
-            ]),
-            el("div", { id: "cpanel-raid" }, [
-                el("div", { id: "raid-units-selector", className: "raid-units-list" }),
-                el("div", { className: "form-group", style: "margin-top:10px;" }, [
-                    el("label", { text: "Vitesse du convoi (10% = économique, 100% = rapide) :" }),
-                    el("select", { id: "raid-speed-pct", onchange: function() { recalculerLogistiqueRaid(); } }, [
-                        opt("100", "100 % (Vitesse maximale)"),
-                        opt("90", "90 %"), opt("80", "80 %"), opt("70", "70 %"), opt("60", "60 %"),
-                        opt("50", "50 %"), opt("40", "40 %"), opt("30", "30 %"), opt("20", "20 %"),
-                        opt("10", "10 % (Économie de carburant maximale)")
-                    ])
-                ]),
-                el("div", { className: "logistics-summary" }, [
-                    el("span", { id: "logi-transport" }),
-                    el("span", { id: "logi-fret" }),
-                    el("span", { id: "logi-vitesse" }),
-                    el("span", { id: "logi-temps" }),
-                    el("span", { id: "logi-fuel" })
-                ]),
-                el("button", { type: "button", className: "start-game-btn", text: "Envoyer les troupes (Aller-Retour)", onclick: function() { executerRaid(); } })
-            ]),
-            el("div", { id: "cpanel-spy", className: "hidden" }, [
-                el("p", { id: "spy-info-text", className: "modal-subtitle" }),
-                el("div", { className: "form-group" }, [
-                    el("label", { text: "Mission fixe : 1 Espionne envoyée en infiltration" })
-                ]),
-                el("div", { className: "form-group" }, [
-                    el("label", { text: "Vitesse d'infiltration :" }),
-                    el("select", { id: "spy-speed-pct", onchange: function() { recalculerLogistiqueSpy(); } }, [
-                        opt("100", "100 % (Rapide)"), opt("80", "80 %"), opt("60", "60 %"), opt("40", "40 %"), opt("20", "20 %"), opt("10", "10 % (Discret)")
-                    ])
-                ]),
-                el("div", { className: "logistics-summary" }, [
-                    el("span", { id: "spy-logi-temps" }),
-                    el("span", { id: "spy-logi-fuel" })
-                ]),
-                el("button", { type: "button", className: "start-game-btn", text: "Envoyer l'Espionne", onclick: function() { executerEspionnage(); } })
-            ]),
-            el("div", { id: "cpanel-missile", className: "hidden" }, [
-                el("p", { id: "missile-info-text", className: "modal-subtitle" }),
-                el("div", { className: "form-group" }, [
-                    el("label", { text: "Nombre de missiles à tirer :" }),
-                    el("input", { type: "number", id: "missile-count-input", min: "1", value: "1" })
-                ]),
-                el("button", { type: "button", className: "start-game-btn", text: "Lancer la frappe balistique", onclick: function() { executerTirMissiles(); } })
-            ]),
-            el("div", { id: "combat-report-box", className: "combat-report hidden" }),
-            el("button", { type: "button", className: "random-btn", style: "margin-top:12px;width:100%;", text: "Fermer", onclick: function() { fermerCombatModal(); } })
-        ])
-    ]);
-
-    // 4. MODALE DÉPLACEMENT CIVIL (RÉCLAMER QUARTIER / DÉMÉNAGER)
-    const moveModal = el("div", { id: "move-modal", className: "modal-overlay hidden" }, [
-        el("div", { className: "modal-box" }, [
-            el("h2", { id: "move-modal-title", text: "Déplacement de Convoi" }),
-            el("p", { id: "move-modal-desc", className: "modal-subtitle" }),
-            el("div", { className: "form-group" }, [
-                el("label", { text: "Vitesse du convoi (10% = économique, 100% = rapide) :" }),
-                el("select", { id: "move-speed-pct", onchange: function() { recalculerLogistiqueDeplacementCivil(); } }, [
-                    opt("100", "100 % (Vitesse maximale)"),
-                    opt("90", "90 %"), opt("80", "80 %"), opt("70", "70 %"), opt("60", "60 %"),
-                    opt("50", "50 %"), opt("40", "40 %"), opt("30", "30 %"), opt("20", "20 %"),
-                    opt("10", "10 % (Économie de carburant maximale)")
-                ])
-            ]),
-            el("div", { className: "logistics-summary" }, [
-                el("span", { id: "move-logi-vitesse" }),
-                el("span", { id: "move-logi-temps" }),
-                el("span", { id: "move-logi-fuel" })
-            ]),
-            el("button", { type: "button", className: "start-game-btn", text: "Lancer le déplacement", onclick: function() { confirmerDeplacementCivil(); } }),
-            el("button", { type: "button", className: "random-btn", style: "margin-top:8px;width:100%;", text: "Annuler", onclick: function() { fermerMoveModal(); } })
-        ])
-    ]);
-
-    // 5. MODALE DÉTAIL D'UN DÉPLACEMENT EN COURS
-    const travelDetailModal = el("div", { id: "travel-detail-modal", className: "modal-overlay hidden" }, [
-        el("div", { className: "modal-box" }, [
-            el("h2", { id: "tdetail-title", text: "Détail du déplacement" }),
-            el("div", { id: "tdetail-body", className: "combat-report" }),
-            el("button", { type: "button", className: "random-btn", style: "margin-top:12px;width:100%;", text: "Fermer", onclick: function() { document.getElementById("travel-detail-modal").classList.add("hidden"); } })
-        ])
-    ]);
-
-    // 6. BARRE SUPÉRIEURE
-    const topBar = el("header", { id: "top-bar" }, [
-        el("div", { className: "res-box", style: "border-color:#f59e0b;display:flex;align-items:center;gap:6px;" }, [
-    "Quartier actif : ",
-    el("select", { id: "active-quartier-select", onchange: function() { changerQuartierActif(this.value); }, style: "background:#1c1917;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;font-weight:bold;" }),
-    el("button", { type: "button", text: "✏️", title: "Renommer ce quartier", onclick: function() { renommerQuartierActif(); }, style: "background:#292524;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;cursor:pointer;" })
-        ]),
-                el("div", { className: "res-box" }, ["Nourriture : ", el("span", { id: "res-nourriture", text: "100" }), el("small", { id: "rate-nourriture", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+15/h)" })]),
-        el("div", { className: "res-box" }, ["Eau : ", el("span", { id: "res-eau", text: "100" }), el("small", { id: "rate-eau", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+15/h)" })]),
-        el("div", { className: "res-box" }, ["Métaux : ", el("span", { id: "res-metaux", text: "1200" }), el("small", { id: "rate-metaux", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+30/h)" })]),
-        el("div", { className: "res-box" }, ["Métaux rares : ", el("span", { id: "res-metaux-rares", text: "500" }), el("small", { id: "rate-metaux-rares", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+5/h)" })]),
-        el("div", { className: "res-box" }, ["Carburant : ", el("span", { id: "res-carburant", text: "0" }), el("small", { id: "rate-carburant", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+0/h)" })]),
-        el("div", { className: "res-box" }, ["Terrain : ", el("span", { id: "res-terrain", text: "0 / 100" })]),
-        el("div", { className: "res-box" }, ["Énergie : ", el("span", { id: "res-energie", text: "0 / 50" })]),
-        el("div", { className: "res-box" }, ["Civils : ", el("span", { id: "res-cap-civile", text: "0 / 20" })]),
-        el("div", { className: "res-box" }, ["Cap. Militaire : ", el("span", { id: "res-cap-militaire", text: "0 / 30" })]),
-            el("div", { className: "audio-controls" }, [
-            el("audio", { id: "bg-music", loop: "true", src: "assets/audio/ambiance.mp3" }),
-            el("button", { id: "btn-admin-panel", style: "display:none;background:#7c3aed;color:#fff;border:1px solid #c4b5fd;font-weight:bold;", text: "🛠️ Panel Admin", onclick: function() { ouvrirPanelAdmin(); } }),
-            el("button", { id: "btn-music", text: "Musique OFF", onclick: function() { toggleMusic(); } }),
-            el("button", { id: "btn-test-res", text: "+Test Res", onclick: function() { handleAdminAddTestResources(); } }),
-            el("button", { id: "btn-finish-timers", text: "⚡ Finir Timers", onclick: function() { handleAdminFinishTimers(); } }),
-            el("button", { id: "btn-reset-admin", text: "🔄 Reset Monde", onclick: function() { handleAdminResetWorld(); } }),
-            el("button", { id: "btn-logout", text: "Quitter", onclick: function() { handleLogout(); } })
-        ])
-
+// Couper automatiquement la vidéo teaser dès que la page d'accueil se ferme
+const landingObserver = new MutationObserver(function() {
+if (landingPage.classList.contains("hidden")) {
+stopTeaserVideo();
+} else {
+startTeaserVideo();
+}
+});
+landingObserver.observe(landingPage, { attributes: true, attributeFilter: ["class"] });
+// Coupure immédiate dès qu'un bouton de connexion ou création de compte est cliqué
+landingPage.addEventListener("click", function(e) {
+const t = e.target;
+if (t && (t.classList.contains("start-game-btn") || t.classList.contains("google-btn") || t.textContent.indexOf("Mode Test") !== -1)) {
+stopTeaserVideo();
+}
+});
+setTimeout(function() {
+if (landingPage.classList.contains("hidden")) stopTeaserVideo();
+else startTeaserVideo();
+}, 150);
+// 2. MODALE CRÉATION PERSONNAGE
+const creationModal = el("div", { id: "creation-modal", className: "modal-overlay hidden" }, [
+el("div", { className: "modal-box" }, [
+el("h2", { text: "Nouveau Survivant - Europe 2100" }),
+el("p", { className: "modal-subtitle", text: "Choisissez votre identité et votre pays de départ en Europe" }),
+el("div", { className: "form-group" }, [
+el("label", { text: "Sexe du personnage :" }),
+el("div", { className: "sexe-selector" }, [
+el("button", { type: "button", id: "btn-sexe-h", className: "sexe-btn active", text: "Homme", onclick: function() { setCreationSexe("H"); } }),
+el("button", { type: "button", id: "btn-sexe-f", className: "sexe-btn", text: "Femme", onclick: function() { setCreationSexe("F"); } })
+])
+]),
+el("div", { className: "portrait-preview-box" }, [
+el("img", { id: "creation-avatar-preview", src: "", alt: "Portrait" }),
+el("button", { type: "button", className: "random-btn", text: "Changer de visage", onclick: function() { randomizePortrait(); } })
+]),
+el("div", { className: "form-group" }, [
+el("label", { text: "Pseudo du survivant :" }),
+el("input", { type: "text", id: "input-pseudo", maxlength: "18", placeholder: "Ex: MadMax_2100" })
+]),
+el("div", { className: "form-group" }, [
+el("label", { text: "Pays de départ (Europe) :" }),
+el("select", { id: "creation-pays", onchange: function() { updateCreationPaysInfo(); } }),
+el("div", { id: "pays-dispo-info", className: "dispo-box" })
+]),
+el("button", { type: "button", className: "start-game-btn", text: "Fonder mon campement", onclick: function() { validerCreationPersonnage(); } })
+])
+]);
+// 3. MODALE EXPÉDITION / COMBAT / ESPIONNAGE / MISSILES
+const combatModal = el("div", { id: "combat-modal", className: "modal-overlay hidden" }, [
+el("div", { className: "modal-box modal-wide" }, [
+el("h2", { id: "combat-modal-title", text: "Expédition Militaire" }),
+el("p", { id: "combat-modal-target", className: "modal-subtitle" }),
+el("div", { className: "auth-tabs" }, [
+el("button", { type: "button", id: "ctab-raid", className: "auth-tab active", text: "Attaque / Pillage", onclick: function() { switchCombatTab("raid"); } }),
+el("button", { type: "button", id: "ctab-spy", className: "auth-tab", text: "Espionnage (1 Espionne)", onclick: function() { switchCombatTab("spy"); } }),
+el("button", { type: "button", id: "ctab-missile", className: "auth-tab", text: "Tir de Missiles", onclick: function() { switchCombatTab("missile"); } })
+]),
+el("div", { id: "cpanel-raid" }, [
+el("div", { id: "raid-units-selector", className: "raid-units-list" }),
+el("div", { className: "form-group", style: "margin-top:10px;" }, [
+el("label", { text: "Vitesse du convoi (10% = économique, 100% = rapide) :" }),
+el("select", { id: "raid-speed-pct", onchange: function() { recalculerLogistiqueRaid(); } }, [
+opt("100", "100 % (Vitesse maximale)"),
+opt("90", "90 %"), opt("80", "80 %"), opt("70", "70 %"), opt("60", "60 %"),
+opt("50", "50 %"), opt("40", "40 %"), opt("30", "30 %"), opt("20", "20 %"),
+opt("10", "10 % (Économie de carburant maximale)")
+])
+]),
+el("div", { className: "logistics-summary" }, [
+el("span", { id: "logi-transport" }),
+el("span", { id: "logi-fret" }),
+el("span", { id: "logi-vitesse" }),
+el("span", { id: "logi-temps" }),
+el("span", { id: "logi-fuel" })
+]),
+el("button", { type: "button", className: "start-game-btn", text: "Envoyer les troupes (Aller-Retour)", onclick: function() { executerRaid(); } })
+]),
+el("div", { id: "cpanel-spy", className: "hidden" }, [
+el("p", { id: "spy-info-text", className: "modal-subtitle" }),
+el("div", { className: "form-group" }, [
+el("label", { text: "Mission fixe : 1 Espionne envoyée en infiltration" })
+]),
+el("div", { className: "form-group" }, [
+el("label", { text: "Vitesse d'infiltration :" }),
+el("select", { id: "spy-speed-pct", onchange: function() { recalculerLogistiqueSpy(); } }, [
+opt("100", "100 % (Rapide)"), opt("80", "80 %"), opt("60", "60 %"), opt("40", "40 %"), opt("20", "20 %"), opt("10", "10 % (Discret)")
+])
+]),
+el("div", { className: "logistics-summary" }, [
+el("span", { id: "spy-logi-temps" }),
+el("span", { id: "spy-logi-fuel" })
+]),
+el("button", { type: "button", className: "start-game-btn", text: "Envoyer l'Espionne", onclick: function() { executerEspionnage(); } })
+]),
+el("div", { id: "cpanel-missile", className: "hidden" }, [
+el("p", { id: "missile-info-text", className: "modal-subtitle" }),
+el("div", { className: "form-group" }, [
+el("label", { text: "Nombre de missiles à tirer :" }),
+el("input", { type: "number", id: "missile-count-input", min: "1", value: "1" })
+]),
+el("button", { type: "button", className: "start-game-btn", text: "Lancer la frappe balistique", onclick: function() { executerTirMissiles(); } })
+]),
+el("div", { id: "combat-report-box", className: "combat-report hidden" }),
+el("button", { type: "button", className: "random-btn", style: "margin-top:12px;width:100%;", text: "Fermer", onclick: function() { fermerCombatModal(); } })
+])
+]);
+// 4. MODALE DÉPLACEMENT CIVIL (RÉCLAMER QUARTIER / DÉMÉNAGER)
+const moveModal = el("div", { id: "move-modal", className: "modal-overlay hidden" }, [
+el("div", { className: "modal-box" }, [
+el("h2", { id: "move-modal-title", text: "Déplacement de Convoi" }),
+el("p", { id: "move-modal-desc", className: "modal-subtitle" }),
+el("div", { className: "form-group" }, [
+el("label", { text: "Vitesse du convoi (10% = économique, 100% = rapide) :" }),
+el("select", { id: "move-speed-pct", onchange: function() { recalculerLogistiqueDeplacementCivil(); } }, [
+opt("100", "100 % (Vitesse maximale)"),
+opt("90", "90 %"), opt("80", "80 %"), opt("70", "70 %"), opt("60", "60 %"),
+opt("50", "50 %"), opt("40", "40 %"), opt("30", "30 %"), opt("20", "20 %"),
+opt("10", "10 % (Économie de carburant maximale)")
+])
+]),
+el("div", { className: "logistics-summary" }, [
+el("span", { id: "move-logi-vitesse" }),
+el("span", { id: "move-logi-temps" }),
+el("span", { id: "move-logi-fuel" })
+]),
+el("button", { type: "button", className: "start-game-btn", text: "Lancer le déplacement", onclick: function() { confirmerDeplacementCivil(); } }),
+el("button", { type: "button", className: "random-btn", style: "margin-top:8px;width:100%;", text: "Annuler", onclick: function() { fermerMoveModal(); } })
+])
+]);
+// 5. MODALE DÉTAIL D'UN DÉPLACEMENT EN COURS
+const travelDetailModal = el("div", { id: "travel-detail-modal", className: "modal-overlay hidden" }, [
+el("div", { className: "modal-box" }, [
+el("h2", { id: "tdetail-title", text: "Détail du déplacement" }),
+el("div", { id: "tdetail-body", className: "combat-report" }),
+el("button", { type: "button", className: "random-btn", style: "margin-top:12px;width:100%;", text: "Fermer", onclick: function() { document.getElementById("travel-detail-modal").classList.add("hidden"); } })
+])
+]);
+// 6. BARRE SUPÉRIEURE
+const topBar = el("header", { id: "top-bar" }, [
+el("div", { className: "res-box", style: "border-color:#f59e0b;display:flex;align-items:center;gap:6px;" }, [
+"Quartier actif : ",
+el("select", { id: "active-quartier-select", onchange: function() { changerQuartierActif(this.value); }, style: "background:#1c1917;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;font-weight:bold;" }),
+el("button", { type: "button", text: "✏️", title: "Renommer ce quartier", onclick: function() { renommerQuartierActif(); }, style: "background:#292524;color:#fbbf24;border:1px solid #d97706;border-radius:4px;padding:2px 6px;cursor:pointer;" })
+]),
+el("div", { className: "res-box" }, ["Nourriture : ", el("span", { id: "res-nourriture", text: "100" }), el("small", { id: "rate-nourriture", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+15/h)" })]),
+el("div", { className: "res-box" }, ["Eau : ", el("span", { id: "res-eau", text: "100" }), el("small", { id: "rate-eau", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+15/h)" })]),
+el("div", { className: "res-box" }, ["Métaux : ", el("span", { id: "res-metaux", text: "1200" }), el("small", { id: "rate-metaux", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+30/h)" })]),
+el("div", { className: "res-box" }, ["Métaux rares : ", el("span", { id: "res-metaux-rares", text: "500" }), el("small", { id: "rate-metaux-rares", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+5/h)" })]),
+el("div", { className: "res-box" }, ["Carburant : ", el("span", { id: "res-carburant", text: "0" }), el("small", { id: "rate-carburant", style: "color:#4ade80;margin-left:4px;font-weight:normal;", text: "(+0/h)" })]),
+el("div", { className: "res-box" }, ["Terrain : ", el("span", { id: "res-terrain", text: "0 / 100" })]),
+el("div", { className: "res-box" }, ["Énergie : ", el("span", { id: "res-energie", text: "0 / 50" })]),
+el("div", { className: "res-box" }, ["Civils : ", el("span", { id: "res-cap-civile", text: "0 / 20" })]),
+el("div", { className: "res-box" }, ["Cap. Militaire : ", el("span", { id: "res-cap-militaire", text: "0 / 30" })]),
+el("div", { className: "audio-controls" }, [
+el("audio", { id: "bg-music", loop: "true", src: "assets/audio/ambiance.mp3" }),
+el("button", { id: "btn-admin-panel", style: "display:none;background:#7c3aed;color:#fff;border:1px solid #c4b5fd;font-weight:bold;", text: "🛠️ Panel Admin", onclick: function() { ouvrirPanelAdmin(); } }),
+el("button", { id: "btn-music", text: "Musique OFF", onclick: function() { toggleMusic(); } }),
+el("button", { id: "btn-test-res", text: "+Test Res", onclick: function() { handleAdminAddTestResources(); } }),
+el("button", { id: "btn-finish-timers", text: "⚡ Finir Timers", onclick: function() { handleAdminFinishTimers(); } }),
+el("button", { id: "btn-reset-admin", text: "🔄 Reset Monde", onclick: function() { handleAdminResetWorld(); } }),
+el("button", { id: "btn-logout", text: "Quitter", onclick: function() { handleLogout(); } })
+])
 ]);
 // 7. MENU LATÉRAL
 function navBtn(secId, label, active, customId) {
@@ -378,20 +371,20 @@ onclick: function() { showSection(secId, this); }
 if (customId) props.id = customId;
 return el("button", props);
 }
-    const sidebar = el("nav", { id: "sidebar" }, [
-        navBtn("vue-ensemble", "Vue d'ensemble", true, "nav-vue-ensemble"),
-        navBtn("batiments-civils", "Bâtiments civils", false),
-        navBtn("batiments-militaires", "Bâtiments militaires", false),
-        navBtn("defenses", "Défenses", false),
-        navBtn("recherche", "Recherche", false),
-        navBtn("armee", "Armée", false),
-        navBtn("poste-commandement", "📡 Poste de commandement", false, "nav-commandement"),
-        navBtn("marche", "Le Marché", false),
-        navBtn("carte", "Carte (Europe)", false),
-        navBtn("courrier", "Courrier", false, "nav-courrier"),
-        navBtn("bande", "Ma Bande", false),
-        navBtn("classement", "Classement", false)
-    ]);
+const sidebar = el("nav", { id: "sidebar" }, [
+navBtn("vue-ensemble", "Vue d'ensemble", true, "nav-vue-ensemble"),
+navBtn("batiments-civils", "Bâtiments civils", false),
+navBtn("batiments-militaires", "Bâtiments militaires", false),
+navBtn("defenses", "Défenses", false),
+navBtn("recherche", "Recherche", false),
+navBtn("armee", "Armée", false),
+navBtn("poste-commandement", "📡 Poste de commandement", false, "nav-commandement"),
+navBtn("marche", "Le Marché", false),
+navBtn("carte", "Carte (Europe)", false),
+navBtn("courrier", "Courrier", false, "nav-courrier"),
+navBtn("bande", "Ma Bande", false),
+navBtn("classement", "Classement", false)
+]);
 // 8. SECTIONS PRINCIPALES
 const secVue = el("section", { id: "vue-ensemble", className: "game-section active" }, [
 el("div", { className: "player-card" }, [
@@ -631,38 +624,38 @@ el("textarea", { id: "mail-body-input", rows: "4", style: "width:100%;padding:8p
 el("button", { type: "button", className: "start-game-btn", text: "Envoyer", onclick: function() { envoyerMessageJoueur(); } })
 ])
 ]);
-    const secCommandement = el("section", { id: "poste-commandement", className: "game-section" }, [
-        el("div", { className: "section-header" }, [
-            el("h2", { text: "📡 Poste de commandement & Logistique" }),
-            el("p", { text: "Transfert de ressources et redéploiement de troupes entre vos quartiers" })
-        ]),
-        el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:1px solid #57534e;margin-bottom:16px;background:linear-gradient(135deg,#1c1917,#292524);min-height:140px;display:flex;align-items:center;padding:18px;" }, [
-            el("img", {
-                src: "assets/images/poste_commandement.png",
-                alt: "Poste de commandement",
-                style: "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.35;pointer-events:none;",
-                onerror: function() { this.style.display = "none"; }
-            }),
-            el("div", { style: "position:relative;z-index:1;max-width:780px;background:rgba(20,18,16,0.72);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;" }, [
-                el("h3", { style: "color:#fbbf24;margin:0 0 6px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
-                el("p", { style: "color:#e7e5e4;margin:0;font-size:0.92rem;", text: "Planifiez vos convois logistiques entre votre QG Principal et vos Colonies : envoyez un ravitaillement avec retour automatique des troupes, ou transférez des garnisons et véhicules pour qu'ils restent stationnés sur place." })
-            ])
-        ]),
-        el("div", { id: "commandement-dynamic-root" })
-    ]);
-    const secBande = el("section", { id: "bande", className: "game-section" }, [
-        el("div", { id: "bande-dynamic-root" })
-    ]);
-    const secClassement = el("section", { id: "classement", className: "game-section" }, [
-        el("div", { id: "classement-dynamic-root" })
-    ]);
-    const contentArea = el("main", { id: "content-area" }, [secVue, secCiv, secMil, secDef, secRech, secArmee, secCommandement, secMarche, secCarte, secCourrier, secBande, secClassement]);
-    const mainContainer = el("div", { id: "main-container" }, [sidebar, contentArea]);
-    root.appendChild(landingPage);
-    root.appendChild(creationModal);
-    root.appendChild(combatModal);
-    root.appendChild(moveModal);
-    root.appendChild(travelDetailModal);
-    root.appendChild(topBar);
-    root.appendChild(mainContainer);
+const secCommandement = el("section", { id: "poste-commandement", className: "game-section" }, [
+el("div", { className: "section-header" }, [
+el("h2", { text: "📡 Poste de commandement & Logistique" }),
+el("p", { text: "Transfert de ressources et redéploiement de troupes entre vos quartiers" })
+]),
+el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:1px solid #57534e;margin-bottom:16px;background:linear-gradient(135deg,#1c1917,#292524);min-height:140px;display:flex;align-items:center;padding:18px;" }, [
+el("img", {
+src: "assets/images/poste_commandement.png",
+alt: "Poste de commandement",
+style: "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.35;pointer-events:none;",
+onerror: function() { this.style.display = "none"; }
+}),
+el("div", { style: "position:relative;z-index:1;max-width:780px;background:rgba(20,18,16,0.72);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;" }, [
+el("h3", { style: "color:#fbbf24;margin:0 0 6px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
+el("p", { style: "color:#e7e5e4;margin:0;font-size:0.92rem;", text: "Planifiez vos convois logistiques entre votre QG Principal et vos Colonies : envoyez un ravitaillement avec retour automatique des troupes, ou transférez des garnisons et véhicules pour qu'ils restent stationnés sur place." })
+])
+]),
+el("div", { id: "commandement-dynamic-root" })
+]);
+const secBande = el("section", { id: "bande", className: "game-section" }, [
+el("div", { id: "bande-dynamic-root" })
+]);
+const secClassement = el("section", { id: "classement", className: "game-section" }, [
+el("div", { id: "classement-dynamic-root" })
+]);
+const contentArea = el("main", { id: "content-area" }, [secVue, secCiv, secMil, secDef, secRech, secArmee, secCommandement, secMarche, secCarte, secCourrier, secBande, secClassement]);
+const mainContainer = el("div", { id: "main-container" }, [sidebar, contentArea]);
+root.appendChild(landingPage);
+root.appendChild(creationModal);
+root.appendChild(combatModal);
+root.appendChild(moveModal);
+root.appendChild(travelDetailModal);
+root.appendChild(topBar);
+root.appendChild(mainContainer);
 })();

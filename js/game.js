@@ -2135,7 +2135,7 @@ function lancerProductionArmee(type, index, qte) {
 
 // RENDU ET CONSTRUCTION DES DÉFENSES
 function renderDefenses() {
-    const container = document.getElementById("list-defenses");
+    const container = document.getElementById("list-bat-defenses") || document.getElementById("list-defenses");
     if (!container) return;
     const ctx = getActiveQuartierContext();
     const bunkerLvl = getBatMilLevel("bunker");
