@@ -1330,6 +1330,11 @@ const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv
 const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
 const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = bat.effetTexte;
 topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
+        img.style.cursor = "pointer";
+        img.title = "Cliquez pour voir la fiche détaillée et les 10 prochains niveaux";
+        img.onclick = function() { ouvrirFicheDetailBatiment(categorie, index); };
+        title.style.cursor = "pointer";
+        title.onclick = function() { ouvrirFicheDetailBatiment(categorie, index); };
 const enChantier = (fp.batiments || []).find(function(x) { return x.categorie === categorie && x.id === bat.id; });
 if (enChantier) {
 const timerTag = document.createElement("div");
@@ -2453,4 +2458,177 @@ traiterFilesProductionTempsReel();
 traiterDeplacementsTempsReel();
 saveCurrentPlayerState();
 renderTout();
+}
+// =========================================================
+// FICHE TECHNIQUE DÉTAILLÉE D'UN BÂTIMENT (10 PROCHAINS NIVEAUX)
+// =========================================================
+function getValeurEffetBatimentAuNiveau(bat, niv) {
+    if (!bat || niv <= 0) return "—";
+    if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
+        const prodH = Math.round(bat.valeurEffet * niv * Math.pow(1.1, niv));
+        return "+" + prodH.toLocaleString("fr-FR") + " / h";
+    }
+    if (bat.typeEffet === "capCivile") {
+        return "+" + (bat.valeurEffet * niv).toLocaleString("fr-FR") + " Civils max";
+    }
+    if (bat.typeEffet === "energieProd") {
+        return "+" + (bat.valeurEffet * niv).toLocaleString("fr-FR") + " Énergie";
+    }
+    if (bat.typeEffet === "capMilitaire") {
+        return "+" + (bat.valeurEffet * niv).toLocaleString("fr-FR") + " Cap. militaire";
+    }
+    if (bat.id === "qg") {
+        return "Niv. max bâtiments : " + niv + " | Terrain +" + (niv * 10);
+    }
+    if (bat.id === "grue") {
+        return "Temps civils : " + Math.round(Math.pow(0.75, niv) * 100) + " %";
+    }
+    if (bat.id === "bibliotheque") {
+        return "Recherches Niv. " + niv + " | Temps : " + Math.round(Math.pow(0.9, niv) * 100) + " %";
+    }
+    if (bat.id === "marche") {
+        const taxe = Math.max(0, Math.round((10 - niv * 0.2) * 10) / 10);
+        return "Taxe marchands : " + taxe + " %";
+    }
+    if (bat.id === "bunker") {
+        return "Temps défenses : " + Math.round(Math.pow(0.9, niv) * 100) + " %";
+    }
+    if (bat.id === "caserne") {
+        return "Temps infanterie : " + Math.round(Math.pow(0.9, niv) * 100) + " %";
+    }
+    if (bat.id === "hangars") {
+        return "Temps véhicules : " + Math.round(Math.pow(0.9, niv) * 100) + " %";
+    }
+    if (bat.id === "muraille") {
+        return "+" + (niv * 20) + " % Défense camp";
+    }
+    if (bat.id === "tour_observation") {
+        return "+" + (niv * 10) + " % Espionnage (" + (1 + Math.floor(niv / 2)) + " sim.)";
+    }
+    return "Niveau " + niv;
+}
+
+function ouvrirFicheDetailBatiment(categorie, index) {
+    const ctx = getActiveQuartierContext();
+    if (!ctx) return;
+    const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilitaires;
+    const bat = liste[index];
+    if (!bat) return;
+
+    let modal = document.getElementById("batiment-detail-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "batiment-detail-modal";
+        document.body.appendChild(modal);
+    }
+
+    const stats = getStatsGlobales();
+    const isQG = bat.id === "qg";
+    const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
+    const pre = verifierPrerequis(bat.id);
+    const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
+    const fp = ctx.filesProduction || { batiments: new Array() };
+    const filePleine = fp.batiments.length >= getMaxFileBatiments();
+    const dureeActuelle = getDureeBatimentSec(bat, categorie);
+
+    // Génération des 10 prochains niveaux
+    const mult = bat.multCout || 1.6;
+    let simMetaux = bat.coutMetaux;
+    let simRares = bat.coutMetauxRares || 0;
+    let lignesTableau = "";
+
+    for (let step = 1; step <= 10; step++) {
+        const nivCible = bat.niveau + step;
+        const estActuel = (step === 1);
+        const bgRow = estActuel ? "background:#451a03;font-weight:bold;" : (step % 2 === 0 ? "background:#1c1917;" : "background:#292524;");
+        const rentabiliteTxt = getValeurEffetBatimentAuNiveau(bat, nivCible);
+        const batSim = Object.assign({}, bat, { coutMetaux: simMetaux, coutMetauxRares: simRares });
+        const dureeStep = getDureeBatimentSec(batSim, categorie);
+
+        lignesTableau += "<tr style='" + bgRow + "'>" +
+            "<td style='padding:7px 8px;color:#fbbf24;'>Niv. " + nivCible + (estActuel ? " (Prochain)" : "") + "</td>" +
+            "<td style='padding:7px 8px;color:#4ade80;'>" + rentabiliteTxt + "</td>" +
+            "<td style='padding:7px 8px;'>" + simMetaux.toLocaleString("fr-FR") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (simRares > 0 ? simRares.toLocaleString("fr-FR") : "—") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (bat.coutTerrain > 0 ? bat.coutTerrain : "—") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (bat.coutEnergie > 0 ? bat.coutEnergie : "—") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (bat.coutCivils > 0 ? bat.coutCivils : "—") + "</td>" +
+            "<td style='padding:7px 8px;color:#a8a29e;'>" + formatDureeSecondes(dureeStep) + "</td>" +
+        "</tr>";
+
+        simMetaux = Math.floor(simMetaux * mult);
+        if (simRares > 0) simRares = Math.ceil(simRares * (mult - 0.1));
+    }
+
+    let boutonActionHtml = "";
+    if (!pre.ok) {
+        boutonActionHtml = "<button type='button' disabled style='padding:10px 16px;background:#44403c;color:#a8a29e;border:1px solid #57534e;border-radius:6px;cursor:not-allowed;'>Requiert : " + pre.manquants.join(", ") + "</button>";
+    } else if (bloqueParQG) {
+        boutonActionHtml = "<button type='button' disabled style='padding:10px 16px;background:#44403c;color:#a8a29e;border:1px solid #57534e;border-radius:6px;cursor:not-allowed;'>Requiert QG Niv. " + (nivPlanifie + 1) + "</button>";
+    } else if (filePleine) {
+        boutonActionHtml = "<button type='button' disabled style='padding:10px 16px;background:#44403c;color:#a8a29e;border:1px solid #57534e;border-radius:6px;cursor:not-allowed;'>File chantier pleine</button>";
+    } else {
+        const labelBtn = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Lancer l'amélioration (Niv. " + (nivPlanifie + 1) + ")";
+        boutonActionHtml = "<button type='button' onclick='upgradeBatiment(\"" + categorie + "\", " + index + "); fermerFicheDetailBatiment();' style='padding:10px 18px;background:#d97706;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>🔨 " + labelBtn + "</button>";
+    }
+
+    modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.onclick = function(e) { if (e.target === modal) fermerFicheDetailBatiment(); };
+
+    modal.innerHTML =
+        "<div style='width:100%;max-width:860px;max-height:92vh;overflow-y:auto;background:#1c1917;border:2px solid #f59e0b;border-radius:12px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.95);color:#e7e5e4;'>" +
+            "<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #44403c;padding-bottom:12px;margin-bottom:18px;'>" +
+                "<h2 style='color:#f59e0b;margin:0;font-size:1.35rem;'>" + bat.nom + " <span style='color:#a8a29e;font-size:1rem;'>(Niveau actuel : " + bat.niveau + ")</span></h2>" +
+                "<button type='button' onclick='fermerFicheDetailBatiment()' style='background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:bold;'>✕</button>" +
+            "</div>" +
+
+            "<div style='display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start;margin-bottom:20px;'>" +
+                "<div style='background:#292524;border:1px solid #57534e;border-radius:10px;padding:10px;text-align:center;'>" +
+                    "<img src='" + bat.image + "' alt='" + bat.nom + "' style='width:205px;height:205px;object-fit:cover;border-radius:8px;display:block;margin:0 auto;' onerror='this.style.display=\"none\"'>" +
+                    "<div style='margin-top:8px;font-size:0.85rem;color:#fbbf24;font-weight:bold;'>Rendement actuel : " + getValeurEffetBatimentAuNiveau(bat, bat.niveau) + "</div>" +
+                "</div>" +
+
+                "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+                    "<p style='font-style:italic;color:#d6d3d1;background:#292524;padding:10px 12px;border-left:3px solid #f59e0b;border-radius:4px;margin:0;'>« " + bat.blague + " »</p>" +
+                    "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:12px;'>" +
+                        "<div style='color:#4ade80;font-weight:bold;margin-bottom:6px;'>Effet : " + bat.effetTexte + "</div>" +
+                        "<div style='font-size:0.9rem;color:#e7e5e4;line-height:1.5;'>" +
+                            "<strong>Coût prochain niveau (Niv. " + (bat.niveau + 1) + ") :</strong><br>" +
+                            "• Métaux : <strong>" + bat.coutMetaux.toLocaleString("fr-FR") + "</strong>" +
+                            (bat.coutMetauxRares > 0 ? (" | Métaux rares : <strong>" + bat.coutMetauxRares.toLocaleString("fr-FR") + "</strong>") : "") + "<br>" +
+                            "• Emprise : Terrain <strong>" + (bat.coutTerrain || 0) + "</strong> | Énergie <strong>" + (bat.coutEnergie || 0) + "</strong> | Civils <strong>" + (bat.coutCivils || 0) + "</strong><br>" +
+                            "• Durée de construction : <strong>" + formatDureeSecondes(dureeActuelle) + "</strong>" +
+                        "</div>" +
+                    "</div>" +
+                    "<div style='display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;'>" +
+                        boutonActionHtml +
+                        "<button type='button' onclick='fermerFicheDetailBatiment()' style='padding:10px 16px;background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;cursor:pointer;'>Fermer</button>" +
+                    "</div>" +
+                "</div>" +
+            "</div>" +
+
+                        "<h3 style='color:#fbbf24;font-size:1.05rem;margin:0 0 10px 0;'>📊 Projection des 10 prochains niveaux</h3>" +
+            "<div style='overflow-x:auto;border:1px solid #44403c;border-radius:8px;'>" +
+                "<table style='width:100%;border-collapse:collapse;font-size:0.86rem;text-align:left;'>" +
+                    "<thead>" +
+                        "<tr style='background:#292524;color:#fbbf24;border-bottom:1px solid #57534e;'>" +
+                            "<th style='padding:8px;'>Niveau</th>" +
+                            "<th style='padding:8px;'>Rendement / Bonus</th>" +
+                            "<th style='padding:8px;'>Métaux</th>" +
+                            "<th style='padding:8px;'>Métaux rares</th>" +
+                            "<th style='padding:8px;'>Terrain</th>" +
+                            "<th style='padding:8px;'>Énergie</th>" +
+                            "<th style='padding:8px;'>Civils</th>" +
+                            "<th style='padding:8px;'>Durée</th>" +
+                        "</tr>" +
+                    "</thead>" +
+                    "<tbody>" + lignesTableau + "</tbody>" +
+                "</table>" +
+            "</div>" +
+        "</div>";
+}
+
+function fermerFicheDetailBatiment() {
+    const modal = document.getElementById("batiment-detail-modal");
+    if (modal) modal.style.display = "none";
 }
