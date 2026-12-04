@@ -81,9 +81,13 @@
             el("button", { type: "button", id: "tab-login", className: "auth-tab active", text: "Connexion", onclick: function() { switchAuthTab("login"); } }),
             el("button", { type: "button", id: "tab-register", className: "auth-tab", text: "Inscription (Gratuit)", onclick: function() { switchAuthTab("register"); } })
         ]),
-        el("div", { id: "form-login", className: "landing-auth-row" }, [
-            el("input", { type: "email", id: "login-email", placeholder: "Adresse e-mail" }),
-            el("input", { type: "password", id: "login-pass", placeholder: "Mot de passe" }),
+        el("div", { id: "form-login", className: "landing-auth-row", style: "flex-wrap:wrap;align-items:center;" }, [
+            el("input", { type: "email", id: "login-email", placeholder: "Adresse e-mail", autocomplete: "username" }),
+            el("input", { type: "password", id: "login-pass", placeholder: "Mot de passe", autocomplete: "current-password" }),
+            el("label", { style: "display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;color:#d6d3d1;cursor:pointer;user-select:none;" }, [
+                el("input", { type: "checkbox", id: "login-remember", style: "width:auto;margin:0;cursor:pointer;" }),
+                "Se souvenir"
+            ]),
             el("button", { type: "button", className: "start-game-btn", style: "width:auto;padding:7px 14px;margin:0;", text: "Jouer", onclick: function() { handleLogin(); } }),
             el("button", { type: "button", className: "google-btn", style: "width:auto;padding:7px 10px;margin:0;", text: "G", title: "Continuer avec Google", onclick: function() { handleGoogleAuth(); } })
         ]),
@@ -168,13 +172,12 @@
                             el("p", { text: "Repaire collectif de Bande évolutif (équipements communs, ateliers, infirmerie et défenses de clan) et équilibrage selon vos retours de test." })
                         ]),
                         el("div", { className: "roadmap-item" }, [
-                            el("span", { className: "roadmap-badge-next", text: "🏆 PHASE 3 — À VENIR (VERSION 1.0)" }),
-                            el("p", { text: "Mise en place d'un système de saisons compétitives une fois le jeu passé en version 1.0." })
-                        ])
-                    ]),
-
-                    el("div", { className: "landing-card donation-box" }, [
-                        el("div", {}, [
+el("span", { className: "roadmap-badge-next", text: "🏆 PHASE 3 — À VENIR (VERSION 1.0)" }),
+el("p", { text: "Mise en place d'un système de saisons compétitives une fois le jeu passé en version 1.0." })
+])
+]),
+el("div", { className: "landing-card donation-box" }, [
+el("div", {}, [
 el("h3", { text: "☕ Soutenir le développement du projet" }),
 el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
 el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
@@ -197,7 +200,6 @@ el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée un
 ])
 ])
 ]);
-// Couper automatiquement la vidéo teaser dès que la page d'accueil se ferme
 const landingObserver = new MutationObserver(function() {
 if (landingPage.classList.contains("hidden")) {
 stopTeaserVideo();
@@ -206,7 +208,6 @@ startTeaserVideo();
 }
 });
 landingObserver.observe(landingPage, { attributes: true, attributeFilter: ["class"] });
-// Coupure immédiate dès qu'un bouton de connexion ou création de compte est cliqué
 landingPage.addEventListener("click", function(e) {
 const t = e.target;
 if (t && (t.classList.contains("start-game-btn") || t.classList.contains("google-btn") || t.textContent.indexOf("Mode Test") !== -1)) {
@@ -333,6 +334,18 @@ el("div", { className: "modal-box" }, [
 el("h2", { id: "tdetail-title", text: "Détail du déplacement" }),
 el("div", { id: "tdetail-body", className: "combat-report" }),
 el("button", { type: "button", className: "random-btn", style: "margin-top:12px;width:100%;", text: "Fermer", onclick: function() { document.getElementById("travel-detail-modal").classList.add("hidden"); } })
+])
+]);
+// 5b. MODALE PANEL ADMIN
+const adminModal = el("div", { id: "admin-modal", className: "modal-overlay hidden" }, [
+el("div", { className: "modal-box" }, [
+el("h2", { text: "🛠️ Panel Admin" }),
+el("p", { className: "modal-subtitle", text: "Outils de test et d'administration" }),
+el("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:10px;" }, [
+el("button", { type: "button", className: "start-game-btn", text: "+10 000 Ressources (Quartier actif)", onclick: function() { adminAjouterRessources(10000); } }),
+el("button", { type: "button", className: "start-game-btn", text: "⚡ Terminer toutes les files", onclick: function() { adminTerminerFilesInstantanement(); } }),
+el("button", { type: "button", className: "random-btn", text: "Fermer", onclick: function() { fermerAdminPanel(); } })
+])
 ])
 ]);
 // 6. BARRE SUPÉRIEURE
@@ -656,6 +669,18 @@ root.appendChild(creationModal);
 root.appendChild(combatModal);
 root.appendChild(moveModal);
 root.appendChild(travelDetailModal);
+root.appendChild(adminModal);
 root.appendChild(topBar);
 root.appendChild(mainContainer);
+try {
+const savedCreds = JSON.parse(localStorage.getItem("survie2100_remember_creds") || "null");
+if (savedCreds && savedCreds.email) {
+const inpEmail = document.getElementById("login-email");
+const inpPass = document.getElementById("login-pass");
+const chkRem = document.getElementById("login-remember");
+if (inpEmail) inpEmail.value = savedCreds.email;
+if (inpPass && savedCreds.pass) inpPass.value = savedCreds.pass;
+if (chkRem) chkRem.checked = true;
+}
+} catch (e) {}
 })();
