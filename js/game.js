@@ -213,12 +213,42 @@ function updateMap() {
         }
         tr.appendChild(tdQ); tr.appendChild(tdEtat); tr.appendChild(tdCamp);
         tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAct);
-        tbody.appendChild(tr);
+                tbody.appendChild(tr);
     }
 }
-const b = liste.find(function(x) { return x.id === id; });
-return b ? b.niveau : 0;
+
+function renderTout() {
+    if (!gameState) return;
+    const ctx = getActiveQuartierContext();
+    renderQuartierSelectorUI();
+    initMapSelectors();
+    renderListeBatiments(ctx.batimentsCivils || [], "list-bat-civils", "civil");
+    renderListeBatiments(ctx.batimentsMilitaires || [], "list-bat-militaires", "militaire");
+    renderRecherches();
+    renderArmee();
+    renderDefenses();
+    renderCourrier();
+    renderCampVisual();
+    renderFilesProductionUI();
+    renderDeplacementsTable();
+    if (typeof renderBandeSection === "function") renderBandeSection();
+    if (typeof renderClassementSection === "function") renderClassementSection();
+    if (typeof renderPosteCommandement === "function") renderPosteCommandement();
+    updateUI();
 }
+
+function getRechLevel(id) {
+    const r = (gameState.recherches || []).find(function(x) { return x.id === id; });
+    return r ? r.niveau : 0;
+}
+
+function getBatCivilLevel(id) {
+    const ctx = getActiveQuartierContext();
+    const liste = ctx ? ctx.batimentsCivils : (gameState.batimentsCivils || []);
+    const b = liste.find(function(x) { return x.id === id; });
+    return b ? b.niveau : 0;
+}
+
 function getBatMilLevel(id) {
 const ctx = getActiveQuartierContext();
 const liste = ctx ? ctx.batimentsMilitaires : (gameState.batimentsMilitaires || []);
@@ -1463,29 +1493,29 @@ renderTout();
 renderDeplacementsTable();
 }
 function renderDeplacementsTable() {
-const tbody = document.getElementById("active-travels-body");
-if (!tbody) return;
-tbody.innerHTML = "";
-const liste = gameState.deplacementsEnCours || [];
-if (liste.length === 0) {
-tbody.innerHTML = "Aucun déplacement en cours.";
-return;
-}
-const now = Date.now();
-liste.forEach(function(tr) {
-const cibleTs = tr.resoluAller ? tr.retourTimestamp : tr.arriveeTimestamp;
-const resteSec = Math.max(0, Math.ceil((cibleTs - now) / 1000));
-const row = document.createElement("tr");
-row.style.cursor = "pointer";
-row.onclick = function() { ouvrirDetailDeplacement(tr.id); };
-row.innerHTML = "" + tr.labelMission + "" +
-"" + tr.phase + "" +
-"" + tr.origine + "" +
-"" + tr.destination + "" +
-"" + tr.speedPct + " %" +
-"" + formatDureeSecondes(resteSec) + "";
-tbody.appendChild(row);
-});
+    const tbody = document.getElementById("active-travels-body");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    const liste = gameState.deplacementsEnCours || new Array();
+    if (liste.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='6' style='text-align:center;color:#a8a29e;'>Aucun déplacement en cours.</td></tr>";
+        return;
+    }
+    const now = Date.now();
+    liste.forEach(function(tr) {
+        const cibleTs = tr.resoluAller ? tr.retourTimestamp : tr.arriveeTimestamp;
+        const resteSec = Math.max(0, Math.ceil((cibleTs - now) / 1000));
+        const row = document.createElement("tr");
+        row.style.cursor = "pointer";
+        row.onclick = function() { ouvrirDetailDeplacement(tr.id); };
+        row.innerHTML = "<td>" + tr.labelMission + "</td>" +
+            "<td>" + tr.phase + "</td>" +
+            "<td>" + tr.origine + "</td>" +
+            "<td>" + tr.destination + "</td>" +
+            "<td>" + tr.speedPct + " %</td>" +
+            "<td><strong>" + formatDureeSecondes(resteSec) + "</strong></td>";
+        tbody.appendChild(row);
+    });
 }
 function ouvrirDetailDeplacement(id) {
 const tr = (gameState.deplacementsEnCours || []).find(function(x) { return x.id === id; });
@@ -1897,14 +1927,14 @@ renderTout();
 // POSTE DE COMMANDEMENT & PANEL ADMIN
 // =========================================================
 function renderPosteCommandement() {
-const root = document.getElementById("commandement-dynamic-root");
-if (!root || !gameState) return;
-const zones = getAllPlayerZones();
-if (zones.length < 2) {
-root.innerHTML = "Vous ne possédez actuellement qu'un seul quartier.Fondez une colonie via la Carte d'Europe avec un Convoi exceptionnel pour débloquer les transferts logistiques entre quartiers.";
-return;
-}
-root.innerHTML = "" + zones.length + " quartiers connectés au réseau radio.Utilisez le sélecteur « Quartier actif » en haut de l'écran pour basculer instantanément entre votre QG Principal et vos Colonies.";
+    const root = document.getElementById("commandement-dynamic-root");
+    if (!root || !gameState) return;
+    const zones = getAllPlayerZones();
+    if (zones.length < 2) {
+        root.innerHTML = "<div class='logistics-summary'><p style='color:#fbbf24;font-weight:bold;'>Vous ne possédez actuellement qu'un seul quartier.</p><p style='color:#a8a29e;margin-top:4px;'>Fondez une colonie via la Carte d'Europe avec un Convoi exceptionnel pour débloquer les transferts logistiques entre quartiers.</p></div>";
+        return;
+    }
+    root.innerHTML = "<div class='logistics-summary'><p style='color:#4ade80;font-weight:bold;'>" + zones.length + " quartiers connectés au réseau radio.</p><p style='color:#e7e5e4;margin-top:4px;'>Utilisez le sélecteur « Quartier actif » en haut de l'écran pour basculer instantanément entre votre QG Principal et vos Colonies.</p></div>";
 }
 function ouvrirPanelAdmin() {
 if (!estCompteAdminPerso()) return;
