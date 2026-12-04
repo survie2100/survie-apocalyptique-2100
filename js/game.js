@@ -2031,52 +2031,69 @@ async function ouvrirPanelAdmin() {
     if (!estCompteAdminPerso()) return;
     const modal = document.getElementById("admin-modal");
     if (!modal) return;
-    modal.innerHTML = "<div id='admin-modal-inner' class='modal-box' style='max-width:560px;width:92vw;max-height:88vh;overflow-y:auto;background:#1c1917;border:2px solid #f59e0b;border-radius:10px;padding:18px;box-shadow:0 10px 35px rgba(0,0,0,0.85);'></div>";
-    const box = document.getElementById("admin-modal-inner");
 
-    box.innerHTML =
-        "<h2 style='color:#f59e0b;margin-bottom:4px;'>🛠️ Panel Admin — Survie 2100</h2>" +
-        "<p style='color:#a8a29e;font-size:0.88rem;margin-bottom:12px;'>Outils d'administration et gestion des survivants</p>" +
-        "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;'>" +
-            "<button type='button' onclick='adminAjouterRessources(10000)' style='flex:1;min-width:180px;'>+10 000 Ressources (Quartier actif)</button>" +
-            "<button type='button' onclick='adminTerminerFilesInstantanement()' style='flex:1;min-width:180px;'>⚡ Terminer toutes les files</button>" +
-        "</div>" +
-        "<hr style='border-color:#44403c;margin:10px 0;'>" +
-        "<h3 style='color:#fbbf24;font-size:1rem;margin-bottom:6px;'>🎁 Donner des ressources à un ou plusieurs joueurs</h3>" +
-        "<div style='display:flex;flex-direction:column;gap:6px;margin-bottom:12px;'>" +
-            "<select id='admin-gift-target' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'><option value=''>Chargement des joueurs...</option></select>" +
-            "<div style='display:flex;gap:6px;'>" +
-                "<select id='admin-gift-res' style='flex:1;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
-                    "<option value='nourriture'>Nourriture</option>" +
-                    "<option value='eau'>Eau</option>" +
-                    "<option value='metaux' selected>Métaux</option>" +
-                    "<option value='metauxRares'>Métaux rares</option>" +
-                    "<option value='carburant'>Carburant</option>" +
-                "</select>" +
-                "<input id='admin-gift-qty' type='number' min='1' value='1000' style='width:120px;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+    modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.innerHTML =
+        "<div style='width:100%;max-width:640px;max-height:90vh;overflow-y:auto;background:#1c1917;border:2px solid #f59e0b;border-radius:12px;padding:22px;box-shadow:0 15px 40px rgba(0,0,0,0.9);color:#e7e5e4;'>" +
+            "<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #44403c;padding-bottom:12px;margin-bottom:16px;'>" +
+                "<div>" +
+                    "<h2 style='color:#f59e0b;margin:0;font-size:1.3rem;'>🛠️ Panel Admin — Survie 2100</h2>" +
+                    "<p style='color:#a8a29e;font-size:0.85rem;margin:4px 0 0 0;'>Gestion des survivants, ravitaillements et annonces globales</p>" +
+                "</div>" +
+                "<button type='button' onclick='fermerAdminPanel()' style='background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;padding:6px 12px;cursor:pointer;'>✕</button>" +
             "</div>" +
-            "<button type='button' onclick='adminEnvoyerCadeauRessources()'>🎁 Envoyer les ressources</button>" +
-        "</div>" +
-        "<hr style='border-color:#44403c;margin:10px 0;'>" +
-        "<h3 style='color:#fbbf24;font-size:1rem;margin-bottom:6px;'>📢 Envoyer un message Admin</h3>" +
-        "<div style='display:flex;flex-direction:column;gap:6px;margin-bottom:12px;'>" +
-            "<select id='admin-msg-target' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'><option value=''>Chargement des joueurs...</option></select>" +
-            "<input id='admin-msg-subject' type='text' placeholder='Sujet de l annonce...' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
-            "<textarea id='admin-msg-body' rows='3' placeholder='Message officiel pour les survivants...' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></textarea>" +
-            "<button type='button' onclick='adminEnvoyerMessageJoueurs()'>📨 Envoyer le message</button>" +
-        "</div>" +
-        "<hr style='border-color:#44403c;margin:10px 0;'>" +
-        "<h3 style='color:#fbbf24;font-size:1rem;margin-bottom:6px;'>📍 Déplacer un joueur sur la carte</h3>" +
-        "<div style='display:flex;flex-direction:column;gap:6px;margin-bottom:14px;'>" +
-            "<select id='admin-move-target' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'><option value=''>Chargement des joueurs...</option></select>" +
-            "<div style='display:flex;gap:6px;'>" +
-                "<input id='admin-move-pays' type='text' value='Belgique' placeholder='Pays' style='flex:1;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
-                "<input id='admin-move-ville' type='text' value='Louvain' placeholder='Ville' style='flex:1;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
-                "<input id='admin-move-quartier' type='number' min='1' max='20' value='6' style='width:75px;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+
+            "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:14px;margin-bottom:14px;'>" +
+                "<h3 style='color:#fbbf24;font-size:0.95rem;margin:0 0 10px 0;'>⚡ Actions rapides (Quartier actif)</h3>" +
+                "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;'>" +
+                    "<button type='button' onclick='adminAjouterRessources(10000)' style='padding:9px;background:#b45309;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>+10 000 Ressources</button>" +
+                    "<button type='button' onclick='adminTerminerFilesInstantanement()' style='padding:9px;background:#047857;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>⚡ Terminer toutes les files</button>" +
+                "</div>" +
             "</div>" +
-            "<button type='button' onclick='adminDeplacerJoueurCarte()'>🚚 Déplacer ce survivant</button>" +
-        "</div>" +
-        "<button type='button' onclick='fermerAdminPanel()' style='width:100%;background:#44403c;'>Fermer</button>";
+
+            "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:14px;margin-bottom:14px;'>" +
+                "<h3 style='color:#fbbf24;font-size:0.95rem;margin:0 0 10px 0;'>🎁 Largage de ressources (Un joueur ou Tous)</h3>" +
+                "<div style='display:grid;grid-template-columns:1fr;gap:8px;'>" +
+                    "<select id='admin-gift-target' style='width:100%;padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'><option value=''>Chargement des survivants...</option></select>" +
+                    "<div style='display:grid;grid-template-columns:1fr 140px;gap:8px;'>" +
+                        "<select id='admin-gift-res' style='padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                            "<option value='nourriture'>Nourriture</option>" +
+                            "<option value='eau'>Eau</option>" +
+                            "<option value='metaux' selected>Métaux</option>" +
+                            "<option value='metauxRares'>Métaux rares</option>" +
+                            "<option value='carburant'>Carburant</option>" +
+                        "</select>" +
+                        "<input id='admin-gift-qty' type='number' min='1' value='1000' style='padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                    "</div>" +
+                    "<button type='button' onclick='adminEnvoyerCadeauRessources()' style='padding:9px;background:#d97706;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>🎁 Envoyer le ravitaillement</button>" +
+                "</div>" +
+            "</div>" +
+
+            "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:14px;margin-bottom:14px;'>" +
+                "<h3 style='color:#fbbf24;font-size:0.95rem;margin:0 0 10px 0;'>📢 Transmission Radio Admin (Message privé ou Annonce globale)</h3>" +
+                "<div style='display:grid;grid-template-columns:1fr;gap:8px;'>" +
+                    "<select id='admin-msg-target' style='width:100%;padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'><option value=''>Chargement des survivants...</option></select>" +
+                    "<input id='admin-msg-subject' type='text' placeholder='Sujet de la transmission...' style='width:100%;padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;box-sizing:border-box;'>" +
+                    "<textarea id='admin-msg-body' rows='3' placeholder='Contenu du message...' style='width:100%;padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;box-sizing:border-box;resize:vertical;'></textarea>" +
+                    "<button type='button' onclick='adminEnvoyerMessageJoueurs()' style='padding:9px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>📨 Envoyer la transmission</button>" +
+                "</div>" +
+            "</div>" +
+
+            "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:14px;margin-bottom:16px;'>" +
+                "<h3 style='color:#fbbf24;font-size:0.95rem;margin:0 0 10px 0;'>📍 Téléportation / Correction de quartier</h3>" +
+                "<div style='display:grid;grid-template-columns:1fr;gap:8px;'>" +
+                    "<select id='admin-move-target' style='width:100%;padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'><option value=''>Chargement des survivants...</option></select>" +
+                    "<div style='display:grid;grid-template-columns:1fr 1fr 90px;gap:8px;'>" +
+                        "<input id='admin-move-pays' type='text' value='Belgique' placeholder='Pays' style='padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;box-sizing:border-box;'>" +
+                        "<input id='admin-move-ville' type='text' value='Louvain' placeholder='Ville' style='padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;box-sizing:border-box;'>" +
+                        "<input id='admin-move-quartier' type='number' min='1' max='20' value='6' style='padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;box-sizing:border-box;'>" +
+                    "</div>" +
+                    "<button type='button' onclick='adminDeplacerJoueurCarte()' style='padding:9px;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>🚚 Déplacer ce survivant</button>" +
+                "</div>" +
+            "</div>" +
+
+            "<button type='button' onclick='fermerAdminPanel()' style='width:100%;padding:10px;background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;font-weight:bold;cursor:pointer;'>Fermer le Panel Admin</button>" +
+        "</div>";
 
     modal.classList.remove("hidden");
 
@@ -2190,8 +2207,11 @@ await chargerOccupantsVilleCloud(pays, ville);
 alert("✅ " + cible.pseudo + " déplacé vers " + pays + " - " + ville + " #" + quartier + " !");
 }
 function fermerAdminPanel() {
-const modal = document.getElementById("admin-modal");
-if (modal) modal.classList.add("hidden");
+    const modal = document.getElementById("admin-modal");
+    if (modal) {
+        modal.classList.add("hidden");
+        modal.style.display = "none";
+    }
 }
 function adminAjouterRessources(montant) {
 const ctx = getActiveQuartierContext();
