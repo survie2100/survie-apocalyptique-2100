@@ -272,6 +272,12 @@ const rows = await res.json();
 const localAccountsStr = localStorage.getItem("survie2100_accounts");
 const accountsObj = localAccountsStr ? JSON.parse(localAccountsStr) : new Object();
 let aChange = false;
+        Object.keys(accountsObj).forEach(function(k) {
+            if (k.indexOf("@") !== -1 && k.trim().toLowerCase() !== monEmail) {
+                delete accountsObj[k];
+                aChange = true;
+            }
+        });
 rows.forEach(function(row) {
 if (row.cle.indexOf("profil_") === 0) {
 const pubId = row.cle.substring(7);
