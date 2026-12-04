@@ -245,7 +245,6 @@ tr.appendChild(tdNom); tr.appendChild(tdBase); tr.appendChild(tdBat); tr.appendC
 tbody.appendChild(tr);
 });
 }
-// CALCUL DES DURÉES OGAME & FILES DE PRODUCTION (PAR QUARTIER ACTIF)
 function getMaxFileBatiments() {
 return 1 + Math.floor(getRechLevel("rech_planification") / 2);
 }
@@ -388,387 +387,389 @@ saveCurrentPlayerState();
 renderTout();
 }
 function renderFilesProductionUI() {
-    const ctx = getActiveQuartierContext();
-    const fpZone = ctx.filesProduction || { batiments: [], armee: null, defense: null };
-    const rechGlobale = (gameState.filesProduction && gameState.filesProduction.recherche) ? gameState.filesProduction.recherche : null;
-    const now = Date.now();
-    const maxFile = getMaxFileBatiments();
-    const capCiv = document.getElementById("build-queue-cap-civ");
-    const capMil = document.getElementById("build-queue-cap-mil");
-    if (capCiv) capCiv.textContent = fpZone.batiments.length + " / " + maxFile;
-    if (capMil) capMil.textContent = fpZone.batiments.length + " / " + maxFile;
-
-    function remplirChantierBat(contId) {
-        const cont = document.getElementById(contId);
-        if (!cont) return;
-        cont.innerHTML = "";
-        if (fpZone.batiments.length === 0) return;
-        const box = document.createElement("div");
-        box.className = "logistics-summary";
-        const titre = document.createElement("strong");
-        titre.style.color = "#fbbf24";
-        titre.textContent = "Chantier Bâtiments (" + fpZone.batiments.length + " / " + maxFile + ") :";
-        box.appendChild(titre);
-        fpZone.batiments.forEach(function(b, i) {
-            const reste = (i === 0)
-                ? formatDureeSecondes(Math.ceil((b.finTimestamp - now) / 1000))
-                : ("En attente (" + formatDureeSecondes(b.dureeSec) + ")");
-            const row = document.createElement("div");
-            row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-            const span = document.createElement("span");
-            span.appendChild(document.createTextNode((i + 1) + ". " + b.nom + " -> Niv. " + b.cibleNiv + " : "));
-            const st = document.createElement("strong");
-            st.textContent = reste;
-            span.appendChild(st);
-            const btnCancel = document.createElement("button");
-            btnCancel.type = "button";
-            btnCancel.textContent = "Annuler";
-            btnCancel.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
-            btnCancel.onclick = function() { annulerChantierBatiment(i); };
-            row.appendChild(span);
-            row.appendChild(btnCancel);
-            box.appendChild(row);
-        });
-        cont.appendChild(box);
-    }
-    remplirChantierBat("queue-box-civils");
-    remplirChantierBat("queue-box-militaires");
-
-    const qRech = document.getElementById("queue-box-recherche");
-    if (qRech) {
-        qRech.innerHTML = "";
-        if (rechGlobale) {
-            const resteR = formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000));
-            const boxR = document.createElement("div");
-            boxR.className = "logistics-summary";
-            const rowR = document.createElement("div");
-            rowR.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
-            const spanR = document.createElement("span");
-            spanR.appendChild(document.createTextNode("Recherche en cours : "));
-            const stNom = document.createElement("strong");
-            stNom.style.color = "#fbbf24";
-            stNom.textContent = rechGlobale.nom + " (Niv. " + rechGlobale.cibleNiv + ")";
-            spanR.appendChild(stNom);
-            spanR.appendChild(document.createTextNode(" — Temps restant : "));
-            const stT = document.createElement("strong");
-            stT.textContent = resteR;
-            spanR.appendChild(stT);
-            const btnCancelR = document.createElement("button");
-            btnCancelR.type = "button";
-            btnCancelR.textContent = "Annuler";
-            btnCancelR.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
-            btnCancelR.onclick = annulerRechercheEnCours;
-            rowR.appendChild(spanR);
-            rowR.appendChild(btnCancelR);
-            boxR.appendChild(rowR);
-            qRech.appendChild(boxR);
-        }
-    }
-
-    const qArmee = document.getElementById("queue-box-usine-armee");
-    if (qArmee) {
-        qArmee.innerHTML = "";
-        if (fpZone.armee) {
-            const resteU = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000));
-            const resteTot = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000) + (fpZone.armee.restants - 1) * fpZone.armee.dureeUniteSec);
-            const boxA = document.createElement("div");
-            boxA.className = "logistics-summary";
-            const tA = document.createElement("strong");
-            tA.style.color = "#fbbf24";
-            tA.textContent = "Recrutement / Assemblage en cours : " + fpZone.armee.nom + " (" + fpZone.armee.restants + " restant(s))";
-            const sA = document.createElement("span");
-            sA.appendChild(document.createTextNode("Prochaine unité dans : "));
-            const st1 = document.createElement("strong"); st1.textContent = resteU; sA.appendChild(st1);
-            sA.appendChild(document.createTextNode(" | Fin complète du lot : "));
-            const st2 = document.createElement("strong"); st2.textContent = resteTot; sA.appendChild(st2);
-            boxA.appendChild(tA);
-            boxA.appendChild(sA);
-            qArmee.appendChild(boxA);
-        }
-    }
-
-    const qDef = document.getElementById("queue-box-usine-def");
-    if (qDef) {
-        qDef.innerHTML = "";
-        if (fpZone.defense) {
-            const resteD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000));
-            const resteTotD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000) + (fpZone.defense.restants - 1) * fpZone.defense.dureeUniteSec);
-            const boxD = document.createElement("div");
-            boxD.className = "logistics-summary";
-            const tD = document.createElement("strong");
-            tD.style.color = "#fbbf24";
-            tD.textContent = "Construction Défense en cours : " + fpZone.defense.nom + " (" + fpZone.defense.restants + " restante(s))";
-            const sD = document.createElement("span");
-            sD.appendChild(document.createTextNode("Prochaine défense dans : "));
-            const st1 = document.createElement("strong"); st1.textContent = resteD; sD.appendChild(st1);
-            sD.appendChild(document.createTextNode(" | Fin complète du lot : "));
-            const st2 = document.createElement("strong"); st2.textContent = resteTotD; sD.appendChild(st2);
-            boxD.appendChild(tD);
-            boxD.appendChild(sD);
-            qDef.appendChild(boxD);
-        }
-    }
-
-    const ovBox = document.getElementById("overview-queues-box");
-    if (ovBox) {
-        ovBox.innerHTML = "";
-        let nbActifs = 0;
-        function addOverviewLine(prefixe, gras, fin) {
-            if (nbActifs > 0) ovBox.appendChild(document.createElement("br"));
-            ovBox.appendChild(document.createTextNode(prefixe));
-            const st = document.createElement("strong");
-            st.textContent = gras;
-            ovBox.appendChild(st);
-            ovBox.appendChild(document.createTextNode(fin));
-            nbActifs++;
-        }
-        if (fpZone.batiments.length > 0) {
-            const b0 = fpZone.batiments[0];
-            addOverviewLine(
-                "• Chantier Bâtiments (" + fpZone.batiments.length + "/" + maxFile + ") : ",
-                b0.nom + " Niv. " + b0.cibleNiv,
-                " (" + formatDureeSecondes(Math.ceil((b0.finTimestamp - now) / 1000)) + ")"
-            );
-        }
-        if (rechGlobale) {
-            addOverviewLine(
-                "• Laboratoire : ",
-                rechGlobale.nom + " Niv. " + rechGlobale.cibleNiv,
-                " (" + formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000)) + ")"
-            );
-        }
-        if (fpZone.armee) {
-            addOverviewLine(
-                "• Armée : ",
-                fpZone.armee.nom,
-                " (" + fpZone.armee.restants + " restant(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000)) + ")"
-            );
-        }
-        if (fpZone.defense) {
-            addOverviewLine(
-                "• Défenses : ",
-                fpZone.defense.nom,
-                " (" + fpZone.defense.restants + " restante(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000)) + ")"
-            );
-        }
-        if (nbActifs === 0) {
-            const vide = document.createElement("span");
-            vide.style.color = "#a8a29e";
-            vide.textContent = "Aucune construction, recherche ou production en cours sur ce quartier.";
-            ovBox.appendChild(vide);
-        }
-    }
-
-    document.querySelectorAll(".bat-live-timer").forEach(function(el) {
-        const cat = el.getAttribute("data-cat");
-        const id = el.getAttribute("data-id");
-        const item = (fpZone.batiments || []).find(function(x) { return x.categorie === cat && x.id === id; });
-        if (!item) { el.style.display = "none"; return; }
-        if (item.finTimestamp > 0) {
-            const resteSec = Math.max(0, Math.ceil((item.finTimestamp - now) / 1000));
-            const heureFin = new Date(item.finTimestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-            el.textContent = "⏳ Niv. " + item.cibleNiv + " atteint dans " + formatDureeSecondes(resteSec) + " (à " + heureFin + ")";
-        } else {
-            el.textContent = "🕒 En file d'attente -> Niv. " + item.cibleNiv + " (durée : " + formatDureeSecondes(item.dureeSec) + ")";
-        }
-    });
-
-        const timerRechEl = document.getElementById("rech-card-live-timer");
-    if (timerRechEl && rechGlobale) {
-        const resteSecR = Math.max(0, Math.ceil((rechGlobale.finTimestamp - now) / 1000));
-        const heureFinR = new Date(rechGlobale.finTimestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-        timerRechEl.textContent = "⏳ Niv. " + rechGlobale.cibleNiv + " atteint dans " + formatDureeSecondes(resteSecR) + " (à " + heureFinR + ")";
-    }
+const ctx = getActiveQuartierContext();
+const fpZone = ctx.filesProduction || { batiments: [], armee: null, defense: null };
+const rechGlobale = (gameState.filesProduction && gameState.filesProduction.recherche) ? gameState.filesProduction.recherche : null;
+const now = Date.now();
+const maxFile = getMaxFileBatiments();
+const capCiv = document.getElementById("build-queue-cap-civ");
+const capMil = document.getElementById("build-queue-cap-mil");
+if (capCiv) capCiv.textContent = fpZone.batiments.length + " / " + maxFile;
+if (capMil) capMil.textContent = fpZone.batiments.length + " / " + maxFile;
+function remplirChantierBat(contId) {
+const cont = document.getElementById(contId);
+if (!cont) return;
+cont.innerHTML = "";
+if (fpZone.batiments.length === 0) return;
+const box = document.createElement("div");
+box.className = "logistics-summary";
+const titre = document.createElement("strong");
+titre.style.color = "#fbbf24";
+titre.textContent = "Chantier Bâtiments (" + fpZone.batiments.length + " / " + maxFile + ") :";
+box.appendChild(titre);
+fpZone.batiments.forEach(function(b, i) {
+const reste = (i === 0)
+? formatDureeSecondes(Math.ceil((b.finTimestamp - now) / 1000))
+: ("En attente (" + formatDureeSecondes(b.dureeSec) + ")");
+const row = document.createElement("div");
+row.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+const span = document.createElement("span");
+span.appendChild(document.createTextNode((i + 1) + ". " + b.nom + " -> Niv. " + b.cibleNiv + " : "));
+const st = document.createElement("strong");
+st.textContent = reste;
+span.appendChild(st);
+const btnCancel = document.createElement("button");
+btnCancel.type = "button";
+btnCancel.textContent = "Annuler";
+btnCancel.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
+btnCancel.onclick = function() { annulerChantierBatiment(i); };
+row.appendChild(span);
+row.appendChild(btnCancel);
+box.appendChild(row);
+});
+cont.appendChild(box);
 }
-
+remplirChantierBat("queue-box-civils");
+remplirChantierBat("queue-box-militaires");
+const qRech = document.getElementById("queue-box-recherche");
+if (qRech) {
+qRech.innerHTML = "";
+if (rechGlobale) {
+const resteR = formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000));
+const boxR = document.createElement("div");
+boxR.className = "logistics-summary";
+const rowR = document.createElement("div");
+rowR.style.cssText = "display:flex;justify-content:space-between;align-items:center;";
+const spanR = document.createElement("span");
+spanR.appendChild(document.createTextNode("Recherche en cours : "));
+const stNom = document.createElement("strong");
+stNom.style.color = "#fbbf24";
+stNom.textContent = rechGlobale.nom + " (Niv. " + rechGlobale.cibleNiv + ")";
+spanR.appendChild(stNom);
+spanR.appendChild(document.createTextNode(" — Temps restant : "));
+const stT = document.createElement("strong");
+stT.textContent = resteR;
+spanR.appendChild(stT);
+const btnCancelR = document.createElement("button");
+btnCancelR.type = "button";
+btnCancelR.textContent = "Annuler";
+btnCancelR.style.cssText = "padding:3px 8px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
+btnCancelR.onclick = annulerRechercheEnCours;
+rowR.appendChild(spanR);
+rowR.appendChild(btnCancelR);
+boxR.appendChild(rowR);
+qRech.appendChild(boxR);
+}
+}
+const qArmee = document.getElementById("queue-box-usine-armee");
+if (qArmee) {
+qArmee.innerHTML = "";
+if (fpZone.armee) {
+const resteU = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000));
+const resteTot = formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000) + (fpZone.armee.restants - 1) * fpZone.armee.dureeUniteSec);
+const boxA = document.createElement("div");
+boxA.className = "logistics-summary";
+const tA = document.createElement("strong");
+tA.style.color = "#fbbf24";
+tA.textContent = "Recrutement / Assemblage en cours : " + fpZone.armee.nom + " (" + fpZone.armee.restants + " restant(s))";
+const sA = document.createElement("span");
+sA.appendChild(document.createTextNode("Prochaine unité dans : "));
+const st1 = document.createElement("strong"); st1.textContent = resteU; sA.appendChild(st1);
+sA.appendChild(document.createTextNode(" | Fin complète du lot : "));
+const st2 = document.createElement("strong"); st2.textContent = resteTot; sA.appendChild(st2);
+boxA.appendChild(tA);
+boxA.appendChild(sA);
+qArmee.appendChild(boxA);
+}
+}
+const qDef = document.getElementById("queue-box-usine-def");
+if (qDef) {
+qDef.innerHTML = "";
+if (fpZone.defense) {
+const resteD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000));
+const resteTotD = formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000) + (fpZone.defense.restants - 1) * fpZone.defense.dureeUniteSec);
+const boxD = document.createElement("div");
+boxD.className = "logistics-summary";
+const tD = document.createElement("strong");
+tD.style.color = "#fbbf24";
+tD.textContent = "Construction Défense en cours : " + fpZone.defense.nom + " (" + fpZone.defense.restants + " restante(s))";
+const sD = document.createElement("span");
+sD.appendChild(document.createTextNode("Prochaine défense dans : "));
+const st1 = document.createElement("strong"); st1.textContent = resteD; sD.appendChild(st1);
+sD.appendChild(document.createTextNode(" | Fin complète du lot : "));
+const st2 = document.createElement("strong"); st2.textContent = resteTotD; sD.appendChild(st2);
+boxD.appendChild(tD);
+boxD.appendChild(sD);
+qDef.appendChild(boxD);
+}
+}
+const ovBox = document.getElementById("overview-queues-box");
+if (ovBox) {
+ovBox.innerHTML = "";
+let nbActifs = 0;
+function addOverviewLine(prefixe, gras, fin) {
+if (nbActifs > 0) ovBox.appendChild(document.createElement("br"));
+ovBox.appendChild(document.createTextNode(prefixe));
+const st = document.createElement("strong");
+st.textContent = gras;
+ovBox.appendChild(st);
+ovBox.appendChild(document.createTextNode(fin));
+nbActifs++;
+}
+if (fpZone.batiments.length > 0) {
+const b0 = fpZone.batiments[0];
+addOverviewLine(
+"• Chantier Bâtiments (" + fpZone.batiments.length + "/" + maxFile + ") : ",
+b0.nom + " Niv. " + b0.cibleNiv,
+" (" + formatDureeSecondes(Math.ceil((b0.finTimestamp - now) / 1000)) + ")"
+);
+}
+if (rechGlobale) {
+addOverviewLine(
+"• Laboratoire : ",
+rechGlobale.nom + " Niv. " + rechGlobale.cibleNiv,
+" (" + formatDureeSecondes(Math.ceil((rechGlobale.finTimestamp - now) / 1000)) + ")"
+);
+}
+if (fpZone.armee) {
+addOverviewLine(
+"• Armée : ",
+fpZone.armee.nom,
+" (" + fpZone.armee.restants + " restant(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.armee.finUniteTimestamp - now) / 1000)) + ")"
+);
+}
+if (fpZone.defense) {
+addOverviewLine(
+"• Défenses : ",
+fpZone.defense.nom,
+" (" + fpZone.defense.restants + " restante(s) — prochaine dans " + formatDureeSecondes(Math.ceil((fpZone.defense.finUniteTimestamp - now) / 1000)) + ")"
+);
+}
+if (nbActifs === 0) {
+const vide = document.createElement("span");
+vide.style.color = "#a8a29e";
+vide.textContent = "Aucune construction, recherche ou production en cours sur ce quartier.";
+ovBox.appendChild(vide);
+}
+}
+document.querySelectorAll(".bat-live-timer").forEach(function(el) {
+const cat = el.getAttribute("data-cat");
+const id = el.getAttribute("data-id");
+const item = (fpZone.batiments || []).find(function(x) { return x.categorie === cat && x.id === id; });
+if (!item) { el.style.display = "none"; return; }
+if (item.finTimestamp > 0) {
+const resteSec = Math.max(0, Math.ceil((item.finTimestamp - now) / 1000));
+const heureFin = new Date(item.finTimestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+el.textContent = "⏳ Niv. " + item.cibleNiv + " atteint dans " + formatDureeSecondes(resteSec) + " (à " + heureFin + ")";
+} else {
+el.textContent = "🕒 En file d'attente -> Niv. " + item.cibleNiv + " (durée : " + formatDureeSecondes(item.dureeSec) + ")";
+}
+});
+const timerRechEl = document.getElementById("rech-card-live-timer");
+if (timerRechEl && rechGlobale) {
+const resteSecR = Math.max(0, Math.ceil((rechGlobale.finTimestamp - now) / 1000));
+const heureFinR = new Date(rechGlobale.finTimestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+timerRechEl.textContent = "⏳ Niv. " + rechGlobale.cibleNiv + " atteint dans " + formatDureeSecondes(resteSecR) + " (à " + heureFinR + ")";
+}
+}
 // VÉRIFICATION SI UN QUARTIER EST ENCORE LIBRE À L'ARRIVÉE DU CONVOI EXCEPTIONNEL
 function estQuartierLibrePourColonisation(pays, ville, quartier) {
-const j = gameState.joueur;
-if (j && j.pays === pays && j.ville === ville && j.quartier === quartier) return false;
-if ((gameState.colonies || []).some(function(c) { return c.pays === pays && c.ville === ville && c.quartier === quartier; })) {
-return false;
+    const j = gameState.joueur;
+    if (j && j.pays === pays && j.ville === ville && j.quartier === quartier) return false;
+    if ((gameState.colonies || []).some(function(c) { return c.pays === pays && c.ville === ville && c.quartier === quartier; })) {
+        return false;
+    }
+    const campsPillards = getPillardsPourVille(pays, ville);
+    if (campsPillards && campsPillards[quartier]) return false;
+    const allAccounts = getAllAccounts();
+    const prisParAutre = Object.keys(allAccounts).some(function(email) {
+        if (email === currentAccountEmail) return false;
+        const acc = allAccounts[email];
+        if (!acc || !acc.personnageCree || !acc.gameState) return false;
+        const st = acc.gameState;
+        if (st.joueur && st.joueur.pays === pays && st.joueur.ville === ville && st.joueur.quartier === quartier) return true;
+        return (st.colonies || []).some(function(c) { return c.pays === pays && c.ville === ville && c.quartier === quartier; });
+    });
+    return !prisParAutre;
 }
-const campsPillards = getPillardsPourVille(pays, ville);
-if (campsPillards && campsPillards[quartier]) return false;
-const allAccounts = getAllAccounts();
-const prisParAutre = Object.keys(allAccounts).some(function(email) {
-if (email === currentAccountEmail) return false;
-const acc = allAccounts[email];
-if (!acc || !acc.personnageCree || !acc.gameState) return false;
-const st = acc.gameState;
-if (st.joueur && st.joueur.pays === pays && st.joueur.ville === ville && st.joueur.quartier === quartier) return true;
-return (st.colonies || []).some(function(c) { return c.pays === pays && c.ville === ville && c.quartier === quartier; });
-});
-return !prisParAutre;
-}
+
 // PLANIFICATION DES DÉPLACEMENTS CIVILS (RÉCLAMER / DÉMÉNAGER) AVEC JAUGE OGAME
 let pendingCivilMove = null;
 function ouvrirMoveModal(type, pays, ville, quartier) {
-if (getTempsRestantPenalite10H()) {
-alert("Action impossible pendant la pénalité d'installation de 10 heures !");
-return;
+    if (getTempsRestantPenalite10H()) {
+        alert("Action impossible pendant la pénalité d'installation de 10 heures !");
+        return;
+    }
+    const ctx = getActiveQuartierContext();
+    if (type === "reclamer") {
+        const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+        if (!convoi || convoi.quantite <= 0) {
+            alert("Vous n'avez aucun Convoi exceptionnel disponible sur ce quartier ! Construisez-en un dans l'onglet Armée.");
+            return;
+        }
+    } else if (type === "demenager") {
+        if (!ctx.estPrincipal) {
+            alert("Le déménagement principal ne peut être lancé que depuis votre QG Principal.");
+            return;
+        }
+        const limiteMois = getInfosDemenagementMensuel();
+        if (!limiteMois.autorise) {
+            alert("Limite atteinte : 1 seul déménagement par mois (prochain dans " + limiteMois.joursRestants + " jour(s)).");
+            return;
+        }
+        if (pays !== gameState.joueur.pays && getDisponibilitePays(pays).pourcentageLibre <= 10) {
+            alert("Ce pays a moins de 10% de places libres !");
+            return;
+        }
+    }
+    pendingCivilMove = { type: type, pays: pays, ville: ville, quartier: quartier };
+    document.getElementById("move-modal-title").textContent = (type === "reclamer") ? "Expédition de Colonisation (Convoi exceptionnel)" : "Planifier un Déménagement";
+    document.getElementById("move-modal-desc").textContent = "Départ : " + ctx.ville + " #" + ctx.quartier + " -> Destination : " + pays + " - " + ville + " (Quartier #" + quartier + ")";
+    document.getElementById("move-speed-pct").value = "100";
+    recalculerLogistiqueDeplacementCivil();
+    document.getElementById("move-modal").classList.remove("hidden");
 }
-const ctx = getActiveQuartierContext();
-if (type === "reclamer") {
-const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
-if (!convoi || convoi.quantite <= 0) {
-alert("Vous n'avez aucun Convoi exceptionnel disponible sur ce quartier ! Construisez-en un dans l'onglet Armée.");
-return;
-}
-} else if (type === "demenager") {
-if (!ctx.estPrincipal) {
-alert("Le déménagement principal ne peut être lancé que depuis votre QG Principal.");
-return;
-}
-const limiteMois = getInfosDemenagementMensuel();
-if (!limiteMois.autorise) {
-alert("Limite atteinte : 1 seul déménagement par mois (prochain dans " + limiteMois.joursRestants + " jour(s)).");
-return;
-}
-if (pays !== gameState.joueur.pays && getDisponibilitePays(pays).pourcentageLibre <= 10) {
-alert("Ce pays a moins de 10% de places libres !");
-return;
-}
-}
-pendingCivilMove = { type: type, pays: pays, ville: ville, quartier: quartier };
-document.getElementById("move-modal-title").textContent = (type === "reclamer") ? "Expédition de Colonisation (Convoi exceptionnel)" : "Planifier un Déménagement";
-document.getElementById("move-modal-desc").textContent = "Départ : " + ctx.ville + " #" + ctx.quartier + " -> Destination : " + pays + " - " + ville + " (Quartier #" + quartier + ")";
-document.getElementById("move-speed-pct").value = "100";
-recalculerLogistiqueDeplacementCivil();
-document.getElementById("move-modal").classList.remove("hidden");
-}
+
 function fermerMoveModal() {
-pendingCivilMove = null;
-document.getElementById("move-modal").classList.add("hidden");
+    pendingCivilMove = null;
+    document.getElementById("move-modal").classList.add("hidden");
 }
+
 function recalculerLogistiqueDeplacementCivil() {
-if (!pendingCivilMove) return null;
-const ctx = getActiveQuartierContext();
-const speedPct = parseInt(document.getElementById("move-speed-pct").value, 10) || 100;
-const dist = getFacteurDistance({ pays: pendingCivilMove.pays, ville: pendingCivilMove.ville, quartier: pendingCivilMove.quartier });
-const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
-let vitBase = 35;
-let consoBase = 120;
-if (pendingCivilMove.type === "reclamer") {
-const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
-vitBase = convoi ? convoi.vitesse : 35;
-consoBase = convoi ? convoi.consoCarburant : 120;
-} else {
-vitBase = 40;
-consoBase = getCoutDemenagement(pendingCivilMove.pays, pendingCivilMove.ville);
+    if (!pendingCivilMove) return null;
+    const ctx = getActiveQuartierContext();
+    const speedPct = parseInt(document.getElementById("move-speed-pct").value, 10) || 100;
+    const dist = getFacteurDistance({ pays: pendingCivilMove.pays, ville: pendingCivilMove.ville, quartier: pendingCivilMove.quartier });
+    const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
+    let vitBase = 35;
+    let consoBase = 120;
+    if (pendingCivilMove.type === "reclamer") {
+        const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+        vitBase = convoi ? convoi.vitesse : 35;
+        consoBase = convoi ? convoi.consoCarburant : 120;
+    } else {
+        vitBase = 40;
+        consoBase = getCoutDemenagement(pendingCivilMove.pays, pendingCivilMove.ville);
+    }
+    const vitEffective = Math.max(1, Math.round(vitBase * bonusVitVeh * (speedPct / 100)));
+    const tempsAllerSec = Math.max(12, Math.round((dist * 2200) / vitEffective));
+    const fuelReq = Math.ceil(consoBase * (pendingCivilMove.type === "reclamer" ? dist : 1) * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
+    document.getElementById("move-logi-vitesse").textContent = "Vitesse effective : " + vitEffective + " (" + speedPct + " %)";
+    document.getElementById("move-logi-temps").textContent = "Temps de trajet (Aller simple) : " + formatDureeSecondes(tempsAllerSec);
+    document.getElementById("move-logi-fuel").textContent = "Carburant requis : " + fuelReq + " Carburant";
+    return { speedPct: speedPct, vitEffective: vitEffective, tempsAllerSec: tempsAllerSec, fuelReq: fuelReq };
 }
-const vitEffective = Math.max(1, Math.round(vitBase * bonusVitVeh * (speedPct / 100)));
-const tempsAllerSec = Math.max(12, Math.round((dist * 2200) / vitEffective));
-const fuelReq = Math.ceil(consoBase * (pendingCivilMove.type === "reclamer" ? dist : 1) * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
-document.getElementById("move-logi-vitesse").textContent = "Vitesse effective : " + vitEffective + " (" + speedPct + " %)";
-document.getElementById("move-logi-temps").textContent = "Temps de trajet (Aller simple) : " + formatDureeSecondes(tempsAllerSec);
-document.getElementById("move-logi-fuel").textContent = "Carburant requis : " + fuelReq + " Carburant";
-return { speedPct: speedPct, vitEffective: vitEffective, tempsAllerSec: tempsAllerSec, fuelReq: fuelReq };
-}
+
 function confirmerDeplacementCivil() {
-if (!pendingCivilMove) return;
-const ctx = getActiveQuartierContext();
-const logi = recalculerLogistiqueDeplacementCivil();
-if (ctx.ressources.carburant < logi.fuelReq) {
-alert("Pas assez de Carburant sur ce quartier (" + logi.fuelReq + " requis) !");
-return;
+    if (!pendingCivilMove) return;
+    const ctx = getActiveQuartierContext();
+    const logi = recalculerLogistiqueDeplacementCivil();
+    if (ctx.ressources.carburant < logi.fuelReq) {
+        alert("Pas assez de Carburant sur ce quartier (" + logi.fuelReq + " requis) !");
+        return;
+    }
+    if (pendingCivilMove.type === "reclamer") {
+        const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+        if (!convoi || convoi.quantite <= 0) { alert("Aucun Convoi exceptionnel disponible !"); return; }
+        convoi.quantite -= 1;
+    }
+    ctx.ressources.carburant -= logi.fuelReq;
+    const now = Date.now();
+    const trajet = {
+        id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+        type: pendingCivilMove.type,
+        labelMission: pendingCivilMove.type === "reclamer" ? "Colonisation (Convoi)" : "Déménagement",
+        phase: "Aller",
+        origineZoneId: ctx.id,
+        origine: ctx.ville + " #" + ctx.quartier,
+        destination: pendingCivilMove.ville + " #" + pendingCivilMove.quartier + " (" + pendingCivilMove.pays + ")",
+        cible: { pays: pendingCivilMove.pays, ville: pendingCivilMove.ville, quartier: pendingCivilMove.quartier },
+        speedPct: logi.speedPct,
+        fuel: logi.fuelReq,
+        dureeAllerMs: logi.tempsAllerSec * 1000,
+        debutTimestamp: now,
+        arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
+        retourTimestamp: now + (logi.tempsAllerSec * 2000),
+        resoluAller: false
+    };
+    gameState.deplacementsEnCours.push(trajet);
+    fermerMoveModal();
+    saveCurrentPlayerState();
+    renderTout();
+    alert("Convoi en route ! Suivez le compte à rebours sur la Vue d'ensemble.");
 }
-if (pendingCivilMove.type === "reclamer") {
-const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
-if (!convoi || convoi.quantite <= 0) { alert("Aucun Convoi exceptionnel disponible !"); return; }
-convoi.quantite -= 1;
-}
-ctx.ressources.carburant -= logi.fuelReq;
-const now = Date.now();
-const trajet = {
-id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
-type: pendingCivilMove.type,
-labelMission: pendingCivilMove.type === "reclamer" ? "Colonisation (Convoi)" : "Déménagement",
-phase: "Aller",
-origineZoneId: ctx.id,
-origine: ctx.ville + " #" + ctx.quartier,
-destination: pendingCivilMove.ville + " #" + pendingCivilMove.quartier + " (" + pendingCivilMove.pays + ")",
-cible: { pays: pendingCivilMove.pays, ville: pendingCivilMove.ville, quartier: pendingCivilMove.quartier },
-speedPct: logi.speedPct,
-fuel: logi.fuelReq,
-dureeAllerMs: logi.tempsAllerSec * 1000,
-debutTimestamp: now,
-arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
-retourTimestamp: now + (logi.tempsAllerSec * 2000),
-resoluAller: false
-};
-gameState.deplacementsEnCours.push(trajet);
-fermerMoveModal();
-saveCurrentPlayerState();
-renderTout();
-alert("Convoi en route ! Suivez le compte à rebours sur la Vue d'ensemble.");
-}
+
 function reclamerQuartier(pays, ville, quartier) {
-ouvrirMoveModal("reclamer", pays, ville, quartier);
+    ouvrirMoveModal("reclamer", pays, ville, quartier);
 }
+
 function demenagerVers(nouveauPays, nouvelleVille, nouveauQuartier) {
-ouvrirMoveModal("demenager", nouveauPays, nouvelleVille, nouveauQuartier);
+    ouvrirMoveModal("demenager", nouveauPays, nouvelleVille, nouveauQuartier);
 }
+
 function getCoutDemenagement(nouveauPays, nouvelleVille) {
-const j = gameState.joueur;
-if (nouveauPays !== j.pays) return 2000;
-if (nouvelleVille !== j.ville) return 300;
-return 50;
+    const j = gameState.joueur;
+    if (nouveauPays !== j.pays) return 2000;
+    if (nouvelleVille !== j.ville) return 300;
+    return 50;
 }
+
 function getInfosDemenagementMensuel() {
-const dernier = gameState.demenagement.dernierDemenagementTimestamp;
-if (dernier === 0) return { autorise: true, joursRestants: 0 };
-const trenteJoursMs = 30 * 24 * 3600 * 1000;
-const ecoule = Date.now() - dernier;
-if (ecoule >= trenteJoursMs) return { autorise: true, joursRestants: 0 };
-return { autorise: false, joursRestants: Math.ceil((trenteJoursMs - ecoule) / (24 * 3600 * 1000)) };
+    const dernier = gameState.demenagement.dernierDemenagementTimestamp;
+    if (dernier === 0) return { autorise: true, joursRestants: 0 };
+    const trenteJoursMs = 30 * 24 * 3600 * 1000;
+    const ecoule = Date.now() - dernier;
+    if (ecoule >= trenteJoursMs) return { autorise: true, joursRestants: 0 };
+    return { autorise: false, joursRestants: Math.ceil((trenteJoursMs - ecoule) / (24 * 3600 * 1000)) };
 }
+
 function getTempsRestantPenalite10H() {
-const fin = gameState.demenagement.finPenaliteTimestamp;
-const resteMs = fin - Date.now();
-if (resteMs <= 0) return null;
-const totalSec = Math.floor(resteMs / 1000);
-const h = Math.floor(totalSec / 3600);
-const m = Math.floor((totalSec % 3600) / 60);
-const s = totalSec % 60;
-return (h < 10 ? "0" + h : h) + "h " + (m < 10 ? "0" + m : m) + "m " + (s < 10 ? "0" + s : s) + "s";
+    const fin = gameState.demenagement.finPenaliteTimestamp;
+    const resteMs = fin - Date.now();
+    if (resteMs <= 0) return null;
+    const totalSec = Math.floor(resteMs / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return (h < 10 ? "0" + h : h) + "h " + (m < 10 ? "0" + m : m) + "m " + (s < 10 ? "0" + s : s) + "s";
 }
+
 function traiterDeplacementsTempsReel() {
-if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
-const now = Date.now();
-let modifie = false;
-const restants = [];
-gameState.deplacementsEnCours.forEach(function(tr) {
-if (!tr.resoluAller && now >= tr.arriveeTimestamp) {
-tr.resoluAller = true;
-modifie = true;
-if (tr.type === "attaque") {
-resoudreImpactRaid(tr);
-if (!tr.unites || tr.unites.length === 0) {
-return;
-}
-tr.phase = "Retour";
-} else if (tr.type === "espionnage") {
-resoudreImpactEspionnage(tr);
-if ((tr.espionsQty || 0) <= 0) {
-return;
-}
-tr.phase = "Retour";
-} else if (tr.type === "reclamer") {
-const libre = estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier);
-if (libre) {
-const numCol = (gameState.colonies || []).length + 1;
-const nouvelleCol = createDefaultColonyState(
-tr.cible.pays,
-tr.cible.ville,
-tr.cible.quartier,
-"Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"
-);
-gameState.colonies.push(nouvelleCol);
-ajouterRapportCourrier(
-"🚩 Nouveau quartier fondé !",
-"Votre Convoi exceptionnel est arrivé à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").\n" +
-"Le convoi a été démantelé pour bâtir les infrastructures de départ. Vous pouvez désormais gérer ce nouveau quartier depuis le sélecteur en haut de l'écran !"
+    if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
+    const now = Date.now();
+    let modifie = false;
+    const restants = [];
+    gameState.deplacementsEnCours.forEach(function(tr) {
+        if (!tr.resoluAller && now >= tr.arriveeTimestamp) {
+            tr.resoluAller = true;
+            modifie = true;
+            if (tr.type === "attaque") {
+                resoudreImpactRaid(tr);
+                if (!tr.unites || tr.unites.length === 0) {
+                    return;
+                }
+                tr.phase = "Retour";
+            } else if (tr.type === "espionnage") {
+                resoudreImpactEspionnage(tr);
+                if ((tr.espionsQty || 0) <= 0) {
+                    return;
+                }
+                tr.phase = "Retour";
+            } else if (tr.type === "reclamer") {
+                const libre = estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier);
+                if (libre) {
+                    const numCol = (gameState.colonies || []).length + 1;
+                    const nouvelleCol = createDefaultColonyState(
+                        tr.cible.pays,
+                        tr.cible.ville,
+                        tr.cible.quartier,
+                        "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"
+                    );
+                    gameState.colonies.push(nouvelleCol);
+                    ajouterRapportCourrier(
+                        "🚩 Nouveau quartier fondé !",
+                        "Votre Convoi exceptionnel est arrivé à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").\n" +
+                        "Le convoi a été démantelé pour bâtir les infrastructures de départ. Vous pouvez désormais gérer ce nouveau quartier depuis le sélecteur en haut de l'écran !"
 );
 return;
 } else {
@@ -788,6 +789,69 @@ gameState.demenagement.dernierDemenagementTimestamp = now;
 gameState.demenagement.finPenaliteTimestamp = now + (10 * 3600 * 1000);
 ajouterRapportCourrier("Déménagement terminé", "Votre campement est installé à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + "). Pénalité d'installation active pendant 10 heures.");
 return;
+} else if (tr.type === "transfert_ressources" || tr.type === "stationnement_troupes") {
+const destZone = (tr.destZoneId === "main")
+? gameState
+: ((gameState.colonies || []).find(function(c) { return c.id === tr.destZoneId; }) || null);
+if (!destZone) {
+tr.phase = "Retour (Quartier introuvable)";
+tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
+ajouterRapportCourrier("⚠️ Convoi logistique annulé", "Le quartier de destination n'existe plus. Votre convoi fait demi-tour.");
+} else if (tr.type === "transfert_ressources") {
+const carg = tr.cargaison || {};
+destZone.ressources.nourriture += (carg.nourriture || 0);
+destZone.ressources.eau += (carg.eau || 0);
+destZone.ressources.metaux += (carg.metaux || 0);
+destZone.ressources.metauxRares += (carg.metauxRares || 0);
+destZone.ressources.carburant += (carg.carburant || 0);
+tr.cargaison = null;
+tr.phase = "Retour";
+ajouterRapportCourrier(
+"📦 Livraison effectuée à " + tr.destination,
+"Votre convoi a déchargé le ravitaillement sur " + tr.destination + " :\n" +
+"Nourriture : +" + (carg.nourriture || 0) + " | Eau : +" + (carg.eau || 0) + " | Métaux : +" + (carg.metaux || 0) + " | Rares : +" + (carg.metauxRares || 0) + " | Carburant : +" + (carg.carburant || 0) + "\n" +
+"L'escorte entame maintenant son trajet retour vers " + tr.origine + "."
+);
+} else if (tr.type === "stationnement_troupes") {
+let capReq = 0;
+(tr.unites || []).forEach(function(u) {
+const ref = destZone.unitesSol.find(function(x) { return x.id === u.id; }) || destZone.vehicules.find(function(x) { return x.id === u.id; });
+capReq += ((ref && ref.capMilitaire) ? ref.capMilitaire : 1) * u.qty;
+});
+let capMaxDest = destZone.ressources.capMilitaireBase || 30;
+(destZone.batimentsMilitaires || []).forEach(function(b) {
+if (b.niveau > 0 && b.typeEffet === "capMilitaire") capMaxDest += b.valeurEffet * b.niveau;
+});
+let capUsedDest = 0;
+(destZone.unitesSol || []).forEach(function(u) { capUsedDest += (u.capMilitaire || 1) * (u.quantite || 0); });
+(destZone.vehicules || []).forEach(function(v) { capUsedDest += (v.capMilitaire || 2) * (v.quantite || 0); });
+(destZone.defenses || []).forEach(function(d) { capUsedDest += (d.capMilitaire || 1) * (d.quantite || 0); });
+if (capUsedDest + capReq > capMaxDest) {
+tr.phase = "Retour (Caserne pleine)";
+tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
+ajouterRapportCourrier(
+"⚠️ Stationnement impossible à " + tr.destination,
+"La Capacité Militaire de " + tr.destination + " (" + capUsedDest + "/" + capMaxDest + ") est insuffisante pour accueillir ces " + capReq + " places de troupes !\n" +
+"Le convoi fait demi-tour avec ses troupes et sa cargaison vers " + tr.origine + "."
+);
+} else {
+(tr.unites || []).forEach(function(u) {
+const cibleU = destZone.unitesSol.find(function(x) { return x.id === u.id; }) || destZone.vehicules.find(function(x) { return x.id === u.id; });
+if (cibleU) cibleU.quantite += u.qty;
+});
+const carg = tr.cargaison || {};
+destZone.ressources.nourriture += (carg.nourriture || 0);
+destZone.ressources.eau += (carg.eau || 0);
+destZone.ressources.metaux += (carg.metaux || 0);
+destZone.ressources.metauxRares += (carg.metauxRares || 0);
+destZone.ressources.carburant += (carg.carburant || 0);
+ajouterRapportCourrier(
+"🏕️ Troupes stationnées à " + tr.destination,
+"Votre détachement est arrivé à " + tr.destination + " et a pris ses quartiers sur place !"
+);
+return;
+}
+}
 }
 }
 if (tr.resoluAller && now >= tr.retourTimestamp) {
@@ -817,6 +881,19 @@ ajouterRapportCourrier("Retour de l'Espionne", "Votre Espionne est rentrée sain
 const convoi = zoneRetour.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
 if (convoi) convoi.quantite += 1;
 ajouterRapportCourrier("Retour du Convoi exceptionnel", "Votre Convoi exceptionnel est rentré intact à " + tr.origine + " suite à l'échec de la colonisation.");
+} else if (tr.type === "transfert_ressources" || tr.type === "stationnement_troupes") {
+(tr.unites || []).forEach(function(u) {
+const orig = zoneRetour.unitesSol.find(function(x) { return x.id === u.id; }) || zoneRetour.vehicules.find(function(x) { return x.id === u.id; });
+if (orig) orig.quantite += u.qty;
+});
+if (tr.cargaison) {
+zoneRetour.ressources.nourriture += (tr.cargaison.nourriture || 0);
+zoneRetour.ressources.eau += (tr.cargaison.eau || 0);
+zoneRetour.ressources.metaux += (tr.cargaison.metaux || 0);
+zoneRetour.ressources.metauxRares += (tr.cargaison.metauxRares || 0);
+zoneRetour.ressources.carburant += (tr.cargaison.carburant || 0);
+}
+ajouterRapportCourrier("Retour du convoi logistique", "Votre convoi est rentré à " + tr.origine + ".");
 }
 return;
 }
@@ -879,12 +956,16 @@ let lignes = [
 "Carburant consommé : " + tr.fuel + " Carburant",
 "Temps restant phase actuelle : " + formatDureeSecondes(resteSec)
 ];
-if (tr.type === "attaque" && tr.unites) {
+if ((tr.type === "attaque" || tr.type === "transfert_ressources" || tr.type === "stationnement_troupes") && tr.unites) {
 lignes.push("\nTroupes / Véhicules dans le convoi :");
 tr.unites.forEach(function(u) { lignes.push("- " + u.nom + " : " + u.qty); });
 if (tr.butin) {
 lignes.push("\nButin transporté :");
 lignes.push("Nourriture : " + tr.butin.nourriture + " | Eau : " + tr.butin.eau + " | Métaux : " + tr.butin.metaux + " | Carburant : " + tr.butin.carburant);
+}
+if (tr.cargaison) {
+lignes.push("\nCargaison transportée :");
+lignes.push("Nourriture : " + tr.cargaison.nourriture + " | Eau : " + tr.cargaison.eau + " | Métaux : " + tr.cargaison.metaux + " | Rares : " + tr.cargaison.metauxRares + " | Carburant : " + tr.cargaison.carburant);
 }
 } else if (tr.type === "espionnage") {
 lignes.push("\nEspionnes en mission : " + (tr.espionsQty || 0));
@@ -894,24 +975,25 @@ document.getElementById("tdetail-body").textContent = lignes.join("\n");
 document.getElementById("travel-detail-modal").classList.remove("hidden");
 }
 function showSection(sectionId, btnElement) {
-    if (sectionId !== "courrier") {
-        destinatairePonctuelCarte = null;
-        const selMail = document.getElementById("mail-to-select");
-        if (selMail) selMail.innerHTML = "";
-        if (typeof switchMailTab === "function") switchMailTab("rapports");
-    }
-    document.querySelectorAll(".game-section").forEach(function(sec) { sec.classList.remove("active"); });
-    document.querySelectorAll(".nav-btn").forEach(function(btn) { btn.classList.remove("active"); });
-    const target = document.getElementById(sectionId);
-    if (target) target.classList.add("active");
-    if (btnElement) btnElement.classList.add("active");
-    if (sectionId === "marche") recalculerMarche();
-    if (sectionId === "courrier") {
-        renderCourrier();
-        remplirDestinatairesCourrier();
-    }
-    if (sectionId === "bande" && typeof renderBandeSection === "function") renderBandeSection();
-    if (sectionId === "classement" && typeof renderClassementSection === "function") renderClassementSection();
+if (sectionId !== "courrier") {
+destinatairePonctuelCarte = null;
+const selMail = document.getElementById("mail-to-select");
+if (selMail) selMail.innerHTML = "";
+if (typeof switchMailTab === "function") switchMailTab("rapports");
+}
+document.querySelectorAll(".game-section").forEach(function(sec) { sec.classList.remove("active"); });
+document.querySelectorAll(".nav-btn").forEach(function(btn) { btn.classList.remove("active"); });
+const target = document.getElementById(sectionId);
+if (target) target.classList.add("active");
+if (btnElement) btnElement.classList.add("active");
+if (sectionId === "poste-commandement" && typeof renderPosteCommandement === "function") renderPosteCommandement();
+if (sectionId === "marche") recalculerMarche();
+if (sectionId === "courrier") {
+renderCourrier();
+remplirDestinatairesCourrier();
+}
+if (sectionId === "bande" && typeof renderBandeSection === "function") renderBandeSection();
+if (sectionId === "classement" && typeof renderClassementSection === "function") renderClassementSection();
 }
 function toggleMusic() {
 const audio = document.getElementById("bg-music");
@@ -1017,50 +1099,45 @@ autoSaveCounter++;
 if (autoSaveCounter >= 5) { autoSaveCounter = 0; saveCurrentPlayerState(); }
 }, 1000);
 function renderCampVisual() {
-    const ctx = getActiveQuartierContext();
-    const campBg = document.getElementById("camp-bg");
-    if (campBg) {
-        const murailleLvl = getBatMilLevel("muraille");
-        const cibleBg = murailleLvl > 0 ? "assets/images/camp_base_muraille.png" : "assets/images/camp_base.png";
-        if (campBg.getAttribute("src") !== cibleBg) {
-            campBg.onerror = function() {
-                this.onerror = null;
-                this.src = "assets/images/camp_base.png";
-            };
-            campBg.src = cibleBg;
-        }
-    }
-
-    const layer = document.getElementById("camp-buildings-layer");
-    if (!layer || !ctx) return;
-    layer.innerHTML = "";
-
-    const aAfficher = ctx.batimentsCivils.concat(ctx.batimentsMilitaires).filter(function(bat) {
-        return bat.id !== "muraille" && bat.niveau > 0 && emplacementsCamp[bat.id];
-    });
-
-    aAfficher.sort(function(a, b) {
-        return emplacementsCamp[a.id].top - emplacementsCamp[b.id].top;
-    });
-
-    aAfficher.forEach(function(bat) {
-        const pos = emplacementsCamp[bat.id];
-        const imgEl = document.createElement("img");
-        imgEl.src = bat.image.replace(".png", "_t.png");
-        imgEl.title = bat.nom + " (Niv. " + bat.niveau + ")";
-        imgEl.className = "camp-placed-building";
-        imgEl.draggable = false;
-        imgEl.style.top = pos.top + "%";
-        imgEl.style.left = pos.left + "%";
-        imgEl.style.width = pos.width + "%";
-        imgEl.onerror = function() {
-            this.onerror = null;
-            this.style.display = "none";
-        };
-        layer.appendChild(imgEl);
-    });
+const ctx = getActiveQuartierContext();
+const campBg = document.getElementById("camp-bg");
+if (campBg) {
+const murailleLvl = getBatMilLevel("muraille");
+const cibleBg = murailleLvl > 0 ? "assets/images/camp_base_muraille.png" : "assets/images/camp_base.png";
+if (campBg.getAttribute("src") !== cibleBg) {
+campBg.onerror = function() {
+this.onerror = null;
+this.src = "assets/images/camp_base.png";
+};
+campBg.src = cibleBg;
 }
-
+}
+const layer = document.getElementById("camp-buildings-layer");
+if (!layer || !ctx) return;
+layer.innerHTML = "";
+const aAfficher = ctx.batimentsCivils.concat(ctx.batimentsMilitaires).filter(function(bat) {
+return bat.id !== "muraille" && bat.niveau > 0 && emplacementsCamp[bat.id];
+});
+aAfficher.sort(function(a, b) {
+return emplacementsCamp[a.id].top - emplacementsCamp[b.id].top;
+});
+aAfficher.forEach(function(bat) {
+const pos = emplacementsCamp[bat.id];
+const imgEl = document.createElement("img");
+imgEl.src = bat.image.replace(".png", "_t.png");
+imgEl.title = bat.nom + " (Niv. " + bat.niveau + ")";
+imgEl.className = "camp-placed-building";
+imgEl.draggable = false;
+imgEl.style.top = pos.top + "%";
+imgEl.style.left = pos.left + "%";
+imgEl.style.width = pos.width + "%";
+imgEl.onerror = function() {
+this.onerror = null;
+this.style.display = "none";
+};
+layer.appendChild(imgEl);
+});
+}
 function updateUI() {
     if (!document.getElementById("res-nourriture") || !document.getElementById("qg-max-lvl")) return;
     const ctx = getActiveQuartierContext();
@@ -1072,7 +1149,8 @@ function updateUI() {
     document.getElementById("res-metaux").textContent = Math.floor(ctx.ressources.metaux);
     document.getElementById("res-metaux-rares").textContent = Math.floor(ctx.ressources.metauxRares);
     document.getElementById("res-carburant").textContent = Math.floor(ctx.ressources.carburant);
-        const mapRates = {
+
+    const mapRates = {
         nourriture: "rate-nourriture",
         eau: "rate-eau",
         metaux: "rate-metaux",
@@ -1091,6 +1169,7 @@ function updateUI() {
         const totalH = Math.round((baseH + batH) * (1 + bonusPct / 100) * 10) / 10;
         rateEl.textContent = "(+" + totalH + "/h)";
     });
+
     document.getElementById("res-terrain").textContent = stats.terrainUsed + " / " + stats.terrainMax;
     document.getElementById("res-energie").textContent = stats.energieUsed + " / " + stats.energieMax;
     document.getElementById("res-cap-civile").textContent = stats.civilsUsed + " / " + stats.civilsMax;
@@ -1182,7 +1261,8 @@ function updateUI() {
     const totalCiv = ctx.batimentsCivils.reduce(function(sum, b) { return sum + b.niveau; }, 0);
     const totalMil = ctx.batimentsMilitaires.reduce(function(sum, b) { return sum + b.niveau; }, 0);
     document.getElementById("camp-level").textContent = totalCiv + totalMil;
-        const btnAdminPanel = document.getElementById("btn-admin-panel");
+
+    const btnAdminPanel = document.getElementById("btn-admin-panel");
     if (btnAdminPanel) {
         btnAdminPanel.style.display = estCompteAdminPerso() ? "inline-block" : "none";
     }
@@ -1240,93 +1320,92 @@ function executerEchangeMarche() {
     if (!calc || calc.qty <= 0) { alert("Entrez une quantité valide et deux ressources différentes !"); return; }
     if (calc.net <= 0) { alert("La quantité cédée est trop faible pour obtenir au moins 1 unité après taxe !"); return; }
     if (ctx.ressources[calc.resSell] < calc.qty) {
-    alert("Vous n'avez pas assez de " + nomsRessourcesMarche[calc.resSell] + " sur ce quartier !");
-    return;
+        alert("Vous n'avez pas assez de " + nomsRessourcesMarche[calc.resSell] + " sur ce quartier !");
+        return;
+    }
+
+    ctx.ressources[calc.resSell] -= calc.qty;
+    ctx.ressources[calc.resBuy] += calc.net;
+    saveCurrentPlayerState();
+    updateUI();
+    recalculerMarche();
+    alert("Échange effectué : -" + calc.qty + " " + nomsRessourcesMarche[calc.resSell] + " / +" + calc.net + " " + nomsRessourcesMarche[calc.resBuy] + " !");
 }
 
-ctx.ressources[calc.resSell] -= calc.qty;
-ctx.ressources[calc.resBuy] += calc.net;
-saveCurrentPlayerState();
-updateUI();
-recalculerMarche();
-alert("Échange effectué : -" + calc.qty + " " + nomsRessourcesMarche[calc.resSell] + " / +" + calc.net + " " + nomsRessourcesMarche[calc.resBuy] + " !");
-}
 function renderListeBatiments(liste, containerId, categorie) {
     const container = document.getElementById(containerId);
     if (!container) return;
     const ctx = getActiveQuartierContext();
-    const stats = getStatsGlobales();
-    const fp = ctx.filesProduction || { batiments: [] };
-    const filePleine = fp.batiments.length >= getMaxFileBatiments();
-    container.innerHTML = "";
-    liste.forEach(function(bat, index) {
-        const isQG = bat.id === "qg";
-        const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
-        const pre = verifierPrerequis(bat.id);
-        const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
-        const verrouille = !pre.ok || bloqueParQG;
-        const dureeSec = getDureeBatimentSec(bat, categorie);
-        let listeCouts = ["Métaux: " + bat.coutMetaux];
-        if (bat.coutMetauxRares > 0) listeCouts.push("Métaux rares: " + bat.coutMetauxRares);
-        if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
-        if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
-        if (bat.coutCivils > 0) listeCouts.push("Civils: " + bat.coutCivils);
-        listeCouts.push("Durée: " + formatDureeSecondes(dureeSec));
-        const card = document.createElement("div");
-        card.className = "card";
-        const topDiv = document.createElement("div");
-        const img = document.createElement("img");
-        img.src = bat.image;
-        img.alt = bat.nom;
-        img.className = "card-img";
-        img.draggable = false;
-        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-        if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
-        const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
-        const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
-        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = bat.effetTexte;
-        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
-
-        const enChantier = (fp.batiments || []).find(function(x) { return x.categorie === categorie && x.id === bat.id; });
-        if (enChantier) {
-            const timerTag = document.createElement("div");
-            timerTag.className = "bat-live-timer";
-            timerTag.setAttribute("data-cat", categorie);
-            timerTag.setAttribute("data-id", bat.id);
-            timerTag.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
-            topDiv.appendChild(timerTag);
-        }
-
-        const bottomDiv = document.createElement("div");
-        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs"; costsDiv.textContent = "Coût prochain niveau : " + listeCouts.join(" | ");
-        const btn = document.createElement("button");
-        if (!pre.ok) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
-        } else if (bloqueParQG) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert QG Niv. " + (nivPlanifie + 1);
-        } else if (filePleine) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "File chantier pleine (" + fp.batiments.length + "/" + getMaxFileBatiments() + ")";
-        } else {
-            btn.textContent = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Améliorer (Niv. " + (nivPlanifie + 1) + ")";
-            btn.onclick = function() { upgradeBatiment(categorie, index); };
-        }
-        bottomDiv.appendChild(costsDiv);
-        bottomDiv.appendChild(btn);
-        if (bat.niveau > 0) {
-            const btnDemolish = document.createElement("button");
-            btnDemolish.type = "button";
-            btnDemolish.textContent = "Démolir (-1 Niv. — Aucune ressource rendue)";
-            btnDemolish.style.marginTop = "6px";
-            btnDemolish.style.background = "#7f1d1d";
-            btnDemolish.style.color = "#fca5a5";
-            btnDemolish.style.border = "1px solid #ef4444";
-            btnDemolish.onclick = function() { demolirBatiment(categorie, index); };
-            bottomDiv.appendChild(btnDemolish);
-        }
-        card.appendChild(topDiv);
-        card.appendChild(bottomDiv);
-        container.appendChild(card);
-    });
+const stats = getStatsGlobales();
+const fp = ctx.filesProduction || { batiments: new Array() };
+const filePleine = fp.batiments.length >= getMaxFileBatiments();
+container.innerHTML = "";
+liste.forEach(function(bat, index) {
+const isQG = bat.id === "qg";
+const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
+const pre = verifierPrerequis(bat.id);
+const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
+const verrouille = !pre.ok || bloqueParQG;
+const dureeSec = getDureeBatimentSec(bat, categorie);
+let listeCouts = ["Métaux: " + bat.coutMetaux];
+if (bat.coutMetauxRares > 0) listeCouts.push("Métaux rares: " + bat.coutMetauxRares);
+if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
+if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
+if (bat.coutCivils > 0) listeCouts.push("Civils: " + bat.coutCivils);
+listeCouts.push("Durée: " + formatDureeSecondes(dureeSec));
+const card = document.createElement("div");
+card.className = "card";
+const topDiv = document.createElement("div");
+const img = document.createElement("img");
+img.src = bat.image;
+img.alt = bat.nom;
+img.className = "card-img";
+img.draggable = false;
+img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
+const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
+const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
+const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = bat.effetTexte;
+topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
+const enChantier = (fp.batiments || new Array()).find(function(x) { return x.categorie === categorie && x.id === bat.id; });
+if (enChantier) {
+const timerTag = document.createElement("div");
+timerTag.className = "bat-live-timer";
+timerTag.setAttribute("data-cat", categorie);
+timerTag.setAttribute("data-id", bat.id);
+timerTag.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
+topDiv.appendChild(timerTag);
+}
+const bottomDiv = document.createElement("div");
+const costsDiv = document.createElement("div"); costsDiv.className = "card-costs"; costsDiv.textContent = "Coût prochain niveau : " + listeCouts.join(" | ");
+const btn = document.createElement("button");
+if (!pre.ok) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
+} else if (bloqueParQG) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert QG Niv. " + (nivPlanifie + 1);
+} else if (filePleine) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "File chantier pleine (" + fp.batiments.length + "/" + getMaxFileBatiments() + ")";
+} else {
+btn.textContent = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Améliorer (Niv. " + (nivPlanifie + 1) + ")";
+btn.onclick = function() { upgradeBatiment(categorie, index); };
+}
+bottomDiv.appendChild(costsDiv);
+bottomDiv.appendChild(btn);
+if (bat.niveau > 0) {
+const btnDemolish = document.createElement("button");
+btnDemolish.type = "button";
+btnDemolish.textContent = "Démolir (-1 Niv. — Aucune ressource rendue)";
+btnDemolish.style.marginTop = "6px";
+btnDemolish.style.background = "#7f1d1d";
+btnDemolish.style.color = "#fca5a5";
+btnDemolish.style.border = "1px solid #ef4444";
+btnDemolish.onclick = function() { demolirBatiment(categorie, index); };
+bottomDiv.appendChild(btnDemolish);
+}
+card.appendChild(topDiv);
+card.appendChild(bottomDiv);
+container.appendChild(card);
+});
 }
 function upgradeBatiment(categorie, index) {
 const ctx = getActiveQuartierContext();
@@ -1334,7 +1413,7 @@ const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilit
 const bat = liste[index];
 const stats = getStatsGlobales();
 const pre = verifierPrerequis(bat.id);
-if (!ctx.filesProduction) ctx.filesProduction = { batiments: [], armee: null, defense: null };
+if (!ctx.filesProduction) ctx.filesProduction = { batiments: new Array(), armee: null, defense: null };
 const fp = ctx.filesProduction;
 if (fp.batiments.length >= getMaxFileBatiments()) { alert("File de construction pleine !"); return; }
 const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
@@ -1395,63 +1474,61 @@ metauxRares: Math.floor(rech.coutMetauxRares * facteur)
 };
 }
 function renderRecherches() {
-    const container = document.getElementById("list-recherches");
-    if (!container) return;
-    const biblioLvl = getBatCivilLevel("bibliotheque");
-    const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
-    container.innerHTML = "";
-    gameState.recherches.forEach(function(rech, index) {
-        const cout = getCoutRecherche(rech);
-        const pre = verifierPrerequis(rech.id);
-        const bloqueParBiblio = (rech.niveau >= biblioLvl);
-        const dureeSec = getDureeRechercheSec(cout);
-        const card = document.createElement("div");
-        card.className = "card";
-        const topDiv = document.createElement("div");
-        const img = document.createElement("img");
-        img.src = rech.image || ("assets/images/" + rech.id + ".png");
-        img.alt = rech.nom;
-        img.className = "card-img";
-        img.draggable = false;
-        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-        if (biblioLvl <= 0 || !pre.ok || (bloqueParBiblio && rech.niveau === 0)) img.classList.add("img-locked");
-        const title = document.createElement("h3"); title.textContent = rech.nom + " (Niv. " + rech.niveau + ")";
-        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = rech.effetTexte;
-        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(effect);
-
-        if (rechEnCours && rechEnCours.id === rech.id) {
-            const timerRech = document.createElement("div");
-            timerRech.id = "rech-card-live-timer";
-            timerRech.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
-            topDiv.appendChild(timerRech);
-        }
-
-        const bottomDiv = document.createElement("div");
-        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-        costsDiv.textContent = "Coût : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Durée : " + formatDureeSecondes(dureeSec);
-        const btn = document.createElement("button");
-        if (biblioLvl <= 0) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. 1";
-        } else if (rechEnCours) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Laboratoire occupé";
-        } else if (!pre.ok) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
-        } else if (bloqueParBiblio) {
-            btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. " + (rech.niveau + 1);
-        } else {
-            btn.textContent = "Rechercher (Niv. " + (rech.niveau + 1) + ")";
-            btn.onclick = function() { lancerRecherche(index); };
-        }
-        bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btn);
-        card.appendChild(topDiv); card.appendChild(bottomDiv);
-        container.appendChild(card);
-    });
+const container = document.getElementById("list-recherches");
+if (!container) return;
+const biblioLvl = getBatCivilLevel("bibliotheque");
+const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
+container.innerHTML = "";
+gameState.recherches.forEach(function(rech, index) {
+const cout = getCoutRecherche(rech);
+const pre = verifierPrerequis(rech.id);
+const bloqueParBiblio = (rech.niveau >= biblioLvl);
+const dureeSec = getDureeRechercheSec(cout);
+const card = document.createElement("div");
+card.className = "card";
+const topDiv = document.createElement("div");
+const img = document.createElement("img");
+img.src = rech.image || ("assets/images/" + rech.id + ".png");
+img.alt = rech.nom;
+img.className = "card-img";
+img.draggable = false;
+img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+if (biblioLvl <= 0 || !pre.ok || (bloqueParBiblio && rech.niveau === 0)) img.classList.add("img-locked");
+const title = document.createElement("h3"); title.textContent = rech.nom + " (Niv. " + rech.niveau + ")";
+const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = rech.effetTexte;
+topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(effect);
+if (rechEnCours && rechEnCours.id === rech.id) {
+const timerRech = document.createElement("div");
+timerRech.id = "rech-card-live-timer";
+timerRech.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
+topDiv.appendChild(timerRech);
+}
+const bottomDiv = document.createElement("div");
+const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
+costsDiv.textContent = "Coût : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Durée : " + formatDureeSecondes(dureeSec);
+const btn = document.createElement("button");
+if (biblioLvl <= 0) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. 1";
+} else if (rechEnCours) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Laboratoire occupé";
+} else if (!pre.ok) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
+} else if (bloqueParBiblio) {
+btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. " + (rech.niveau + 1);
+} else {
+btn.textContent = "Rechercher (Niv. " + (rech.niveau + 1) + ")";
+btn.onclick = function() { lancerRecherche(index); };
+}
+bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btn);
+card.appendChild(topDiv); card.appendChild(bottomDiv);
+container.appendChild(card);
+});
 }
 function lancerRecherche(index) {
 const ctx = getActiveQuartierContext();
 const biblioLvl = getBatCivilLevel("bibliotheque");
 if (biblioLvl <= 0) { alert("Construisez d'abord la Bibliothèque municipale !"); return; }
-if (!gameState.filesProduction) gameState.filesProduction = { batiments: [], recherche: null, armee: null, defense: null };
+if (!gameState.filesProduction) gameState.filesProduction = { batiments: new Array(), recherche: null, armee: null, defense: null };
 if (gameState.filesProduction.recherche) { alert("Une recherche est déjà en cours !"); return; }
 const rech = gameState.recherches[index];
 const pre = verifierPrerequis(rech.id);
@@ -1665,7 +1742,7 @@ function envoyerMessageJoueur() {
         const calc = recalculerApercuTrocJoueur();
         if (!calc || calc.giveQty <= 0 || calc.wantQty <= 0) { alert("Quantités invalides !"); return; }
         if (calc.giveRes === calc.wantRes) { alert("Choisissez deux ressources différentes !"); return; }
-        if (ctx.ressources[calc.giveRes] < calc.giveQty) {
+        if (ctx.ressources[calc.giveRes] < calc.qty) {
             alert("Vous n'avez pas assez de " + nomsRessourcesMarche[calc.giveRes] + " sur ce quartier !");
             return;
         }
@@ -1689,1243 +1766,580 @@ function envoyerMessageJoueur() {
             sujet: sujet,
             contenu: (texte ? texte + "\n\n" : "") +
                 "PROPOSITION D'ÉCHANGE (Taxe " + calc.taxePct + " %) :\n" +
-                "- " + gameState.joueur.pseudo + " offre : " + calc.giveQty + " " + nomsRessourcesMarche[calc.giveRes] + " (Vous recevrez " + calc.netPourDest + " net)\n" +
-"- En échange de : " + calc.wantQty + " " + nomsRessourcesMarche[calc.wantRes] + " (Il recevra " + calc.netPourVous + " net)",
-date: new Date().toLocaleString("fr-FR"),
-lu: false
-});
-} else {
-if (!texte) { alert("Veuillez écrire un message !"); return; }
-destState.courrier.unshift({
-id: "msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-categorie: "joueur",
-sousType: "message",
-expediteur: gameState.joueur.pseudo,
-expediteurEmail: currentAccountEmail,
-sujet: sujet,
-contenu: texte,
-date: new Date().toLocaleString("fr-FR"),
-lu: false
-});
-}
-accounts[destEmail].gameState = destState;
-const dernierMsg = destState.courrier[0];
-if (dernierMsg && typeof cloudPosterCourrierDirect === "function") {
-cloudPosterCourrierDirect(destEmail, dernierMsg);
-}
-saveAllAccounts(accounts);
-saveCurrentPlayerState();
-destinatairePonctuelCarte = null;
-document.getElementById("mail-subject-input").value = "";
-document.getElementById("mail-body-input").value = "";
-document.getElementById("mail-type-select").value = "message";
-onMailTypeChange();
-updateUI();
-alert("Envoi effectué à " + destState.joueur.pseudo + " !");
-switchMailTab("joueurs");
-renderCourrier();
-}
-function repondreInvitationBande(msgId, accepter) {
-    const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
-    if (!msg || msg.statutAction !== "en_attente") return;
-    const accounts = getAllAccounts();
-    const expCompte = accounts[msg.expediteurEmail];
-    if (accepter) {
-        if (gameState.bande) {
-            alert("Vous faites déjà partie d'une Bande (" + gameState.bande.nom + "). Quittez-la d'abord !");
-            return;
-        }
-        gameState.bande = {
-            id: msg.bandeData.id,
-            nom: msg.bandeData.nom,
-            tag: msg.bandeData.tag,
-            role: "Membre"
-        };
-        if (typeof getAllBandes === "function") {
-            const bandes = getAllBandes();
-            if (bandes[msg.bandeData.id]) {
-                bandes[msg.bandeData.id].membres.push({ email: currentAccountEmail, pseudo: gameState.joueur.pseudo, rangId: "membre" });
-                saveAllBandes(bandes);
-            }
-        }
-        msg.statutAction = "accepte";
-        msg.lu = true;
-        if (expCompte && expCompte.gameState) {
-            if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-            const repMsg = {
-                id: "rep_inv_" + Date.now(),
-                categorie: "joueur",
-                expediteur: gameState.joueur.pseudo,
-                sujet: "Invitation Bande acceptée !",
-                contenu: gameState.joueur.pseudo + " a rejoint votre Bande " + msg.bandeData.nom + " [" + msg.bandeData.tag + "] !",
-                date: new Date().toLocaleString("fr-FR"),
-                lu: false
-            };
-            expCompte.gameState.courrier.unshift(repMsg);
-            if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
-            saveAllAccounts(accounts);
-        }
-        alert("Bienvenue dans la Bande " + msg.bandeData.nom + " [" + msg.bandeData.tag + "] !");
-    } else {
-        msg.statutAction = "refuse";
-        msg.lu = true;
-        if (expCompte && expCompte.gameState) {
-            if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-            const repMsg = {
-                id: "rep_inv_" + Date.now(),
-                categorie: "joueur",
-                expediteur: gameState.joueur.pseudo,
-                sujet: "Invitation Bande refusée",
-                contenu: gameState.joueur.pseudo + " a décliné votre invitation dans la Bande.",
-                date: new Date().toLocaleString("fr-FR"),
-                lu: false
-            };
-            expCompte.gameState.courrier.unshift(repMsg);
-            if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
-            saveAllAccounts(accounts);
-        }
-        alert("Invitation refusée.");
-    }
-    saveCurrentPlayerState();
-    renderCourrier();
-    updateUI();
-}
-
-function repondrePropositionEchange(msgId, action) {
-    const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
-    if (!msg || msg.statutAction !== "en_attente" || !msg.tradeData) return;
-    const ctx = getActiveQuartierContext();
-    const td = msg.tradeData;
-    const accounts = getAllAccounts();
-    const expCompte = accounts[msg.expediteurEmail];
-    if (action === "accepter") {
-        if (ctx.ressources[td.wantRes] < td.wantQty) {
-            alert("Vous n'avez pas assez de " + nomsRessourcesMarche[td.wantRes] + " (" + td.wantQty + " requis) sur ce quartier pour accepter cet échange !");
-            return;
-        }
-        const memeBande = (expCompte && expCompte.gameState) ? sontDansMemeBande(gameState, expCompte.gameState) : false;
-        const taxePct = memeBande ? 5 : 10;
-        const netPourVous = Math.floor(td.giveQty * (1 - taxePct / 100));
-        const netPourExp = Math.floor(td.wantQty * (1 - taxePct / 100));
-        ctx.ressources[td.wantRes] -= td.wantQty;
-        ctx.ressources[td.giveRes] += netPourVous;
-        if (expCompte && expCompte.gameState) {
-            expCompte.gameState.ressources[td.wantRes] += netPourExp;
-            if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-            const repMsg = {
-                id: "rep_trd_" + Date.now(),
-                categorie: "joueur",
-                expediteur: gameState.joueur.pseudo,
-                sujet: "Échange accepté !",
-                contenu: gameState.joueur.pseudo + " a accepté votre échange ! Vous avez reçu +" + netPourExp + " " + nomsRessourcesMarche[td.wantRes] + " (taxe " + taxePct + " % déduite).",
-                date: new Date().toLocaleString("fr-FR"),
-                lu: false
-            };
-            expCompte.gameState.courrier.unshift(repMsg);
-            if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
-            saveAllAccounts(accounts);
-        }
-        msg.statutAction = "accepte";
-        msg.lu = true;
-        saveCurrentPlayerState();
-        renderCourrier();
-        updateUI();
-        alert("Échange conclu ! Vous avez reçu +" + netPourVous + " " + nomsRessourcesMarche[td.giveRes] + " (taxe " + taxePct + " % déduite).");
-        return;
-    }
-    if (expCompte && expCompte.gameState) {
-        expCompte.gameState.ressources[td.giveRes] += td.giveQty;
-        if (!Array.isArray(expCompte.gameState.courrier)) expCompte.gameState.courrier = [];
-        const repMsg = {
-            id: "rep_trd_" + Date.now(),
-            categorie: "joueur",
-            expediteur: gameState.joueur.pseudo,
-            sujet: action === "contre" ? "Contre-proposition d'échange en cours" : "Proposition d'échange refusée",
-            contenu: gameState.joueur.pseudo + (action === "contre" ? " prépare une contre-proposition." : " a refusé votre échange.") + " Vos " + td.giveQty + " " + nomsRessourcesMarche[td.giveRes] + " vous ont été restitués.",
+                "• Vous donnez : " + calc.giveQty + " " + nomsRessourcesMarche[calc.giveRes] + " (il recevra " + calc.netPourDest + ")\n" +
+                "• Vous demandez : " + calc.wantQty + " " + nomsRessourcesMarche[calc.wantRes] + " (vous recevrez " + calc.netPourVous + ")",
             date: new Date().toLocaleString("fr-FR"),
             lu: false
-        };
-        expCompte.gameState.courrier.unshift(repMsg);
-        if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(msg.expediteurEmail, repMsg);
-        saveAllAccounts(accounts);
-    }
-    msg.statutAction = (action === "contre") ? "contre_propose" : "refuse";
-    msg.lu = true;
-    saveCurrentPlayerState();
-    renderCourrier();
-    updateUI();
-    if (action === "contre") {
-        ouvrirMessageDirectJoueur(msg.expediteurEmail, msg.expediteur);
-        document.getElementById("mail-type-select").value = "echange";
-        onMailTypeChange();
-        document.getElementById("mail-trade-give-res").value = td.wantRes;
-        document.getElementById("mail-trade-give-qty").value = String(td.wantQty);
-        document.getElementById("mail-trade-want-res").value = td.giveRes;
-        document.getElementById("mail-trade-want-qty").value = String(td.giveQty);
-        document.getElementById("mail-subject-input").value = "Contre-proposition : " + msg.sujet;
-        recalculerApercuTrocJoueur();
+        });
     } else {
-        alert("Proposition d'échange refusée (les ressources ont été restituées à l'expéditeur).");
-    }
-}
-
-function marquerToutCourrierLu() {
-    (gameState.courrier || []).forEach(function(m) { m.lu = true; });
-    saveCurrentPlayerState();
-    renderCourrier();
-    updateUI();
-}
-
-function supprimerMessageCourrier(msgId) {
-    if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = [];
-    const mid = String(msgId);
-    if (gameState.courrierSupprimesIds.indexOf(mid) === -1) {
-        gameState.courrierSupprimesIds.push(mid);
-    }
-    if (gameState.courrierSupprimesIds.length > 200) {
-        gameState.courrierSupprimesIds = gameState.courrierSupprimesIds.slice(-200);
-    }
-    gameState.courrier = (gameState.courrier || []).filter(function(m) { return String(m.id) !== mid; });
-    saveCurrentPlayerState();
-    renderCourrier();
-    updateUI();
-}
-
-function repondreMessageJoueur(email, pseudo, ancienSujet) {
-    ouvrirMessageDirectJoueur(email, pseudo);
-    document.getElementById("mail-subject-input").value = "Re: " + ancienSujet;
-}
-
-function renderListeMessagesPanel(liste, containerId, estMsgJoueur) {
-    const cont = document.getElementById(containerId);
-    if (!cont) return;
-    cont.innerHTML = "";
-    if (liste.length === 0) {
-        const p = document.createElement("p");
-        p.style.color = "#a8a29e";
-        p.textContent = estMsgJoueur ? "Aucun message, invitation ou proposition d'échange reçu." : "Aucun rapport enregistré.";
-        cont.appendChild(p);
-        return;
-    }
-    liste.forEach(function(m) {
-        const card = document.createElement("div");
-        card.className = "logistics-summary";
-        card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
-        const header = document.createElement("div");
-        header.style.display = "flex";
-        header.style.justifyContent = "space-between";
-        header.style.alignItems = "center";
-        header.style.flexWrap = "wrap";
-        header.style.gap = "8px";
-        const title = document.createElement("strong");
-        title.style.color = m.lu ? "#d6d3d1" : "#fbbf24";
-        title.textContent = (m.lu ? "" : "[NOUVEAU] ") + m.sujet + " — De : " + m.expediteur + " (" + m.date + ")";
-        const btns = document.createElement("div");
-        btns.style.display = "flex";
-        btns.style.gap = "6px";
-        if (!m.lu) {
-            const btnLu = document.createElement("button");
-            btnLu.textContent = "Lu";
-            btnLu.style.padding = "4px 8px";
-            btnLu.style.background = "#292524";
-            btnLu.style.color = "#4ade80";
-            btnLu.style.border = "1px solid #22c55e";
-            btnLu.style.borderRadius = "4px";
-            btnLu.style.cursor = "pointer";
-            btnLu.onclick = function() {
-                m.lu = true;
-                saveCurrentPlayerState();
-                renderCourrier();
-                updateUI();
-            };
-            btns.appendChild(btnLu);
-        }
-        if (estMsgJoueur && m.expediteurEmail) {
-            const btnRep = document.createElement("button");
-            btnRep.textContent = "Répondre";
-            btnRep.style.padding = "4px 8px";
-            btnRep.style.background = "#d97706";
-btnRep.style.color = "#fff";
-btnRep.style.border = "none";
-btnRep.style.borderRadius = "4px";
-btnRep.style.cursor = "pointer";
-btnRep.onclick = function() { repondreMessageJoueur(m.expediteurEmail, m.expediteur, m.sujet); };
-btns.appendChild(btnRep);
-}
-const btnDel = document.createElement("button");
-btnDel.textContent = "Supprimer";
-btnDel.style.padding = "4px 8px";
-btnDel.style.background = "#44403c";
-btnDel.style.color = "#fca5a5";
-btnDel.style.border = "none";
-btnDel.style.borderRadius = "4px";
-btnDel.style.cursor = "pointer";
-btnDel.onclick = function() { supprimerMessageCourrier(m.id); };
-btns.appendChild(btnDel);
-header.appendChild(title);
-header.appendChild(btns);
-const body = document.createElement("pre");
-body.style.whiteSpace = "pre-wrap";
-body.style.fontFamily = "inherit";
-body.style.marginTop = "8px";
-body.style.color = "#e7e5e4";
-body.textContent = m.contenu;
-card.appendChild(header);
-card.appendChild(body);
-if (m.sousType === "demande_ami") {
-const actRow = document.createElement("div");
-actRow.style.display = "flex";
-actRow.style.gap = "8px";
-actRow.style.marginTop = "10px";
-if (m.statutAction === "en_attente") {
-const bAcc = document.createElement("button");
-bAcc.textContent = "🤝 Accepter l'ami";
-bAcc.style.padding = "6px 12px"; bAcc.style.background = "#16a34a"; bAcc.style.color = "#fff"; bAcc.style.border = "none"; bAcc.style.borderRadius = "5px"; bAcc.style.cursor = "pointer"; bAcc.style.fontWeight = "bold";
-bAcc.onclick = function() { repondreDemandeAmi(m.id, true); };
-const bRef = document.createElement("button");
-bRef.textContent = "Refuser";
-bRef.style.padding = "6px 12px"; bRef.style.background = "#dc2626"; bRef.style.color = "#fff"; bRef.style.border = "none"; bRef.style.borderRadius = "5px"; bRef.style.cursor = "pointer"; bRef.style.fontWeight = "bold";
-bRef.onclick = function() { repondreDemandeAmi(m.id, false); };
-actRow.appendChild(bAcc);
-actRow.appendChild(bRef);
-} else {
-const st = document.createElement("span");
-st.style.color = m.statutAction === "accepte" ? "#4ade80" : "#f87171";
-st.style.fontWeight = "bold";
-st.textContent = m.statutAction === "accepte" ? "Ami ajouté à votre liste" : "Demande d'ami refusée";
-actRow.appendChild(st);
-}
-card.appendChild(actRow);
-}
-if (m.sousType === "invite_bande") {
-const actRow = document.createElement("div");
-actRow.style.display = "flex";
-actRow.style.gap = "8px";
-actRow.style.marginTop = "10px";
-if (m.statutAction === "en_attente") {
-const bAcc = document.createElement("button");
-bAcc.textContent = "Accepter l'invitation";
-bAcc.style.padding = "6px 12px"; bAcc.style.background = "#16a34a"; bAcc.style.color = "#fff"; bAcc.style.border = "none"; bAcc.style.borderRadius = "5px"; bAcc.style.cursor = "pointer"; bAcc.style.fontWeight = "bold";
-bAcc.onclick = function() { repondreInvitationBande(m.id, true); };
-const bRef = document.createElement("button");
-bRef.textContent = "Refuser";
-bRef.style.padding = "6px 12px"; bRef.style.background = "#dc2626"; bRef.style.color = "#fff"; bRef.style.border = "none"; bRef.style.borderRadius = "5px"; bRef.style.cursor = "pointer"; bRef.style.fontWeight = "bold";
-bRef.onclick = function() { repondreInvitationBande(m.id, false); };
-actRow.appendChild(bAcc);
-actRow.appendChild(bRef);
-} else {
-const st = document.createElement("span");
-st.style.color = m.statutAction === "accepte" ? "#4ade80" : "#f87171";
-st.style.fontWeight = "bold";
-st.textContent = m.statutAction === "accepte" ? "Invitation acceptée" : "Invitation refusée";
-actRow.appendChild(st);
-}
-card.appendChild(actRow);
-}
-if (m.sousType === "echange") {
-const actRow = document.createElement("div");
-actRow.style.display = "flex";
-actRow.style.gap = "8px";
-actRow.style.marginTop = "10px";
-if (m.statutAction === "en_attente") {
-const bAcc = document.createElement("button");
-bAcc.textContent = "Accepter l'échange";
-bAcc.style.padding = "6px 12px"; bAcc.style.background = "#16a34a"; bAcc.style.color = "#fff"; bAcc.style.border = "none"; bAcc.style.borderRadius = "5px"; bAcc.style.cursor = "pointer"; bAcc.style.fontWeight = "bold";
-bAcc.onclick = function() { repondrePropositionEchange(m.id, "accepter"); };
-const bContre = document.createElement("button");
-bContre.textContent = "Contre-proposition";
-bContre.style.padding = "6px 12px"; bContre.style.background = "#d97706"; bContre.style.color = "#fff"; bContre.style.border = "none"; bContre.style.borderRadius = "5px"; bContre.style.cursor = "pointer"; bContre.style.fontWeight = "bold";
-bContre.onclick = function() { repondrePropositionEchange(m.id, "contre"); };
-const bRef = document.createElement("button");
-bRef.textContent = "Refuser";
-bRef.style.padding = "6px 12px"; bRef.style.background = "#dc2626"; bRef.style.color = "#fff"; bRef.style.border = "none"; bRef.style.borderRadius = "5px"; bRef.style.cursor = "pointer"; bRef.style.fontWeight = "bold";
-bRef.onclick = function() { repondrePropositionEchange(m.id, "refuser"); };
-actRow.appendChild(bAcc);
-actRow.appendChild(bContre);
-actRow.appendChild(bRef);
-} else {
-const st = document.createElement("span");
-st.style.color = m.statutAction === "accepte" ? "#4ade80" : "#fbbf24";
-st.style.fontWeight = "bold";
-st.textContent = m.statutAction === "accepte" ? "Échange accepté" : (m.statutAction === "contre_propose" ? "Contre-proposition envoyée" : "Échange refusé");
-actRow.appendChild(st);
-}
-card.appendChild(actRow);
-}
-if (m.sousType === "paix_bande") {
-const actRow = document.createElement("div");
-actRow.style.display = "flex";
-actRow.style.gap = "8px";
-actRow.style.marginTop = "10px";
-if (m.statutAction === "en_attente") {
-const bAcc = document.createElement("button");
-bAcc.textContent = "🕊️ Accepter la paix";
-bAcc.style.padding = "6px 12px"; bAcc.style.background = "#16a34a"; bAcc.style.color = "#fff"; bAcc.style.border = "none"; bAcc.style.borderRadius = "5px"; bAcc.style.cursor = "pointer"; bAcc.style.fontWeight = "bold";
-bAcc.onclick = function() { repondreDemandePaixBande(m.id, true); };
-const bRef = document.createElement("button");
-bRef.textContent = "Refuser la paix";
-bRef.style.padding = "6px 12px"; bRef.style.background = "#dc2626"; bRef.style.color = "#fff"; bRef.style.border = "none"; bRef.style.borderRadius = "5px"; bRef.style.cursor = "pointer"; bRef.style.fontWeight = "bold";
-bRef.onclick = function() { repondreDemandePaixBande(m.id, false); };
-actRow.appendChild(bAcc);
-actRow.appendChild(bRef);
-} else {
-const st = document.createElement("span");
-st.style.color = m.statutAction === "accepte" ? "#4ade80" : "#f87171";
-st.style.fontWeight = "bold";
-st.textContent = m.statutAction === "accepte" ? "Paix acceptée" : "Paix refusée";
-actRow.appendChild(st);
-}
-card.appendChild(actRow);
-}
-if (m.sousType === "alliance_bande") {
-const actRow = document.createElement("div");
-actRow.style.display = "flex";
-actRow.style.gap = "8px";
-actRow.style.marginTop = "10px";
-if (m.statutAction === "en_attente") {
-const bAcc = document.createElement("button");
-bAcc.textContent = "🤝 Accepter l'alliance";
-bAcc.style.padding = "6px 12px"; bAcc.style.background = "#0284c7"; bAcc.style.color = "#fff"; bAcc.style.border = "none"; bAcc.style.borderRadius = "5px"; bAcc.style.cursor = "pointer"; bAcc.style.fontWeight = "bold";
-bAcc.onclick = function() { repondreDemandeAllianceBande(m.id, true); };
-const bRef = document.createElement("button");
-bRef.textContent = "Refuser";
-bRef.style.padding = "6px 12px"; bRef.style.background = "#dc2626"; bRef.style.color = "#fff"; bRef.style.border = "none"; bRef.style.borderRadius = "5px"; bRef.style.cursor = "pointer"; bRef.style.fontWeight = "bold";
-bRef.onclick = function() { repondreDemandeAllianceBande(m.id, false); };
-actRow.appendChild(bAcc);
-actRow.appendChild(bRef);
-} else {
-const st = document.createElement("span");
-st.style.color = m.statutAction === "accepte" ? "#38bdf8" : "#f87171";
-st.style.fontWeight = "bold";
-st.textContent = m.statutAction === "accepte" ? "Alliance acceptée" : "Alliance refusée";
-actRow.appendChild(st);
-}
-card.appendChild(actRow);
-}
-cont.appendChild(card);
-});
-}
-function renderCourrier() {
-const tous = gameState.courrier || [];
-const rapports = tous.filter(function(m) { return m.categorie === "rapport"; });
-const msgsJoueurs = tous.filter(function(m) { return m.categorie !== "rapport"; });
-renderListeMessagesPanel(rapports, "mpanel-rapports", false);
-renderListeMessagesPanel(msgsJoueurs, "mpanel-joueurs", true);
-}
-// ARMÉE & DÉFENSES (PAR QUARTIER ACTIF)
-function getCoutUniteAvecRecherche(u) {
-    const nivChaine = getRechLevel("rech_chaine");
-    const facteur = Math.max(0.2, Math.pow(0.9, nivChaine));
-    return {
-        nourriture: Math.floor((u.coutNourriture || 0) * facteur),
-        metaux: Math.floor((u.coutMetaux || 0) * facteur),
-        metauxRares: Math.floor((u.coutMetauxRares || 0) * facteur)
-    };
-}
-
-function renderArmee() {
-    const ctx = getActiveQuartierContext();
-    const contSol = document.getElementById("list-unites-sol");
-    const contVeh = document.getElementById("list-vehicules");
-    if (!contSol || !contVeh || !ctx) return;
-    const armeeOccupee = Boolean(ctx.filesProduction && ctx.filesProduction.armee);
-    const bonusAtkInf = 1 + getRechLevel("rech_tir") * 0.1;
-    const bonusDefInf = 1 + getRechLevel("rech_muscu") * 0.1;
-    const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
-    contSol.innerHTML = "";
-    ctx.unitesSol.forEach(function(u, index) {
-        const pre = verifierPrerequis(u.id);
-        const cout = getCoutUniteAvecRecherche(u);
-        const dureeUnitSec = getDureeUnitaireSec("sol", u, cout);
-        const card = document.createElement("div"); card.className = "card";
-        const topDiv = document.createElement("div");
-        const img = document.createElement("img");
-        img.src = u.image;
-        img.alt = u.nom;
-        img.className = "card-img";
-        img.draggable = false;
-        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-        if (!pre.ok) img.classList.add("img-locked");
-        const title = document.createElement("h3"); title.textContent = u.nom + " (En stock : " + u.quantite + ")";
-        const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + u.blague + " »";
-        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = u.effetTexte;
-        const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
-        statsDiv.textContent = "Atk: " + Math.round(u.attaque * bonusAtkInf) + " | Def: " + Math.round(u.defence * bonusDefInf) + " | Vit: " + Math.round(u.vitesse * bonusVitInf) + " | Fret: " + u.fret + " | Cap.Mil: " + u.capMilitaire;
-        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
-        const bottomDiv = document.createElement("div");
-        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-        costsDiv.textContent = "Coût/u : Nourr. " + cout.nourriture + " | Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Cap. Mil. " + u.capMilitaire + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
-        if (!pre.ok) {
-            const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
-            btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
-            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
-        } else if (armeeOccupee) {
-            const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
-            btnBusy.textContent = "Production d'armée en cours...";
-            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
-        } else {
-            const row = document.createElement("div"); row.className = "recruit-row";
-            const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-sol-" + index;
-            const btn = document.createElement("button"); btn.textContent = "Recruter";
-            btn.onclick = function() { recruterUnite("sol", index); };
-            row.appendChild(inp); row.appendChild(btn);
-            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
-        }
-        card.appendChild(topDiv); card.appendChild(bottomDiv);
-        contSol.appendChild(card);
-    });
-    const bonusAtkVeh = 1 + getRechLevel("rech_munitions") * 0.1;
-    const bonusDefVeh = 1 + getRechLevel("rech_blindage") * 0.1;
-    const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
-    contVeh.innerHTML = "";
-    ctx.vehicules.forEach(function(v, index) {
-        const pre = verifierPrerequis(v.id);
-        const cout = getCoutUniteAvecRecherche(v);
-        const dureeUnitSec = getDureeUnitaireSec("vehicule", v, cout);
-        const card = document.createElement("div"); card.className = "card";
-        const topDiv = document.createElement("div");
-        const img = document.createElement("img");
-        img.src = v.image;
-        img.alt = v.nom;
-        img.className = "card-img";
-        img.draggable = false;
-        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-        if (!pre.ok) img.classList.add("img-locked");
-        const title = document.createElement("h3"); title.textContent = v.nom + " (En stock : " + v.quantite + ")";
-        const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + v.blague + " »";
-        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = v.effetTexte;
-        const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
-        statsDiv.textContent = "Atk: " + Math.round(v.attaque * bonusAtkVeh) + " | Def: " + Math.round(v.defence * bonusDefVeh) + " | Vit: " + Math.round(v.vitesse * bonusVitVeh) + " | Fret: " + v.fret + " | Embarque: " + v.transportCap + " | Conso trajet: " + v.consoCarburant;
-        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
-        const bottomDiv = document.createElement("div");
-        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-        costsDiv.textContent = "Coût/u : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Cap. Mil. " + v.capMilitaire + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
-        if (!pre.ok) {
-            const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
-            btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
-            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
-        } else if (armeeOccupee) {
-            const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
-            btnBusy.textContent = "Production d'armée en cours...";
-            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
-        } else {
-            const row = document.createElement("div"); row.className = "recruit-row";
-            const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-veh-" + index;
-            const btn = document.createElement("button"); btn.textContent = "Assembler";
-            btn.onclick = function() { recruterUnite("vehicule", index); };
-            row.appendChild(inp); row.appendChild(btn);
-            bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
-        }
-        card.appendChild(topDiv); card.appendChild(bottomDiv);
-        contVeh.appendChild(card);
-    });
-}
-function recruterUnite(type, index) {
-const ctx = getActiveQuartierContext();
-if (!ctx.filesProduction) ctx.filesProduction = { batiments: [], armee: null, defense: null };
-if (ctx.filesProduction.armee) { alert("Un lot d'armée est déjà en cours de production !"); return; }
-const liste = (type === "sol") ? ctx.unitesSol : ctx.vehicules;
-const item = liste[index];
-const pre = verifierPrerequis(item.id);
-if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); return; }
-const inp = document.getElementById((type === "sol" ? "qty-sol-" : "qty-veh-") + index);
-const qty = Math.max(1, parseInt(inp ? inp.value : "1", 10) || 1);
-const stats = getStatsGlobales();
-const cout = getCoutUniteAvecRecherche(item);
-if (stats.capMilitaireUsed + (item.capMilitaire * qty) > stats.capMilitaireMax) {
-alert("Capacité militaire insuffisante ! Construisez ou améliorez votre Caserne.");
-return;
-}
-if (ctx.ressources.nourriture < cout.nourriture * qty) { alert("Pas assez de Nourriture !"); return; }
-if (ctx.ressources.metaux < cout.metaux * qty) { alert("Pas assez de Métaux !"); return; }
-if (ctx.ressources.metauxRares < cout.metauxRares * qty) { alert("Pas assez de Métaux rares !"); return; }
-ctx.ressources.nourriture -= cout.nourriture * qty;
-ctx.ressources.metaux -= cout.metaux * qty;
-ctx.ressources.metauxRares -= cout.metauxRares * qty;
-const now = Date.now();
-const dureeUniteSec = getDureeUnitaireSec(type, item, cout);
-ctx.filesProduction.armee = {
-type: type,
-id: item.id,
-nom: item.nom,
-capMilitaire: item.capMilitaire,
-restants: qty,
-dureeUniteSec: dureeUniteSec,
-finUniteTimestamp: now + (dureeUniteSec * 1000)
-};
-saveCurrentPlayerState();
-renderTout();
-}
-function renderDefenses() {
-const ctx = getActiveQuartierContext();
-const container = document.getElementById("list-bat-defenses");
-if (!container || !ctx) return;
-const defenseOccupee = Boolean(ctx.filesProduction && ctx.filesProduction.defense);
-container.innerHTML = "";
-ctx.defenses.forEach(function(def, index) {
-const pre = verifierPrerequis(def.id);
-const enCoursMemeId = (defenseOccupee && ctx.filesProduction.defense.id === def.id) ? ctx.filesProduction.defense.restants : 0;
-const estUniqueMax = (def.maxQuantite && (def.quantite + enCoursMemeId) >= def.maxQuantite);
-const capMilDef = def.capMilitaire || 1;
-const dureeUnitSec = getDureeUnitaireSec("defense", def, { metaux: def.coutMetaux, metauxRares: def.coutMetauxRares });
-const card = document.createElement("div"); card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = def.image;
-img.alt = def.nom;
-img.className = "card-img";
-img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (!pre.ok || estUniqueMax) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = def.nom + " (En place : " + def.quantite + (def.maxQuantite ? " / " + def.maxQuantite : "") + ")";
-const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + def.blague + " »";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = def.effetTexte;
-const statsDiv = document.createElement("div"); statsDiv.className = "card-stats";
-statsDiv.textContent = "Atk: " + def.attaque + " | Def: " + def.defence + " | Vit: " + def.vitesse;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect); topDiv.appendChild(statsDiv);
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-costsDiv.textContent = "Coût/u : Métaux " + def.coutMetaux + (def.coutMetauxRares > 0 ? " | Rares " + def.coutMetauxRares : "") + " | Cap. Mil. " + capMilDef + " | Temps/u : " + formatDureeSecondes(dureeUnitSec);
-if (!pre.ok) {
-const btnLock = document.createElement("button"); btnLock.className = "btn-locked"; btnLock.disabled = true;
-btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnLock);
-} else if (estUniqueMax) {
-const btnMax = document.createElement("button"); btnMax.className = "btn-locked"; btnMax.disabled = true;
-btnMax.textContent = "Maximum atteint (1 / quartier)";
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnMax);
-} else if (defenseOccupee) {
-const btnBusy = document.createElement("button"); btnBusy.className = "btn-locked"; btnBusy.disabled = true;
-btnBusy.textContent = "Construction de défense en cours...";
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btnBusy);
-} else {
-const row = document.createElement("div"); row.className = "recruit-row";
-const inp = document.createElement("input"); inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.id = "qty-def-" + index;
-if (def.maxQuantite) inp.max = "1";
-const btn = document.createElement("button"); btn.textContent = "Construire";
-btn.onclick = function() { construireDefense(index); };
-row.appendChild(inp); row.appendChild(btn);
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(row);
-}
-card.appendChild(topDiv); card.appendChild(bottomDiv);
-container.appendChild(card);
-});
-}
-function construireDefense(index) {
-const ctx = getActiveQuartierContext();
-if (!ctx.filesProduction) ctx.filesProduction = { batiments: [], armee: null, defense: null };
-if (ctx.filesProduction.defense) { alert("Une construction de défense est déjà en cours !"); return; }
-const def = ctx.defenses[index];
-const pre = verifierPrerequis(def.id);
-if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); return; }
-const inp = document.getElementById("qty-def-" + index);
-let qty = Math.max(1, parseInt(inp ? inp.value : "1", 10) || 1);
-if (def.maxQuantite && def.quantite + qty > def.maxQuantite) qty = def.maxQuantite - def.quantite;
-if (qty <= 0) { alert("Maximum atteint pour cette défense !"); return; }
-const stats = getStatsGlobales();
-const capMilDef = def.capMilitaire || 1;
-if (stats.capMilitaireUsed + (capMilDef * qty) > stats.capMilitaireMax) {
-alert("Capacité militaire insuffisante ! Construisez ou améliorez votre Caserne.");
-return;
-}
-if (ctx.ressources.metaux < def.coutMetaux * qty) { alert("Pas assez de Métaux !"); return; }
-if (ctx.ressources.metauxRares < def.coutMetauxRares * qty) { alert("Pas assez de Métaux rares !"); return; }
-ctx.ressources.metaux -= def.coutMetaux * qty;
-ctx.ressources.metauxRares -= def.coutMetauxRares * qty;
-const now = Date.now();
-const dureeUniteSec = getDureeUnitaireSec("defense", def, { metaux: def.coutMetaux, metauxRares: def.coutMetauxRares });
-ctx.filesProduction.defense = {
-id: def.id,
-nom: def.nom,
-capMilitaire: capMilDef,
-restants: qty,
-dureeUniteSec: dureeUniteSec,
-finUniteTimestamp: now + (dureeUniteSec * 1000)
-};
-saveCurrentPlayerState();
-renderTout();
-}
-function getStatutActiviteJoueur(st) {
-const last = (st && st.lastTickTimestamp) ? st.lastTickTimestamp : 0;
-if (!last) return { texte: "Hors ligne (< 1j)", couleur: "#fb923c" };
-const diffSec = Math.max(0, Math.floor((Date.now() - last) / 1000));
-if (diffSec <= 120) return { texte: "🟢 En ligne", couleur: "#4ade80" };
-if (diffSec < 3600) return { texte: "🟡 Hors ligne (< 1h)", couleur: "#facc15" };
-if (diffSec < 86400) return { texte: "🟠 Hors ligne (< 1j)", couleur: "#fb923c" };
-if (diffSec < 7 * 86400) return { texte: "🟤 Hors ligne (< 7j)", couleur: "#a8a29e" };
-return { texte: "💤 Inactif (+7j)", couleur: "#f87171" };
-}
-function envoyerDemandeAmi(destEmail, destPseudo) {
-if (!destEmail || destEmail === currentAccountEmail) return;
-if (!Array.isArray(gameState.amis)) gameState.amis = [];
-if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
-if (gameState.amis.indexOf(destEmail) !== -1) {
-alert(destPseudo + " est déjà dans votre liste d'amis !");
-return;
-}
-if (gameState.demandesAmisEnvoyees.indexOf(destEmail) !== -1) {
-alert("Une demande d'ami a déjà été envoyée à " + destPseudo + ".");
-return;
-}
-const msgObj = {
-id: "ami_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-categorie: "joueur",
-sousType: "demande_ami",
-statutAction: "en_attente",
-expediteur: gameState.joueur.pseudo,
-expediteurEmail: currentAccountEmail,
-sujet: "🤝 Demande d'ami de " + gameState.joueur.pseudo,
-contenu: gameState.joueur.pseudo + " souhaite vous ajouter à sa liste d'amis afin de pouvoir communiquer par radio et coopérer.",
-date: new Date().toLocaleString("fr-FR"),
-lu: false
-};
-gameState.demandesAmisEnvoyees.push(destEmail);
-if (typeof cloudPosterCourrierDirect === "function") {
-cloudPosterCourrierDirect(destEmail, msgObj);
-}
-saveCurrentPlayerState();
-updateMap();
-alert("Demande d'ami envoyée par courrier à " + destPseudo + " !");
-}
-function repondreDemandeAmi(msgId, accepter) {
-const msg = (gameState.courrier || []).find(function(m) { return m.id === msgId; });
-if (!msg || msg.statutAction !== "en_attente") return;
-const expEmail = msg.expediteurEmail;
-if (!Array.isArray(gameState.amis)) gameState.amis = [];
-if (accepter) {
-if (expEmail && gameState.amis.indexOf(expEmail) === -1) {
-gameState.amis.push(expEmail);
-}
-msg.statutAction = "accepte";
-msg.lu = true;
-if (expEmail && typeof cloudPosterCourrierDirect === "function") {
-cloudPosterCourrierDirect(expEmail, {
-id: "ami_ok_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-categorie: "joueur",
-sousType: "ami_accepte",
-amiEmail: currentAccountEmail,
-expediteur: gameState.joueur.pseudo,
-expediteurEmail: currentAccountEmail,
-sujet: "🤝 Demande d'ami acceptée !",
-contenu: gameState.joueur.pseudo + " a accepté votre demande d'ami ! Vous pouvez désormais vous écrire par radio.",
-date: new Date().toLocaleString("fr-FR"),
-lu: false
-});
-}
-alert("🤝 " + msg.expediteur + " a été ajouté à votre liste d'amis !");
-} else {
-msg.statutAction = "refuse";
-msg.lu = true;
-alert("Demande d'ami refusée.");
-}
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-updateMap();
-}
-function retirerAmi(destEmail, destPseudo) {
-    if (!destEmail) return;
-    if (!Array.isArray(gameState.amis)) gameState.amis = [];
-    if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = [];
-    if (!confirm("Voulez-vous vraiment retirer " + destPseudo + " de votre liste d'amis ?")) return;
-
-    gameState.amis = gameState.amis.filter(function(e) { return e !== destEmail; });
-    gameState.demandesAmisEnvoyees = gameState.demandesAmisEnvoyees.filter(function(e) { return e !== destEmail; });
-
-    if (typeof cloudPosterCourrierDirect === "function") {
-        cloudPosterCourrierDirect(destEmail, {
-            id: "ami_del_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        destState.courrier.unshift({
+            id: "msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
             categorie: "joueur",
-            sousType: "ami_supprime",
-            amiEmail: currentAccountEmail,
+            sousType: "message",
             expediteur: gameState.joueur.pseudo,
             expediteurEmail: currentAccountEmail,
-            sujet: "💔 Lien d'amitié rompu",
-            contenu: gameState.joueur.pseudo + " vous a retiré de sa liste d'amis.",
+            sujet: sujet,
+            contenu: texte || "(Message vide)",
             date: new Date().toLocaleString("fr-FR"),
             lu: false
         });
     }
 
+    saveAllAccounts(accounts);
     saveCurrentPlayerState();
-    updateMap();
-    if (typeof remplirDestinatairesCourrier === "function") remplirDestinatairesCourrier();
-    alert(destPseudo + " a été retiré de votre liste d'amis. Vous pouvez désormais lui renvoyer une demande quand vous le souhaitez.");
+    updateUI();
+    document.getElementById("mail-subject-input").value = "";
+    document.getElementById("mail-body-input").value = "";
+    destinatairePonctuelCarte = null;
+    alert("Transmission envoyée à " + destState.joueur.pseudo + " !");
+    switchMailTab("joueurs");
+    renderCourrier();
 }
-function initEuropeSelectors() {
-    const selectPays = document.getElementById("select-pays");
-    if (!selectPays || typeof europeData === "undefined") return;
-    selectPays.innerHTML = "";
-    Object.keys(europeData).forEach(function(pays) {
-        const opt = document.createElement("option");
-        opt.value = pays; opt.textContent = pays;
-        if (pays === gameState.joueur.pays) opt.selected = true;
-        selectPays.appendChild(opt);
-    });
-    onPaysChange();
-}
-function onPaysChange() {
-const selectPays = document.getElementById("select-pays");
-const selectVille = document.getElementById("select-ville");
-if (!selectPays || !selectVille) return;
-const paysChoisi = selectPays.value;
-selectVille.innerHTML = "";
-(europeData[paysChoisi] || []).forEach(function(ville) {
-const opt = document.createElement("option");
-opt.value = ville; opt.textContent = ville;
-if (paysChoisi === gameState.joueur.pays && ville === gameState.joueur.ville) opt.selected = true;
-selectVille.appendChild(opt);
-});
-updateMap();
-}
-function updateMap() {
-const pays = document.getElementById("select-pays").value;
-const ville = document.getElementById("select-ville").value;
-const tbody = document.getElementById("quartiers-list");
-if (!tbody) return;
-tbody.innerHTML = "";
-const campsPillards = getPillardsPourVille(pays, ville);
-const j = gameState.joueur;
-const coutDemenagement = getCoutDemenagement(pays, ville);
-const limiteMois = getInfosDemenagementMensuel();
-const penalite10H = getTempsRestantPenalite10H();
-const allAccounts = getAllAccounts();
-const autresJoueursVille = {};
-Object.keys(allAccounts).forEach(function(email) {
-if (email !== currentAccountEmail && allAccounts[email].personnageCree && allAccounts[email].gameState) {
-const st = allAccounts[email].gameState;
-if (st.joueur.pays === pays && st.joueur.ville === ville) {
-autresJoueursVille[st.joueur.quartier] = {
-email: email,
-pseudo: st.joueur.pseudo,
-nomCamp: st.joueur.nomCamp || ("Camp de " + st.joueur.pseudo),
-protege: (st.protectionFinTimestamp || 0) > Date.now(),
-state: st
-};
-}
-(st.colonies || []).forEach(function(c) {
-if (c.pays === pays && c.ville === ville) {
-autresJoueursVille[c.quartier] = {
-email: email,
-pseudo: st.joueur.pseudo + " (Colonie)",
-nomCamp: c.nom || ("Colonie de " + st.joueur.pseudo),
-protege: (st.protectionFinTimestamp || 0) > Date.now(),
-state: st
-};
-}
-});
-}
-});
-for (let i = 1; i <= 20; i++) {
-let nomCamp = "Quartier " + i + " de " + ville;
-let joueur = "Zone Abandonnée";
-let bande = "-";
-let etat = "Libre";
-let estMonCamp = (pays === j.pays && ville === j.ville && i === j.quartier);
-let maColonie = (gameState.colonies || []).find(function(c) { return c.pays === pays && c.ville === ville && c.quartier === i; });
-let autreJoueur = autresJoueursVille[i];
-if (estMonCamp) {
-nomCamp = j.nomCamp || ("Camp de " + j.pseudo);
-joueur = j.pseudo + " (QG Principal)";
-bande = gameState.bande ? (gameState.bande.nom + " [" + gameState.bande.tag + "]") : "-";
-etat = "Votre Camp";
-} else if (maColonie) {
-nomCamp = maColonie.nom;
-joueur = j.pseudo + " (Colonie)";
-bande = gameState.bande ? (gameState.bande.nom + " [" + gameState.bande.tag + "]") : "-";
-etat = "Avant-poste";
-} else if (autreJoueur) {
-const bInfo = autreJoueur.state.bande;
-const statutAct = getStatutActiviteJoueur(autreJoueur.state);
-nomCamp = autreJoueur.nomCamp;
-joueur = autreJoueur.pseudo + " (" + statutAct.texte + ")" + (autreJoueur.protege ? " [Protégé 3j]" : "");
-bande = bInfo ? (bInfo.nom + " [" + bInfo.tag + "]") : "Indépendant";
-etat = autreJoueur.protege ? "Protégé" : "Actif";
-} else if (campsPillards[i]) {
-nomCamp = campsPillards[i].camp;
-joueur = campsPillards[i].chef;
-bande = "[PILLARDS]";
-etat = "Hostile";
-}
-const tr = document.createElement("tr");
-const tdNum = document.createElement("td"); tdNum.textContent = "#" + i;
-const tdIcon = document.createElement("td"); tdIcon.textContent = etat;
-const tdNom = document.createElement("td"); tdNom.textContent = nomCamp;
-const tdJoueur = document.createElement("td"); tdJoueur.textContent = joueur;
-const tdBande = document.createElement("td"); tdBande.textContent = bande;
-if (bande === "[PILLARDS]") {
-tdBande.style.color = "#f87171";
-} else if (autreJoueur && autreJoueur.state.bande && gameState.bande && typeof sontBandesEnGuerre === "function") {
-const sonId = autreJoueur.state.bande.id;
-const monId = gameState.bande.id;
-if (sontBandesEnGuerre(monId, sonId)) {
-tdBande.style.color = "#ef4444";
-tdBande.style.fontWeight = "bold";
-} else if (typeof sontBandesAlliees === "function" && sontBandesAlliees(monId, sonId)) {
-tdBande.style.color = "#38bdf8";
-tdBande.style.fontWeight = "bold";
-}
-}
-const tdAction = document.createElement("td");
-if (estMonCamp) {
-tdAction.textContent = penalite10H ? "Installation (" + penalite10H + ")" : "Position actuelle";
-tdAction.style.color = "#fbbf24";
-} else if (maColonie) {
-const btnSwitchCol = document.createElement("button");
-btnSwitchCol.textContent = "Gérer ce quartier";
-btnSwitchCol.style.background = "#15803d";
-btnSwitchCol.onclick = function() {
-changerQuartierActif(maColonie.id);
-showSection("vue-ensemble", document.getElementById("nav-vue-ensemble"));
-};
-tdAction.appendChild(btnSwitchCol);
-} else if (joueur === "Zone Abandonnée") {
-const btnReclamer = document.createElement("button");
-btnReclamer.textContent = "Réclamer (Convoi)";
-btnReclamer.style.marginRight = "6px";
-btnReclamer.onclick = function() { reclamerQuartier(pays, ville, i); };
-tdAction.appendChild(btnReclamer);
-const btnDemenager = document.createElement("button");
-if (!limiteMois.autorise) {
-btnDemenager.disabled = true;
-btnDemenager.textContent = "Déménager (1/mois : " + limiteMois.joursRestants + "j)";
-} else {
-btnDemenager.textContent = "Déménager (~" + coutDemenagement + " Carb.)";
-btnDemenager.onclick = function() { demenagerVers(pays, ville, i); };
-}
-tdAction.appendChild(btnDemenager);
-} else if (autreJoueur) {
-const actBtn = document.createElement("button");
-if (penalite10H) { actBtn.disabled = true; actBtn.textContent = "Bloqué (10h)"; }
-else if (autreJoueur.protege) { actBtn.disabled = true; actBtn.textContent = "Protégé 3j"; }
-else {
-actBtn.textContent = "Expédition / Attaque";
-actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quartier: i, nom: autreJoueur.pseudo, estBot: false, email: autreJoueur.email, state: autreJoueur.state }); };
-}
-        tdAction.appendChild(actBtn);
-        const btnMsg = document.createElement("button");
-        btnMsg.style.marginLeft = "6px";
-        btnMsg.style.background = "#d97706";
-        btnMsg.textContent = "✉️ Message";
-        btnMsg.onclick = function() { ouvrirMessageDirectJoueur(autreJoueur.email, autreJoueur.pseudo); };
-        tdAction.appendChild(btnMsg);
 
-        const estAmi = (gameState.amis || []).indexOf(autreJoueur.email) !== -1;
-        const dejaDemande = (gameState.demandesAmisEnvoyees || []).indexOf(autreJoueur.email) !== -1;
-        const btnAmi = document.createElement("button");
-        btnAmi.style.marginLeft = "6px";
-        if (estAmi) {
-            btnAmi.disabled = false;
-            btnAmi.textContent = "❌ Retirer ami";
-            btnAmi.style.background = "#7f1d1d";
-            btnAmi.style.color = "#fca5a5";
-            btnAmi.onclick = function() { retirerAmi(autreJoueur.email, autreJoueur.pseudo); };
-        } else if (dejaDemande) {
-            btnAmi.disabled = true;
-            btnAmi.textContent = "⏳ Demande envoyée";
-        } else {
-            btnAmi.textContent = "🤝 Ajouter en ami";
-            btnAmi.style.background = "#0284c7";
-            btnAmi.onclick = function() { envoyerDemandeAmi(autreJoueur.email, autreJoueur.pseudo); };
-        }
-        tdAction.appendChild(btnAmi);
-    } else {
-        const actBtn = document.createElement("button");
-        if (penalite10H) { actBtn.disabled = true; actBtn.textContent = "Bloqué (10h)"; }
-        else {
-            actBtn.textContent = "Expédition / Attaque";
-            actBtn.onclick = function() { ouvrirCombatModal({ pays: pays, ville: ville, quartier: i, nom: campsPillards[i].chef, estBot: true, botData: campsPillards[i] }); };
-        }
-        tdAction.appendChild(actBtn);
+function renderCourrier() {
+    const repContainer = document.getElementById("mail-list-rapports");
+    const msgContainer = document.getElementById("mail-list-joueurs");
+    if (!repContainer || !msgContainer) return;
+
+    const liste = gameState.courrier || [];
+    const rapports = liste.filter(function(m) { return m.categorie === "rapport"; });
+    const messages = liste.filter(function(m) { return m.categorie !== "rapport"; });
+
+    repContainer.innerHTML = rapports.length === 0 ? "<p style='color:#a8a29e;'>Aucun rapport d'opération pour le moment.</p>" : "";
+    rapports.forEach(function(m) { repContainer.appendChild(creerCarteCourrier(m)); });
+
+    msgContainer.innerHTML = messages.length === 0 ? "<p style='color:#a8a29e;'>Aucun message joueur reçu.</p>" : "";
+    messages.forEach(function(m) { msgContainer.appendChild(creerCarteCourrier(m)); });
+}
+
+function creerCarteCourrier(m) {
+    const card = document.createElement("div");
+    card.className = "mail-card" + (m.lu ? "" : " unread");
+
+    const header = document.createElement("div");
+    header.className = "mail-card-header";
+    const titre = document.createElement("strong");
+    titre.style.color = "#fbbf24";
+    titre.textContent = (m.lu ? "" : "[NOUVEAU] ") + m.sujet;
+    const meta = document.createElement("span");
+    meta.style.cssText = "font-size:0.82rem;color:#a8a29e;";
+    meta.textContent = "De : " + m.expediteur + " | " + m.date;
+    header.appendChild(titre);
+    header.appendChild(meta);
+
+    const body = document.createElement("pre");
+    body.style.cssText = "white-space:pre-wrap;font-family:inherit;margin:8px 0;color:#e7e5e4;font-size:0.92rem;";
+    body.textContent = m.contenu;
+
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;";
+
+    if (!m.lu) {
+        const btnLu = document.createElement("button");
+        btnLu.type = "button";
+        btnLu.textContent = "Marquer comme lu";
+        btnLu.onclick = function() {
+            m.lu = true;
+            saveCurrentPlayerState();
+            updateUI();
+            renderCourrier();
+        };
+        actions.appendChild(btnLu);
     }
-    tr.appendChild(tdNum); tr.appendChild(tdIcon); tr.appendChild(tdNom); tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAction);
-    tbody.appendChild(tr);
+
+    if (m.categorie === "joueur" && m.expediteurEmail && m.statutAction !== "en_attente") {
+        const btnRep = document.createElement("button");
+        btnRep.type = "button";
+        btnRep.textContent = "Répondre";
+        btnRep.onclick = function() {
+            ouvrirMessageDirectJoueur(m.expediteurEmail, m.expediteur);
+        };
+        actions.appendChild(btnRep);
+    }
+
+    if (m.statutAction === "en_attente") {
+        const btnAcc = document.createElement("button");
+        btnAcc.type = "button";
+        btnAcc.style.background = "#166534";
+        btnAcc.textContent = "Accepter";
+        btnAcc.onclick = function() { traiterActionCourrier(m.id, true); };
+
+        const btnRef = document.createElement("button");
+        btnRef.type = "button";
+        btnRef.style.background = "#7f1d1d";
+        btnRef.textContent = "Refuser";
+        btnRef.onclick = function() { traiterActionCourrier(m.id, false); };
+
+        actions.appendChild(btnAcc);
+        actions.appendChild(btnRef);
+    }
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.style.background = "#44403c";
+    btnDel.textContent = "Supprimer";
+    btnDel.onclick = function() {
+        gameState.courrier = (gameState.courrier || []).filter(function(x) { return x.id !== m.id; });
+        saveCurrentPlayerState();
+        updateUI();
+        renderCourrier();
+    };
+    actions.appendChild(btnDel);
+
+    card.appendChild(header);
+    card.appendChild(body);
+    card.appendChild(actions);
+    return card;
 }
+
+function traiterActionCourrier(mailId, accepter) {
+    const m = (gameState.courrier || []).find(function(x) { return x.id === mailId; });
+    if (!m || m.statutAction !== "en_attente") return;
+    const accounts = getAllAccounts();
+    const expAcc = accounts[m.expediteurEmail];
+
+    if (m.sousType === "echange" && m.tradeData) {
+        const td = m.tradeData;
+        const ctx = getActiveQuartierContext();
+        if (!accepter) {
+            if (expAcc && expAcc.gameState) {
+                expAcc.gameState.ressources[td.giveRes] += td.giveQty;
+                if (!Array.isArray(expAcc.gameState.courrier)) expAcc.gameState.courrier = [];
+                expAcc.gameState.courrier.unshift({
+                    id: "rep_" + Date.now(),
+                    categorie: "rapport",
+                    expediteur: "Marchands",
+                    sujet: "Échange refusé par " + gameState.joueur.pseudo,
+                    contenu: "Vos " + td.giveQty + " " + nomsRessourcesMarche[td.giveRes] + " ont été restitués sur votre QG.",
+                    date: new Date().toLocaleString("fr-FR"),
+                    lu: false
+                });
+            }
+            m.statutAction = "refuse";
+            m.lu = true;
+            saveAllAccounts(accounts);
+            saveCurrentPlayerState();
+            renderCourrier();
+            return;
+        }
+        if (ctx.ressources[td.wantRes] < td.wantQty) {
+            alert("Vous n'avez pas assez de " + nomsRessourcesMarche[td.wantRes] + " sur ce quartier !");
+            return;
+        }
+        const netPourVous = Math.floor(td.giveQty * (1 - td.taxePct / 100));
+        const netPourLui = Math.floor(td.wantQty * (1 - td.taxePct / 100));
+        ctx.ressources[td.wantRes] -= td.wantQty;
+        ctx.ressources[td.giveRes] += netPourVous;
+        if (expAcc && expAcc.gameState) {
+            expAcc.gameState.ressources[td.wantRes] += netPourLui;
+            if (!Array.isArray(expAcc.gameState.courrier)) expAcc.gameState.courrier = [];
+            expAcc.gameState.courrier.unshift({
+                id: "rep_" + Date.now(),
+                categorie: "rapport",
+                expediteur: "Marchands",
+                sujet: "Échange accepté par " + gameState.joueur.pseudo,
+                contenu: "Vous avez reçu +" + netPourLui + " " + nomsRessourcesMarche[td.wantRes] + " sur votre QG.",
+                date: new Date().toLocaleString("fr-FR"),
+                lu: false
+            });
+        }
+        m.statutAction = "accepte";
+        m.lu = true;
+        saveAllAccounts(accounts);
+        saveCurrentPlayerState();
+        updateUI();
+        renderCourrier();
+        alert("Échange conclu !");
+    } else if (m.sousType === "invite_bande" && m.bandeData) {
+        if (!accepter) {
+            m.statutAction = "refuse";
+            m.lu = true;
+            saveCurrentPlayerState();
+            renderCourrier();
+            return;
+        }
+        if (gameState.bande) {
+            alert("Quittez d'abord votre Bande actuelle avant d'en rejoindre une autre !");
+            return;
+        }
+        gameState.bande = {
+            id: m.bandeData.id,
+            nom: m.bandeData.nom,
+            tag: m.bandeData.tag,
+            role: "Recrue"
+        };
+        m.statutAction = "accepte";
+        m.lu = true;
+        saveCurrentPlayerState();
+        updateUI();
+        renderCourrier();
+        alert("Bienvenue dans la Bande " + m.bandeData.nom + " [" + m.bandeData.tag + "] !");
+    } else if (m.sousType === "demande_ami") {
+        if (accepter) {
+            if (!Array.isArray(gameState.amis)) gameState.amis = [];
+            if (gameState.amis.indexOf(m.expediteurEmail) === -1) gameState.amis.push(m.expediteurEmail);
+            if (expAcc && expAcc.gameState) {
+                if (!Array.isArray(expAcc.gameState.amis)) expAcc.gameState.amis = [];
+                if (expAcc.gameState.amis.indexOf(currentAccountEmail) === -1) expAcc.gameState.amis.push(currentAccountEmail);
+            }
+            m.statutAction = "accepte";
+            alert("Vous êtes désormais ami avec " + m.expediteur + " !");
+        } else {
+            m.statutAction = "refuse";
+        }
+        m.lu = true;
+        saveAllAccounts(accounts);
+        saveCurrentPlayerState();
+        renderCourrier();
+    }
 }
-function renderTout() {
-    const selPays = document.getElementById("select-pays");
-    if (selPays && selPays.options.length === 0) initEuropeSelectors();
+
+        // RENDU ET RECRUTEMENT ARMÉE (UNITÉS AU SOL & VÉHICULES)
+function renderArmee() {
     const ctx = getActiveQuartierContext();
-if (typeof renderQuartierSelectorUI === "function") renderQuartierSelectorUI();
-renderListeBatiments(ctx.batimentsCivils, "list-bat-civils", "civil");
-renderListeBatiments(ctx.batimentsMilitaires, "list-bat-militaires", "militaire");
-renderRecherches();
-renderArmee();
-renderDefenses();
-renderFilesProductionUI();
-renderCampVisual();
-renderYieldTable();
-renderDeplacementsTable();
-renderCourrier();
-if (typeof renderBandeSection === "function") renderBandeSection();
-if (typeof renderClassementSection === "function") renderClassementSection();
-recalculerMarche();
-updateUI();
-}
-let campView = { scale: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0 };
-function applyCampTransform() {
-const container = document.getElementById("camp-map-container");
-const stage = document.getElementById("camp-zoom-stage");
-const label = document.getElementById("camp-zoom-label");
-if (!container || !stage) return;
-const maxPanX = 0;
-const minPanX = container.clientWidth * (1 - campView.scale);
-const maxPanY = 0;
-const minPanY = container.clientHeight * (1 - campView.scale);
-campView.panX = Math.min(maxPanX, Math.max(minPanX, campView.panX));
-campView.panY = Math.min(maxPanY, Math.max(minPanY, campView.panY));
-stage.style.transform = "translate(" + campView.panX + "px, " + campView.panY + "px) scale(" + campView.scale + ")";
-if (label) label.textContent = Math.round(campView.scale * 100) + "%";
-}
-function changeCampZoom(delta) {
-const container = document.getElementById("camp-map-container");
-if (!container) return;
-const oldScale = campView.scale;
-const newScale = Math.min(2.5, Math.max(1, Math.round((oldScale + delta) * 100) / 100));
-if (newScale === oldScale) return;
-const cx = container.clientWidth / 2;
-const cy = container.clientHeight / 2;
-campView.panX = cx - (cx - campView.panX) * (newScale / oldScale);
-campView.panY = cy - (cy - campView.panY) * (newScale / oldScale);
-campView.scale = newScale;
-applyCampTransform();
-}
-function resetCampZoom() {
-campView.scale = 1;
-campView.panX = 0;
-campView.panY = 0;
-applyCampTransform();
-}
-(function initCampPanZoom() {
-const container = document.getElementById("camp-map-container");
-if (!container) return;
-container.addEventListener("wheel", function(e) {
-e.preventDefault();
-changeCampZoom(e.deltaY < 0 ? 0.2 : -0.2);
-}, { passive: false });
-container.addEventListener("mousedown", function(e) {
-if (campView.scale <= 1) return;
-campView.dragging = true;
-campView.startX = e.clientX - campView.panX;
-campView.startY = e.clientY - campView.panY;
-});
-window.addEventListener("mousemove", function(e) {
-if (!campView.dragging) return;
-campView.panX = e.clientX - campView.startX;
-campView.panY = e.clientY - campView.startY;
-applyCampTransform();
-});
-window.addEventListener("mouseup", function() {
-campView.dragging = false;
-});
-})();
-initEuropeSelectors();
-renderTout();
-const savedActiveUser = localStorage.getItem("survie2100_active_user");
-if (savedActiveUser && getAllAccounts()[savedActiveUser]) {
-    ouvrirSessionJoueur(savedActiveUser);
+    const armeeEnCours = ctx.filesProduction ? ctx.filesProduction.armee : null;
+
+    function remplirListeUnites(liste, type, containerId) {
+        const container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = "";
+        liste.forEach(function(item, index) {
+            const pre = verifierPrerequis(item.id);
+            const dureeSec = getDureeUnitaireSec(type, item, item);
+            const card = document.createElement("div");
+            card.className = "card";
+
+            const topDiv = document.createElement("div");
+            const img = document.createElement("img");
+            img.src = item.image || ("assets/images/" + item.id + ".png");
+            img.alt = item.nom;
+            img.className = "card-img";
+            img.draggable = false;
+            img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+            if (!pre.ok && item.quantite === 0) img.classList.add("img-locked");
+
+            const title = document.createElement("h3");
+            title.textContent = item.nom + " (En stock : " + item.quantite + ")";
+            const statsP = document.createElement("p");
+            statsP.className = "card-effect";
+            statsP.textContent = "ATQ: " + item.attaque + " | DEF: " + item.defense + " | Butin: " + (item.butin || 0) + " | Vit: " + (item.vitesse || 10) + " | Pop: " + (item.capMilitaire || 1);
+
+            const coutParts = [];
+            if (item.nourriture > 0) coutParts.push("Nourr.: " + item.nourriture);
+            if (item.eau > 0) coutParts.push("Eau: " + item.eau);
+            if (item.metaux > 0) coutParts.push("Métaux: " + item.metaux);
+            if (item.metauxRares > 0) coutParts.push("Rares: " + item.metauxRares);
+            if (item.carburant > 0) coutParts.push("Carb.: " + item.carburant);
+            coutParts.push("Durée/u: " + formatDureeSecondes(dureeSec));
+
+            const costP = document.createElement("p");
+            costP.className = "card-costs";
+            costP.textContent = "Coût unitaire : " + coutParts.join(" | ");
+
+            topDiv.appendChild(img);
+            topDiv.appendChild(title);
+            topDiv.appendChild(statsP);
+            topDiv.appendChild(costP);
+
+            const bottomDiv = document.createElement("div");
+            if (!pre.ok) {
+                const btnLock = document.createElement("button");
+                btnLock.className = "btn-locked";
+                btnLock.disabled = true;
+                btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
+                bottomDiv.appendChild(btnLock);
+            } else if (armeeEnCours) {
+                const btnBusy = document.createElement("button");
+                btnBusy.className = "btn-locked";
+                btnBusy.disabled = true;
+                btnBusy.textContent = "Caserne / Atelier occupé";
+                bottomDiv.appendChild(btnBusy);
+            } else {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;gap:6px;align-items:center;";
+                const inp = document.createElement("input");
+                inp.type = "number";
+                inp.min = "1";
+                inp.value = "1";
+                inp.style.width = "70px";
+                const btn = document.createElement("button");
+                btn.textContent = type === "sol" ? "Recruter" : "Assembler";
+                btn.onclick = function() {
+                    const qte = Math.max(1, Math.floor(Number(inp.value) || 1));
+                    lancerProductionArmee(type, index, qte);
+                };
+                row.appendChild(inp);
+                row.appendChild(btn);
+                bottomDiv.appendChild(row);
+            }
+            card.appendChild(topDiv);
+            card.appendChild(bottomDiv);
+            container.appendChild(card);
+        });
+    }
+
+    remplirListeUnites(ctx.unitesSol || [], "sol", "list-unites-sol");
+    remplirListeUnites(ctx.vehicules || [], "vehicule", "list-vehicules");
 }
 
-// ============================================================================
-// PANEL D'ADMINISTRATION PRIVÉ (RÉSERVÉ À joakim.bosmans@gmail.com)
-// ============================================================================
-function estCompteAdminPerso() {
-    if (!currentAccountEmail) return false;
-    const admins = ["joakim.bosmans@gmail.com"];
-    return admins.indexOf(currentAccountEmail.trim().toLowerCase()) !== -1;
-}
+function lancerProductionArmee(type, index, qte) {
+    const ctx = getActiveQuartierContext();
+    const liste = (type === "sol") ? ctx.unitesSol : ctx.vehicules;
+    const item = liste[index];
+    if (!item) return;
 
-function ouvrirPanelAdmin() {
-    if (!estCompteAdminPerso()) {
-        alert("Accès refusé.");
+    const pre = verifierPrerequis(item.id);
+    if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); return; }
+    if (!ctx.filesProduction) ctx.filesProduction = { batiments: [], armee: null, defense: null };
+    if (ctx.filesProduction.armee) { alert("Une production militaire est déjà en cours !"); return; }
+
+    const stats = getStatsGlobales();
+    const capUnitaire = item.capMilitaire || (type === "sol" ? 1 : 2);
+    if (stats.capMilitaireUsed + (capUnitaire * qte) > stats.capMilitaireMax) {
+        alert("Capacité militaire insuffisante ! Améliorez votre Caserne / Baraquements.");
         return;
     }
 
-    let modal = document.getElementById("admin-super-modal");
-    if (!modal) {
-        modal = document.createElement("div");
-        modal.id = "admin-super-modal";
-        modal.className = "modal-overlay";
-        modal.style.zIndex = "10000";
-        document.body.appendChild(modal);
-    }
+    const totNourr = (item.nourriture || 0) * qte;
+    const totEau = (item.eau || 0) * qte;
+    const totMet = (item.metaux || 0) * qte;
+    const totRares = (item.metauxRares || 0) * qte;
+    const totCarb = (item.carburant || 0) * qte;
 
-    const accounts = getAllAccounts();
-    const emails = Object.keys(accounts).filter(function(em) { return accounts[em] && accounts[em].gameState; });
+    if (ctx.ressources.nourriture < totNourr) { alert("Pas assez de Nourriture !"); return; }
+    if (ctx.ressources.eau < totEau) { alert("Pas assez d'Eau !"); return; }
+    if (ctx.ressources.metaux < totMet) { alert("Pas assez de Métaux !"); return; }
+    if (ctx.ressources.metauxRares < totRares) { alert("Pas assez de Métaux rares !"); return; }
+    if (ctx.ressources.carburant < totCarb) { alert("Pas assez de Carburant !"); return; }
 
-    const optionsJoueurs = ['<option value="ALL">🌍 TOUS LES JOUEURS INSCRITS (' + emails.length + ')</option>'];
-    emails.forEach(function(em) {
-        const j = accounts[em].gameState.joueur || {};
-        optionsJoueurs.push('<option value="' + em + '">' + (j.pseudo || em) + ' (' + em + ') — ' + (j.pays || "?") + '</option>');
-    });
+    ctx.ressources.nourriture -= totNourr;
+    ctx.ressources.eau -= totEau;
+    ctx.ressources.metaux -= totMet;
+    ctx.ressources.metauxRares -= totRares;
+    ctx.ressources.carburant -= totCarb;
 
-    const lignesTableau = emails.map(function(em) {
-        const st = accounts[em].gameState;
-        const j = st.joueur || {};
-        const r = st.ressources || {};
-        const statut = (typeof getStatutActiviteJoueur === "function") ? getStatutActiviteJoueur(st).texte : "-";
-        return '<tr style="border-bottom:1px solid #44403c;">' +
-            '<td style="padding:6px;"><strong>' + (j.pseudo || "Sans pseudo") + '</strong><br><small style="color:#a8a29e;">' + em + '</small></td>' +
-            '<td style="padding:6px;">' + (j.pays || "-") + ' (' + (j.ville || "-") + ' #' + (j.quartier || "-") + ')</td>' +
-            '<td style="padding:6px;font-size:0.82rem;">🥖' + Math.floor(r.nourriture || 0) + ' | 💧' + Math.floor(r.eau || 0) + ' | ⚙️' + Math.floor(r.metaux || 0) + ' | 💎' + Math.floor(r.metauxRares || 0) + ' | ⛽' + Math.floor(r.carburant || 0) + '</td>' +
-            '<td style="padding:6px;">' + statut + '</td>' +
-            '</tr>';
-    }).join("");
-
-    modal.innerHTML =
-        '<div class="modal-box modal-wide" style="max-width:860px;max-height:90vh;overflow-y:auto;border:2px solid #a855f7;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
-                '<h2 style="color:#c084fc;margin:0;">🛠️ Tableau de Bord Administrateur — Europe 2100</h2>' +
-                '<button type="button" onclick="fermerPanelAdmin()" style="background:#7f1d1d;color:#fff;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:bold;">Fermer ✖</button>' +
-            '</div>' +
-
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">' +
-                // COLONNE 1 : COURRIER ADMIN
-                '<div class="logistics-summary" style="border-color:#a855f7;">' +
-                    '<h3 style="color:#c084fc;margin-top:0;">📨 Envoyer un Courrier Admin</h3>' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Destinataire(s) :</label>' +
-                    '<select id="adm-mail-target" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
-                        optionsJoueurs.join("") +
-                    '</select>' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Sujet :</label>' +
-                    '<input type="text" id="adm-mail-subject" value="📢 Mise à jour Bêta : Merci pour vos premiers retours !" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Message :</label>' +
-                    '<textarea id="adm-mail-body" rows="6" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:10px;">' +
-                        'Bonjour à tous les survivants,\n\n' +
-                        'Merci d\'être présents pour tester cette version Bêta de Survie Apocalyptique : Europe 2100 !\n\n' +
-                        'Grâce à vos premiers retours, deux nouveautés sont en ligne :\n' +
-                        '• Le gain par heure (+X/h) s\'affiche directement à côté de chaque ressource en haut de l\'écran.\n' +
-                        '• Un compte à rebours avec l\'heure précise de fin s\'affiche directement sur les cartes de bâtiments et recherches en cours.\n\n' +
-                        'Continuez à me faire vos retours (bugs, ressentis, questions, envies, idées) par Facebook, SMS ou par e-mail à casualgamerbelge@gmail.com !\n\n' +
-                        'Bon jeu à tous,\nLe créateur du jeu' +
-                    '</textarea>' +
-                    '<button type="button" onclick="executerEnvoiCourrierAdmin()" style="width:100%;padding:9px;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🚀 Envoyer le courrier Admin</button>' +
-                '</div>' +
-
-                // COLONNE 2 : ENVOI DE RESSOURCES
-                '<div class="logistics-summary" style="border-color:#22c55e;">' +
-                    '<h3 style="color:#4ade80;margin-top:0;">🎁 Envoyer des Ressources</h3>' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Bénéficiaire(s) :</label>' +
-                    '<select id="adm-res-target" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
-                        optionsJoueurs.join("") +
-                    '</select>' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Ressource à créditer :</label>' +
-                    '<select id="adm-res-type" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
-                        '<option value="metaux">⚙️ Métaux</option>' +
-                        '<option value="metauxRares">💎 Métaux rares</option>' +
-                        '<option value="nourriture">🥖 Nourriture</option>' +
-                        '<option value="eau">💧 Eau</option>' +
-                        '<option value="carburant">⛽ Carburant</option>' +
-                    '</select>' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Quantité à envoyer :</label>' +
-                    '<input type="number" id="adm-res-qty" value="500" min="1" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:8px;">' +
-                    '<label style="display:block;margin-bottom:4px;font-size:0.85rem;">Motif (affiché dans le courrier du joueur) :</label>' +
-                    '<input type="text" id="adm-res-motif" value="Cadeau / Compensation Bêta de l\'administrateur" style="width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:5px;margin-bottom:10px;">' +
-                    '<button type="button" onclick="executerEnvoiRessourcesAdmin()" style="width:100%;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">📦 Créditer les ressources</button>' +
-                '</div>' +
-            '</div>' +
-
-            // TABLEAU DES JOUEURS INSCRITS
-            '<div class="logistics-summary">' +
-                '<h3 style="color:#fbbf24;margin-top:0;">👥 Survivants inscrits (' + emails.length + ')</h3>' +
-                '<div style="max-height:220px;overflow-y:auto;">' +
-                    '<table class="galaxy-table" style="width:100%;font-size:0.85rem;">' +
-                        '<thead><tr><th>Joueur</th><th>Quartier Principal</th><th>Stocks</th><th>Statut</th></tr></thead>' +
-                        '<tbody>' + lignesTableau + '</tbody>' +
-                    '</table>' +
-                '</div>' +
-            '</div>' +
-        '</div>';
-
-    modal.classList.remove("hidden");
+    const now = Date.now();
+    const dureeUniteSec = getDureeUnitaireSec(type, item, item);
+    ctx.filesProduction.armee = {
+        type: type,
+        id: item.id,
+        nom: item.nom,
+        capMilitaire: capUnitaire,
+        restants: qte,
+        dureeUniteSec: dureeUniteSec,
+        finUniteTimestamp: now + (dureeUniteSec * 1000)
+    };
+    saveCurrentPlayerState();
+    renderTout();
 }
 
-function fermerPanelAdmin() {
-    const modal = document.getElementById("admin-super-modal");
-    if (modal) modal.classList.add("hidden");
-}
+// RENDU ET CONSTRUCTION DES DÉFENSES
+function renderDefenses() {
+    const container = document.getElementById("list-defenses");
+    if (!container) return;
+    const ctx = getActiveQuartierContext();
+    const bunkerLvl = getBatMilLevel("bunker");
+    const defEnCours = ctx.filesProduction ? ctx.filesProduction.defense : null;
+    container.innerHTML = "";
 
-async function executerEnvoiCourrierAdmin() {
-    if (!estCompteAdminPerso()) return;
-    const target = document.getElementById("adm-mail-target").value;
-    const sujet = (document.getElementById("adm-mail-subject").value || "").trim();
-    const contenu = (document.getElementById("adm-mail-body").value || "").trim();
-    if (!sujet || !contenu) { alert("Remplissez le sujet et le message !"); return; }
+    (ctx.defenses || []).forEach(function(def, index) {
+        const pre = verifierPrerequis(def.id);
+        const dureeSec = getDureeUnitaireSec("defense", def, def);
+        const card = document.createElement("div");
+        card.className = "card";
 
-    const accounts = getAllAccounts();
-    const cibles = (target === "ALL") ? Object.keys(accounts) : [target];
-    const baseId = "adm_mail_" + Date.now();
-    let nb = 0;
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = def.image || ("assets/images/" + def.id + ".png");
+        img.alt = def.nom;
+        img.className = "card-img";
+        img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if ((bunkerLvl <= 0 || !pre.ok) && def.quantite === 0) img.classList.add("img-locked");
 
-    for (let i = 0; i < cibles.length; i++) {
-        const em = cibles[i];
-        if (!accounts[em] || !accounts[em].gameState) continue;
-        const msgObj = {
-            id: baseId + "_" + em,
-            categorie: "joueur",
-            sousType: "message",
-            expediteur: "Commandement Europe 2100 (Admin)",
-            expediteurEmail: currentAccountEmail,
-            sujet: sujet,
-            contenu: contenu,
-            date: new Date().toLocaleString("fr-FR"),
-            lu: false
-        };
-        if (em === currentAccountEmail) {
-            if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
-            gameState.courrier.unshift(msgObj);
-        }
-        if (typeof cloudPosterCourrierDirect === "function") {
-await cloudPosterCourrierDirect(em, msgObj);
+        const title = document.createElement("h3");
+        title.textContent = def.nom + " (Installées : " + def.quantite + ")";
+        const statsP = document.createElement("p");
+        statsP.className = "card-effect";
+        statsP.textContent = "ATQ: " + def.attaque + " | DEF: " + def.defense + " | Pop: " + (def.capMilitaire || 1);
+
+        const coutParts = ["Métaux: " + (def.metaux || 0)];
+        if (def.metauxRares > 0) coutParts.push("Rares: " + def.metauxRares);
+        if (def.carburant > 0) coutParts.push("Carb.: " + def.carburant);
+        coutParts.push("Durée/u: " + formatDureeSecondes(dureeSec));
+
+        const costP = document.createElement("p");
+        costP.className = "card-costs";
+        costP.textContent = "Coût unitaire : " + coutParts.join(" | ");
+
+        topDiv.appendChild(img);
+        topDiv.appendChild(title);
+        topDiv.appendChild(statsP);
+        topDiv.appendChild(costP);
+
+        const bottomDiv = document.createElement("div");
+        if (bunkerLvl <= 0) {
+            const btnLock = document.createElement("button");
+            btnLock.className = "btn-locked";
+            btnLock.disabled = true;
+            btnLock.textContent = "Requiert Bunker Niv. 1";
+            bottomDiv.appendChild(btnLock);
+        } else if (!pre.ok) {
+            const btnLock = document.createElement("button");
+            btnLock.className = "btn-locked";
+            btnLock.disabled = true;
+            btnLock.textContent = "Requiert : " + pre.manquants.join(", ");
+            bottomDiv.appendChild(btnLock);
+        } else if (defEnCours) {
+            const btnBusy = document.createElement("button");
+            btnBusy.className = "btn-locked";
+            btnBusy.disabled = true;
+            btnBusy.textContent = "Chantier défensif occupé";
+            bottomDiv.appendChild(btnBusy);
+        } else {
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex;gap:6px;align-items:center;";
+            const inp = document.createElement("input");
+            inp.type = "number";
+            inp.min = "1";
+            inp.value = "1";
+            inp.style.width = "70px";
+            const btn = document.createElement("button");
+            btn.textContent = "Construire";
+            btn.onclick = function() {
+                const qte = Math.max(1, Math.floor(Number(inp.value) || 1));
+                construireDefense(index, qte);
+            };
+            row.appendChild(inp);
+            row.appendChild(btn);
+            bottomDiv.appendChild(row);
 }
-nb++;
+card.appendChild(topDiv);
+card.appendChild(bottomDiv);
+container.appendChild(card);
+});
 }
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
-alert("✅ Courrier Admin envoyé à " + nb + " joueur(s) !");
+function construireDefense(index, qte) {
+const ctx = getActiveQuartierContext();
+const bunkerLvl = getBatMilLevel("bunker");
+if (bunkerLvl <= 0) { alert("Construisez d'abord le Bunker !"); return; }
+const def = ctx.defenses[index];
+if (!def) return;
+const pre = verifierPrerequis(def.id);
+if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); return; }
+if (!ctx.filesProduction) ctx.filesProduction = { batiments: [], armee: null, defense: null };
+if (ctx.filesProduction.defense) { alert("Une construction défensive est déjà en cours !"); return; }
+const stats = getStatsGlobales();
+const capUnitaire = def.capMilitaire || 1;
+if (stats.capMilitaireUsed + (capUnitaire * qte) > stats.capMilitaireMax) {
+alert("Capacité militaire insuffisante !");
+return;
 }
-async function executerEnvoiRessourcesAdmin() {
-if (!estCompteAdminPerso()) return;
-const target = document.getElementById("adm-res-target").value;
-const resKey = document.getElementById("adm-res-type").value;
-const qty = Math.max(1, Math.floor(Number(document.getElementById("adm-res-qty").value) || 0));
-const motif = (document.getElementById("adm-res-motif").value || "").trim() || "Don de l'administrateur";
-if (qty <= 0) { alert("Quantité invalide !"); return; }
-const nomsRes = { metaux: "Métaux", metauxRares: "Métaux rares", nourriture: "Nourriture", eau: "Eau", carburant: "Carburant" };
-const accounts = getAllAccounts();
-const cibles = (target === "ALL") ? Object.keys(accounts) : [target];
-const baseId = "adm_gift_" + Date.now();
-let nb = 0;
-for (let i = 0; i < cibles.length; i++) {
-const em = cibles[i];
-if (!accounts[em] || !accounts[em].gameState) continue;
-if (em === currentAccountEmail) {
-gameState.ressources[resKey] = (gameState.ressources[resKey] || 0) + qty;
-}
-const msgGift = {
-id: baseId + "_" + em,
-categorie: "joueur",
-sousType: "admin_gift",
-giftData: { resKey: resKey, qty: qty },
-expediteur: "Commandement Europe 2100 (Admin)",
-expediteurEmail: currentAccountEmail,
-sujet: "🎁 Ravitaillement Admin : +" + qty + " " + nomsRes[resKey],
-contenu: "Vous avez reçu +" + qty + " " + nomsRes[resKey] + " sur votre QG Principal !\n\nMotif : " + motif,
-date: new Date().toLocaleString("fr-FR"),
-lu: false
+const totMet = (def.metaux || 0) * qte;
+const totRares = (def.metauxRares || 0) * qte;
+const totCarb = (def.carburant || 0) * qte;
+if (ctx.ressources.metaux < totMet) { alert("Pas assez de Métaux !"); return; }
+if (ctx.ressources.metauxRares < totRares) { alert("Pas assez de Métaux rares !"); return; }
+if (ctx.ressources.carburant < totCarb) { alert("Pas assez de Carburant !"); return; }
+ctx.ressources.metaux -= totMet;
+ctx.ressources.metauxRares -= totRares;
+ctx.ressources.carburant -= totCarb;
+const now = Date.now();
+const dureeUniteSec = getDureeUnitaireSec("defense", def, def);
+ctx.filesProduction.defense = {
+id: def.id,
+nom: def.nom,
+capMilitaire: capUnitaire,
+restants: qte,
+dureeUniteSec: dureeUniteSec,
+finUniteTimestamp: now + (dureeUniteSec * 1000)
 };
-if (em === currentAccountEmail) {
-if (!Array.isArray(gameState.courrier)) gameState.courrier = [];
-gameState.courrier.unshift(msgGift);
-} else if (typeof cloudPosterCourrierDirect === "function") {
-await cloudPosterCourrierDirect(em, msgGift);
+saveCurrentPlayerState();
+renderTout();
 }
-nb++;
+// POSTE DE COMMANDEMENT (GESTION DES QUARTIERS & CONVOIS LOGISTIQUES)
+function renderPosteCommandement() {
+const listeEl = document.getElementById("cmd-quartiers-list");
+const selDest = document.getElementById("cmd-dest-zone");
+if (!listeEl) return;
+const zones = getAllPlayerZones();
+listeEl.innerHTML = "";
+zones.forEach(function(z) {
+const card = document.createElement("div");
+card.className = "card";
+const titre = document.createElement("h3");
+titre.textContent = (z.estPrincipal ? "QG Principal" : z.nom) + " — " + z.pays + " (" + z.ville + " #" + z.quartier + ")";
+const resP = document.createElement("p");
+resP.className = "card-costs";
+resP.textContent = "Nourr: " + Math.floor(z.ressources.nourriture) + " | Eau: " + Math.floor(z.ressources.eau) +
+" | Métaux: " + Math.floor(z.ressources.metaux) + " | Rares: " + Math.floor(z.ressources.metauxRares) +
+" | Carb: " + Math.floor(z.ressources.carburant);
+const btnSelect = document.createElement("button");
+btnSelect.textContent = "Activer ce quartier";
+btnSelect.onclick = function() {
+switchActiveColony(z.id);
+};
+card.appendChild(titre);
+card.appendChild(resP);
+card.appendChild(btnSelect);
+listeEl.appendChild(card);
+});
+if (selDest) {
+const ctx = getActiveQuartierContext();
+selDest.innerHTML = "";
+zones.forEach(function(z) {
+if (z.id === ctx.id) return;
+const opt = document.createElement("option");
+opt.value = z.id;
+opt.textContent = (z.estPrincipal ? "QG Principal" : z.nom) + " (" + z.ville + " #" + z.quartier + ")";
+selDest.appendChild(opt);
+});
 }
+}
+// PANEL ADMIN PERSONNEL
+function ouvrirAdminPanel() {
+if (!estCompteAdminPerso()) return;
+const modal = document.getElementById("admin-modal");
+if (modal) modal.classList.remove("hidden");
+}
+function fermerAdminPanel() {
+const modal = document.getElementById("admin-modal");
+if (modal) modal.classList.add("hidden");
+}
+function adminAjouterRessources(montant) {
+if (!estCompteAdminPerso()) return;
+const ctx = getActiveQuartierContext();
+const val = Number(montant) || 10000;
+ctx.ressources.nourriture += val;
+ctx.ressources.eau += val;
+ctx.ressources.metaux += val;
+ctx.ressources.metauxRares += val;
+ctx.ressources.carburant += val;
 saveCurrentPlayerState();
 updateUI();
-renderCourrier();
-ouvrirPanelAdmin();
-alert("✅ +" + qty + " " + nomsRes[resKey] + " envoyé(s) à " + nb + " joueur(s) !");
+alert("+" + val + " de chaque ressource ajouté sur le quartier actif !");
+}
+function adminTerminerFilesInstantanement() {
+if (!estCompteAdminPerso()) return;
+const ctx = getActiveQuartierContext();
+const now = Date.now();
+if (ctx.filesProduction) {
+if (ctx.filesProduction.batiments && ctx.filesProduction.batiments.length > 0) {
+ctx.filesProduction.batiments[0].finTimestamp = now - 1000;
+}
+if (ctx.filesProduction.armee) {
+ctx.filesProduction.armee.finUniteTimestamp = now - 1000;
+ctx.filesProduction.armee.restants = 1;
+}
+if (ctx.filesProduction.defense) {
+ctx.filesProduction.defense.finUniteTimestamp = now - 1000;
+ctx.filesProduction.defense.restants = 1;
+}
+}
+if (gameState.filesProduction && gameState.filesProduction.recherche) {
+gameState.filesProduction.recherche.finTimestamp = now - 1000;
+}
+traiterFilesProductionTempsReel();
+saveCurrentPlayerState();
+renderTout();
 }

@@ -378,19 +378,20 @@ onclick: function() { showSection(secId, this); }
 if (customId) props.id = customId;
 return el("button", props);
 }
-const sidebar = el("nav", { id: "sidebar" }, [
-navBtn("vue-ensemble", "Vue d'ensemble", true, "nav-vue-ensemble"),
-navBtn("batiments-civils", "Bâtiments civils", false),
-navBtn("batiments-militaires", "Bâtiments militaires", false),
-navBtn("defenses", "Défenses", false),
-navBtn("recherche", "Recherche", false),
-navBtn("armee", "Armée", false),
-navBtn("marche", "Le Marché", false),
-navBtn("carte", "Carte (Europe)", false),
-navBtn("courrier", "Courrier", false, "nav-courrier"),
-navBtn("bande", "Ma Bande", false),
-navBtn("classement", "Classement", false)
-]);
+    const sidebar = el("nav", { id: "sidebar" }, [
+        navBtn("vue-ensemble", "Vue d'ensemble", true, "nav-vue-ensemble"),
+        navBtn("batiments-civils", "Bâtiments civils", false),
+        navBtn("batiments-militaires", "Bâtiments militaires", false),
+        navBtn("defenses", "Défenses", false),
+        navBtn("recherche", "Recherche", false),
+        navBtn("armee", "Armée", false),
+        navBtn("poste-commandement", "📡 Poste de commandement", false, "nav-commandement"),
+        navBtn("marche", "Le Marché", false),
+        navBtn("carte", "Carte (Europe)", false),
+        navBtn("courrier", "Courrier", false, "nav-courrier"),
+        navBtn("bande", "Ma Bande", false),
+        navBtn("classement", "Classement", false)
+    ]);
 // 8. SECTIONS PRINCIPALES
 const secVue = el("section", { id: "vue-ensemble", className: "game-section active" }, [
 el("div", { className: "player-card" }, [
@@ -630,19 +631,38 @@ el("textarea", { id: "mail-body-input", rows: "4", style: "width:100%;padding:8p
 el("button", { type: "button", className: "start-game-btn", text: "Envoyer", onclick: function() { envoyerMessageJoueur(); } })
 ])
 ]);
-const secBande = el("section", { id: "bande", className: "game-section" }, [
-el("div", { id: "bande-dynamic-root" })
-]);
-const secClassement = el("section", { id: "classement", className: "game-section" }, [
-el("div", { id: "classement-dynamic-root" })
-]);
-const contentArea = el("main", { id: "content-area" }, [secVue, secCiv, secMil, secDef, secRech, secArmee, secMarche, secCarte, secCourrier, secBande, secClassement]);
-const mainContainer = el("div", { id: "main-container" }, [sidebar, contentArea]);
-root.appendChild(landingPage);
-root.appendChild(creationModal);
-root.appendChild(combatModal);
-root.appendChild(moveModal);
-root.appendChild(travelDetailModal);
-root.appendChild(topBar);
-root.appendChild(mainContainer);
+    const secCommandement = el("section", { id: "poste-commandement", className: "game-section" }, [
+        el("div", { className: "section-header" }, [
+            el("h2", { text: "📡 Poste de commandement & Logistique" }),
+            el("p", { text: "Transfert de ressources et redéploiement de troupes entre vos quartiers" })
+        ]),
+        el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:1px solid #57534e;margin-bottom:16px;background:linear-gradient(135deg,#1c1917,#292524);min-height:140px;display:flex;align-items:center;padding:18px;" }, [
+            el("img", {
+                src: "assets/images/poste_commandement.png",
+                alt: "Poste de commandement",
+                style: "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.35;pointer-events:none;",
+                onerror: function() { this.style.display = "none"; }
+            }),
+            el("div", { style: "position:relative;z-index:1;max-width:780px;background:rgba(20,18,16,0.72);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;" }, [
+                el("h3", { style: "color:#fbbf24;margin:0 0 6px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
+                el("p", { style: "color:#e7e5e4;margin:0;font-size:0.92rem;", text: "Planifiez vos convois logistiques entre votre QG Principal et vos Colonies : envoyez un ravitaillement avec retour automatique des troupes, ou transférez des garnisons et véhicules pour qu'ils restent stationnés sur place." })
+            ])
+        ]),
+        el("div", { id: "commandement-dynamic-root" })
+    ]);
+    const secBande = el("section", { id: "bande", className: "game-section" }, [
+        el("div", { id: "bande-dynamic-root" })
+    ]);
+    const secClassement = el("section", { id: "classement", className: "game-section" }, [
+        el("div", { id: "classement-dynamic-root" })
+    ]);
+    const contentArea = el("main", { id: "content-area" }, [secVue, secCiv, secMil, secDef, secRech, secArmee, secCommandement, secMarche, secCarte, secCourrier, secBande, secClassement]);
+    const mainContainer = el("div", { id: "main-container" }, [sidebar, contentArea]);
+    root.appendChild(landingPage);
+    root.appendChild(creationModal);
+    root.appendChild(combatModal);
+    root.appendChild(moveModal);
+    root.appendChild(travelDetailModal);
+    root.appendChild(topBar);
+    root.appendChild(mainContainer);
 })();
