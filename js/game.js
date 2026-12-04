@@ -4,7 +4,7 @@ let campZoomLevel = 1.0;
 function estCompteAdminPerso() {
     if (!currentAccountEmail) return false;
     const mail = currentAccountEmail.trim().toLowerCase();
-    return mail === "test_dev@survie2100.local" || mail === "casualgamerbelge@gmail.com";
+    return mail === "test_dev@survie2100.local" || mail === "joakim.bosmans@gmail.com";
 }
 
 function getAllPlayerZones() {

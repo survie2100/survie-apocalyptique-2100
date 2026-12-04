@@ -4,7 +4,7 @@ let autoSaveCounter = 0;
 
 function estAdminAutorise(email) {
     const m = (email || "").trim().toLowerCase();
-    return m === "test_dev@survie2100.local" || m === "casualgamerbelge@gmail.com";
+    return m === "test_dev@survie2100.local" || m === "joakim.bosmans@gmail.com";
 }
 
 function switchAuthTab(tab) {
