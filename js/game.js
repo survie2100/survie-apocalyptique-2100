@@ -2031,11 +2031,8 @@ async function ouvrirPanelAdmin() {
     if (!estCompteAdminPerso()) return;
     const modal = document.getElementById("admin-modal");
     if (!modal) return;
-    const box = modal.querySelector(".modal-content") || modal;
-
-    box.style.maxWidth = "560px";
-    box.style.maxHeight = "88vh";
-    box.style.overflowY = "auto";
+    modal.innerHTML = "<div id='admin-modal-inner' class='modal-box' style='max-width:560px;width:92vw;max-height:88vh;overflow-y:auto;background:#1c1917;border:2px solid #f59e0b;border-radius:10px;padding:18px;box-shadow:0 10px 35px rgba(0,0,0,0.85);'></div>";
+    const box = document.getElementById("admin-modal-inner");
 
     box.innerHTML =
         "<h2 style='color:#f59e0b;margin-bottom:4px;'>🛠️ Panel Admin — Survie 2100</h2>" +
