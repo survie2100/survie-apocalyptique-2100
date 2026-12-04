@@ -72,10 +72,12 @@ function switchCombatTab(tab) {
 }
 
 function getFacteurDistance(target) {
-    const j = gameState.joueur;
-    if (target.pays !== j.pays) return 3.0;
-    if (target.ville !== j.ville) return 1.8;
-    const diffQuartier = Math.max(1, Math.abs((target.quartier || 1) - (j.quartier || 1)));
+    const ctx = (typeof getActiveQuartierContext === "function") ? getActiveQuartierContext() : null;
+    const orig = ctx || gameState.joueur;
+    if (!orig || !target) return 1.0;
+    if (target.pays !== orig.pays) return 3.0;
+    if (target.ville !== orig.ville) return 1.8;
+    const diffQuartier = Math.max(1, Math.abs((target.quartier || 1) - (orig.quartier || 1)));
     return 1.0 + (diffQuartier * 0.03);
 }
 

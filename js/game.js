@@ -1,5 +1,4 @@
 // GESTION MULTI-QUARTIERS, ADMIN, ZOOM CAMPEMENT, CARTE & RENDU GLOBAL
-let activeColonyId = "main";
 let campZoomLevel = 1.0;
 
 function estCompteAdminPerso() {
@@ -23,63 +22,8 @@ function getAllPlayerZones() {
     return [mainZone].concat(cols);
 }
 
-function getActiveQuartierContext() {
-    if (!gameState) return null;
-    if (activeColonyId !== "main" && Array.isArray(gameState.colonies)) {
-        const col = gameState.colonies.find(function(c) { return c.id === activeColonyId; });
-        if (col) {
-            col.estPrincipal = false;
-            return col;
-        }
-    }
-    activeColonyId = "main";
-    const j = gameState.joueur || {};
-    gameState.id = "main";
-    gameState.estPrincipal = true;
-    gameState.pays = j.pays;
-    gameState.ville = j.ville;
-    gameState.quartier = j.quartier;
-    return gameState;
-}
-
-function renderQuartierSelectorUI() {
-    const sel = document.getElementById("active-quartier-select");
-    if (!sel || !gameState) return;
-    const zones = getAllPlayerZones();
-    sel.innerHTML = "";
-    zones.forEach(function(z) {
-        const opt = document.createElement("option");
-        opt.value = z.id;
-        opt.textContent = (z.estPrincipal ? "QG : " : "Colonie : ") + (z.nom || (z.ville + " #" + z.quartier));
-        if (z.id === activeColonyId) opt.selected = true;
-        sel.appendChild(opt);
-    });
-}
-
-function changerQuartierActif(zoneId) {
-    activeColonyId = zoneId || "main";
-    renderTout();
-}
-
 function switchActiveColony(zoneId) {
     changerQuartierActif(zoneId);
-}
-
-function renommerQuartierActif() {
-    const ctx = getActiveQuartierContext();
-    if (!ctx) return;
-    const actuel = ctx.estPrincipal ? (gameState.joueur.nomCamp || "") : (ctx.nom || "");
-    const nouveau = prompt("Entrez le nouveau nom de ce quartier :", actuel);
-    if (nouveau === null) return;
-    const clean = nouveau.trim().slice(0, 28);
-    if (ctx.estPrincipal) {
-        gameState.joueur.nomCamp = clean;
-    } else {
-        ctx.nom = clean || ("Colonie (" + ctx.ville + " #" + ctx.quartier + ")");
-    }
-    saveCurrentPlayerState();
-    renderQuartierSelectorUI();
-    updateUI();
 }
 
 function getTempsRestantProtection() {
@@ -205,12 +149,22 @@ function updateMap() {
             tdJoueur.textContent = occJ.st.joueur.pseudo;
             tdBande.textContent = occJ.st.bande ? ("[" + occJ.st.bande.tag + "] " + occJ.st.bande.nom) : "—";
 
-            if (!estMoi) {
+                        if (!estMoi) {
                 const btnAtk = document.createElement("button");
                 btnAtk.textContent = "⚔️ Attaquer / Espionner";
                 btnAtk.onclick = function() {
                     if (typeof ouvrirCombatModal === "function") {
-                        ouvrirCombatModal({ type: "joueur", email: occJ.email, pseudo: occJ.st.joueur.pseudo, pays: pays, ville: ville, quartier: q });
+                        ouvrirCombatModal({
+                            type: "joueur",
+                            estBot: false,
+                            nom: occJ.st.joueur.pseudo,
+                            email: occJ.email,
+                            pseudo: occJ.st.joueur.pseudo,
+                            pays: pays,
+                            ville: ville,
+                            quartier: q,
+                            state: occJ.st
+                        });
                     }
                 };
                 const btnMsg = document.createElement("button");
@@ -230,7 +184,17 @@ function updateMap() {
             btnRaid.textContent = "⚔️ Piller / Espionner";
             btnRaid.onclick = function() {
                 if (typeof ouvrirCombatModal === "function") {
-                    ouvrirCombatModal({ type: "bot", pseudo: occBot.chef, camp: occBot.camp, pays: pays, ville: ville, quartier: q, botData: occBot });
+                    ouvrirCombatModal({
+                        type: "bot",
+                        estBot: true,
+                        nom: occBot.camp + " (" + occBot.chef + ")",
+                        pseudo: occBot.chef,
+                        camp: occBot.camp,
+                        pays: pays,
+                        ville: ville,
+                        quartier: q,
+                        botData: occBot
+                    });
                 }
             };
             tdAct.appendChild(btnRaid);
@@ -1702,10 +1666,10 @@ function envoyerMessageJoueur() {
     const msgObj = {
         id: "msg_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         categorie: "joueur",
-        typeMsg: type,
-        fromEmail: currentAccountEmail,
-        fromPseudo: gameState.joueur.pseudo,
-        titre: sujet,
+        sousType: type,
+        expediteur: gameState.joueur.pseudo,
+        expediteurEmail: currentAccountEmail,
+        sujet: sujet,
         contenu: corps || "(Sans texte)",
         date: new Date().toLocaleString("fr-FR"),
         lu: false
@@ -1726,6 +1690,7 @@ function envoyerMessageJoueur() {
     }
 
     destAcc.gameState.courrier.unshift(msgObj);
+    if (typeof cloudPosterCourrierDirect === "function") cloudPosterCourrierDirect(toEmail, msgObj);
     saveAllAccounts(accounts);
     saveCurrentPlayerState();
     document.getElementById("mail-subject-input").value = "";
