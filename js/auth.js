@@ -380,20 +380,25 @@ updateMap();
 }
 return true;
 }
-window.addEventListener("DOMContentLoaded", async function() {
-const activeUser = localStorage.getItem("survie2100_active_user");
-if (activeUser) {
-const emailNorm = activeUser.trim().toLowerCase();
-const accounts = getAllAccounts();
-if (!accounts[emailNorm]) {
-const compteCloud = await recupererCompteDepuisCloud(emailNorm);
-if (compteCloud) {
-accounts[emailNorm] = compteCloud;
-saveAllAccounts(accounts);
+async function restaurerSessionAuChargement() {
+    const activeUser = localStorage.getItem("survie2100_active_user");
+    if (!activeUser) return;
+    const emailNorm = activeUser.trim().toLowerCase();
+    const accounts = getAllAccounts();
+    if (!accounts[emailNorm]) {
+        const compteCloud = await recupererCompteDepuisCloud(emailNorm);
+        if (compteCloud) {
+            accounts[emailNorm] = compteCloud;
+            saveAllAccounts(accounts);
+        }
+    }
+    if (accounts[emailNorm]) {
+        ouvrirSessionJoueur(emailNorm);
+    }
 }
+
+if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", restaurerSessionAuChargement);
+} else {
+    restaurerSessionAuChargement();
 }
-if (accounts[emailNorm]) {
-ouvrirSessionJoueur(emailNorm);
-}
-}
-});
