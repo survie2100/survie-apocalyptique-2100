@@ -620,7 +620,6 @@ renderTout();
 renderFilesProductionUI();
 }
 }
-}
 
 function annulerChantierBatiment(idx) {
     const ctx = getActiveQuartierContext();
