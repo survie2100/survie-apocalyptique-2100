@@ -1742,6 +1742,21 @@ saveCurrentPlayerState();
 renderCourrier();
 updateUI();
 }
+function supprimerMessageCourrier(mailId) {
+    if (!gameState) return;
+    if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = new Array();
+    const idStr = String(mailId);
+    if (gameState.courrierSupprimesIds.indexOf(idStr) === -1) {
+        gameState.courrierSupprimesIds.push(idStr);
+    }
+    gameState.courrier = (gameState.courrier || new Array()).filter(function(m) {
+        return String(m.id) !== idStr;
+    });
+    saveCurrentPlayerState();
+    renderCourrier();
+    updateUI();
+}
+
 function renderCourrier() {
     const pRap = document.getElementById("mpanel-rapports");
     const pJou = document.getElementById("mpanel-joueurs");
@@ -1763,6 +1778,14 @@ function renderCourrier() {
             const sujetTxt = m.sujet || m.titre || "Rapport";
             card.innerHTML = "<strong style='color:#fbbf24;'>" + sujetTxt + "</strong> <small style='color:#a8a29e;'>(" + (m.date || "") + ")</small><pre style='white-space:pre-wrap;font-family:inherit;margin-top:6px;color:#e7e5e4;'>" + (m.contenu || "") + "</pre>";
             card.onclick = function() { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; };
+
+            const btnDel = document.createElement("button");
+            btnDel.type = "button";
+            btnDel.textContent = "🗑️ Supprimer";
+            btnDel.style.cssText = "margin-top:8px;padding:4px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
+            btnDel.onclick = function(e) { e.stopPropagation(); supprimerMessageCourrier(m.id); };
+            card.appendChild(btnDel);
+
             pRap.appendChild(card);
         });
     }
@@ -1787,40 +1810,44 @@ function renderCourrier() {
             card.innerHTML = "<strong style='color:#fbbf24;'>De : " + expTxt + " — " + sujetTxt + "</strong> <small style='color:#a8a29e;'>(" + (m.date || "") + ")</small><p style='margin:6px 0;color:#e7e5e4;white-space:pre-wrap;'>" + (m.contenu || "") + "</p>" + extraHtml;
             card.onclick = function() { if (!m.lu) { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; } };
 
+            const actionsRow = document.createElement("div");
+            actionsRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;";
+
             if (m.troc && m.troc.statut === "en_attente") {
                 const btnAcc = document.createElement("button");
                 btnAcc.textContent = "✅ Accepter l'échange";
-                btnAcc.style.marginTop = "6px";
                 btnAcc.onclick = function(e) { e.stopPropagation(); accepterTrocMessage(m.id); };
-                card.appendChild(btnAcc);
+                actionsRow.appendChild(btnAcc);
             }
             if (m.inviteBande && m.inviteBande.statut === "en_attente") {
                 const btnInv = document.createElement("button");
                 btnInv.textContent = "🛡️ Rejoindre la Bande";
-                btnInv.style.marginTop = "6px";
                 btnInv.onclick = function(e) { e.stopPropagation(); accepterInvitationBandeMessage(m.id); };
-                card.appendChild(btnInv);
+                actionsRow.appendChild(btnInv);
             }
             if (m.sousType === "alliance_bande" && m.statutAction === "en_attente" && typeof repondreDemandeAllianceBande === "function") {
-                const rowAl = document.createElement("div");
-                rowAl.style.cssText = "display:flex;gap:8px;margin-top:6px;";
                 const bOk = document.createElement("button"); bOk.textContent = "🤝 Signer l'Alliance";
                 bOk.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, true); };
                 const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
                 bNo.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, false); };
-                rowAl.appendChild(bOk); rowAl.appendChild(bNo);
-                card.appendChild(rowAl);
+                actionsRow.appendChild(bOk); actionsRow.appendChild(bNo);
             }
             if (m.sousType === "paix_bande" && m.statutAction === "en_attente" && typeof repondreDemandePaixBande === "function") {
-                const rowPx = document.createElement("div");
-                rowPx.style.cssText = "display:flex;gap:8px;margin-top:6px;";
                 const bOk = document.createElement("button"); bOk.textContent = "🕊️ Accepter la Paix";
                 bOk.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, true); };
                 const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
                 bNo.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, false); };
-                rowPx.appendChild(bOk); rowPx.appendChild(bNo);
-                card.appendChild(rowPx);
+                actionsRow.appendChild(bOk); actionsRow.appendChild(bNo);
             }
+
+            const btnDelJ = document.createElement("button");
+            btnDelJ.type = "button";
+            btnDelJ.textContent = "🗑️ Supprimer";
+            btnDelJ.style.cssText = "padding:4px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;";
+            btnDelJ.onclick = function(e) { e.stopPropagation(); supprimerMessageCourrier(m.id); };
+            actionsRow.appendChild(btnDelJ);
+
+            card.appendChild(actionsRow);
             pJou.appendChild(card);
         });
     }
