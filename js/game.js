@@ -112,12 +112,12 @@ function updateMap() {
     const pillards = getPillardsPourVille(pays, ville);
     const accounts = getAllAccounts();
 
-        const occupantsJoueurs = {};
+            const occupantsJoueurs = {};
     Object.keys(accounts).forEach(function(email) {
         const acc = accounts[email];
-        if (!acc || !acc.personnageCree || !acc.gameState) return;
+        if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
         const st = acc.gameState;
-        if (st.joueur && st.joueur.pays === pays && st.joueur.ville === ville) {
+        if (st.joueur.pays === pays && st.joueur.ville === ville) {
             const qNum = Number(st.joueur.quartier);
             occupantsJoueurs[qNum] = { email: email, st: st, estColonie: false, nomCamp: st.joueur.nomCamp || "Campement" };
         }
@@ -1597,7 +1597,7 @@ function remplirDestinatairesCourrier() {
     Object.keys(accounts).forEach(function(email) {
         if (email === currentAccountEmail) return;
         const acc = accounts[email];
-        if (!acc || !acc.personnageCree || !acc.gameState || !acc.gameState.joueur) return;
+        if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
         const opt = document.createElement("option");
         opt.value = email;
         opt.textContent = acc.gameState.joueur.pseudo + " (" + acc.gameState.joueur.pays + ")";

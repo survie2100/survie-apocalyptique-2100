@@ -149,13 +149,13 @@ async function cloudPullAll() {
         const monEmail = getActiveEmailCloud();
         let aChange = false;
 
-        rows.forEach(function(row) {
+                rows.forEach(function(row) {
             if (row.cle.indexOf("joueur_") === 0) {
-                const emailJoueur = row.cle.substring(7);
+                const emailJoueur = row.cle.substring(7).trim().toLowerCase();
                 const distAcc = row.valeur;
                 if (!distAcc) return;
 
-                if (emailJoueur !== monEmail) {
+                if (emailJoueur !== (monEmail || "").trim().toLowerCase()) {
                     const avant = JSON.stringify(accountsObj[emailJoueur] || null);
                     const apres = JSON.stringify(distAcc);
                     if (avant !== apres) {

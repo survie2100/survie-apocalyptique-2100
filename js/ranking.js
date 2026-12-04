@@ -220,7 +220,7 @@ function getClassementComplet() {
 
     Object.keys(accounts).forEach(function(email) {
         const acc = accounts[email];
-        if (!acc || !acc.personnageCree || !acc.gameState) return;
+                if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
         const st = (email === currentAccountEmail) ? gameState : acc.gameState;
         const pts = calculerPointsJoueurOgame(st);
         const sc = st.statsCombat || { attaque: 0, defence: 0 };
