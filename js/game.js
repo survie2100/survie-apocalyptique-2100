@@ -1006,20 +1006,6 @@ function getStatsGlobales() {
     return { qgLvl: qgLvl, terrainUsed: terrainUsed, terrainMax: terrainMax, energieUsed: energieUsed, energieMax: energieMax, civilsUsed: civilsUsed, civilsMax: civilsMax, capMilitaireUsed: capMilitaireUsed, capMilitaireMax: capMilitaireMax };
 }
 
-function produireRessourcesPourZone(zone) {
-    if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
-    Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
-        const baseH = zone.productionBaseHoraire[resKey];
-        let batH = 0;
-        (zone.batimentsCivils || []).forEach(function(bat) {
-            if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += bat.valeurEffet * bat.niveau;
-        });
-        const bonusPct = getBonusRechRessource(resKey);
-        const totalH = (baseH + batH) * (1 + bonusPct / 100);
-        zone.ressources[resKey] += totalH / 3600;
-    });
-}
-
 function rattraperTempsHorsLigne() {
     if (!currentAccountEmail || !gameState) return;
     const now = Date.now();
@@ -1048,16 +1034,44 @@ function rattraperTempsHorsLigne() {
 }
 
 setInterval(function() {
-    if (!currentAccountEmail) return;
-    gameState.lastTickTimestamp = Date.now();
-    produireRessourcesPourZone(gameState);
-    (gameState.colonies || []).forEach(function(col) { produireRessourcesPourZone(col); });
+    if (!currentAccountEmail || !gameState) return;
+    const now = Date.now();
+    const prev = gameState.lastTickTimestamp || now;
+    const dtSec = Math.max(0, (now - prev) / 1000);
+    gameState.lastTickTimestamp = now;
+
+    if (dtSec > 0) {
+        function produireDelta(zone, sec) {
+            if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
+            Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
+                const baseH = zone.productionBaseHoraire[resKey];
+                let batH = 0;
+                (zone.batimentsCivils || new Array()).forEach(function(bat) {
+                    if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += bat.valeurEffet * bat.niveau;
+                });
+                const bonusPct = getBonusRechRessource(resKey);
+                const totalH = (baseH + batH) * (1 + bonusPct / 100);
+                zone.ressources[resKey] += (totalH / 3600) * sec;
+            });
+        }
+        produireDelta(gameState, dtSec);
+        (gameState.colonies || new Array()).forEach(function(col) { produireDelta(col, dtSec); });
+    }
+
     traiterFilesProductionTempsReel();
     traiterDeplacementsTempsReel();
     updateUI();
     autoSaveCounter++;
     if (autoSaveCounter >= 5) { autoSaveCounter = 0; saveCurrentPlayerState(); }
 }, 1000);
+
+window.addEventListener("beforeunload", function() {
+    if (currentAccountEmail && gameState) {
+        gameState.lastTickTimestamp = Date.now();
+        saveCurrentPlayerState();
+    }
+});
+
 
 function renderCampVisual() {
     const ctx = getActiveQuartierContext();
@@ -1983,10 +1997,200 @@ function renderPosteCommandement() {
     }
     root.innerHTML = "<div class='logistics-summary'><p style='color:#4ade80;font-weight:bold;'>" + zones.length + " quartiers connectés au réseau radio.</p><p style='color:#e7e5e4;margin-top:4px;'>Utilisez le sélecteur « Quartier actif » en haut de l'écran pour basculer instantanément entre votre QG Principal et vos Colonies.</p></div>";
 }
-function ouvrirPanelAdmin() {
+
+async function chargerListeJoueursAdmin() {
+    const liste = new Array();
+    if (typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
+        try {
+            const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=like.joueur_*&select=cle,valeur", {
+                headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+            });
+            if (res.ok) {
+                const rows = await res.json();
+                rows.forEach(function(r) {
+                    const email = r.cle.substring(7).trim().toLowerCase();
+                    const j = r.valeur && r.valeur.gameState && r.valeur.gameState.joueur;
+                    if (j && j.pseudo && j.pseudo !== "Survivant_01") {
+                        liste.push({
+                            email: email,
+                            pseudo: j.pseudo,
+                            pays: j.pays || "Belgique",
+                            ville: j.ville || "",
+                            quartier: j.quartier || 1,
+                            acc: r.valeur
+                        });
+                    }
+                });
+            }
+        } catch (e) {}
+    }
+    return liste;
+}
+
+async function ouvrirPanelAdmin() {
+    if (!estCompteAdminPerso()) return;
+    const modal = document.getElementById("admin-modal");
+    if (!modal) return;
+    const box = modal.querySelector(".modal-content") || modal;
+
+    box.style.maxWidth = "560px";
+    box.style.maxHeight = "88vh";
+    box.style.overflowY = "auto";
+
+    box.innerHTML =
+        "<h2 style='color:#f59e0b;margin-bottom:4px;'>🛠️ Panel Admin — Survie 2100</h2>" +
+        "<p style='color:#a8a29e;font-size:0.88rem;margin-bottom:12px;'>Outils d'administration et gestion des survivants</p>" +
+        "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;'>" +
+            "<button type='button' onclick='adminAjouterRessources(10000)' style='flex:1;min-width:180px;'>+10 000 Ressources (Quartier actif)</button>" +
+            "<button type='button' onclick='adminTerminerFilesInstantanement()' style='flex:1;min-width:180px;'>⚡ Terminer toutes les files</button>" +
+        "</div>" +
+        "<hr style='border-color:#44403c;margin:10px 0;'>" +
+        "<h3 style='color:#fbbf24;font-size:1rem;margin-bottom:6px;'>🎁 Donner des ressources à un ou plusieurs joueurs</h3>" +
+        "<div style='display:flex;flex-direction:column;gap:6px;margin-bottom:12px;'>" +
+            "<select id='admin-gift-target' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'><option value=''>Chargement des joueurs...</option></select>" +
+            "<div style='display:flex;gap:6px;'>" +
+                "<select id='admin-gift-res' style='flex:1;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+                    "<option value='nourriture'>Nourriture</option>" +
+                    "<option value='eau'>Eau</option>" +
+                    "<option value='metaux' selected>Métaux</option>" +
+                    "<option value='metauxRares'>Métaux rares</option>" +
+                    "<option value='carburant'>Carburant</option>" +
+                "</select>" +
+                "<input id='admin-gift-qty' type='number' min='1' value='1000' style='width:120px;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+            "</div>" +
+            "<button type='button' onclick='adminEnvoyerCadeauRessources()'>🎁 Envoyer les ressources</button>" +
+        "</div>" +
+        "<hr style='border-color:#44403c;margin:10px 0;'>" +
+        "<h3 style='color:#fbbf24;font-size:1rem;margin-bottom:6px;'>📢 Envoyer un message Admin</h3>" +
+        "<div style='display:flex;flex-direction:column;gap:6px;margin-bottom:12px;'>" +
+            "<select id='admin-msg-target' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'><option value=''>Chargement des joueurs...</option></select>" +
+            "<input id='admin-msg-subject' type='text' placeholder='Sujet de l annonce...' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+            "<textarea id='admin-msg-body' rows='3' placeholder='Message officiel pour les survivants...' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></textarea>" +
+            "<button type='button' onclick='adminEnvoyerMessageJoueurs()'>📨 Envoyer le message</button>" +
+        "</div>" +
+        "<hr style='border-color:#44403c;margin:10px 0;'>" +
+        "<h3 style='color:#fbbf24;font-size:1rem;margin-bottom:6px;'>📍 Déplacer un joueur sur la carte</h3>" +
+        "<div style='display:flex;flex-direction:column;gap:6px;margin-bottom:14px;'>" +
+            "<select id='admin-move-target' style='padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'><option value=''>Chargement des joueurs...</option></select>" +
+            "<div style='display:flex;gap:6px;'>" +
+                "<input id='admin-move-pays' type='text' value='Belgique' placeholder='Pays' style='flex:1;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+                "<input id='admin-move-ville' type='text' value='Louvain' placeholder='Ville' style='flex:1;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+                "<input id='admin-move-quartier' type='number' min='1' max='20' value='6' style='width:75px;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+            "</div>" +
+            "<button type='button' onclick='adminDeplacerJoueurCarte()'>🚚 Déplacer ce survivant</button>" +
+        "</div>" +
+        "<button type='button' onclick='fermerAdminPanel()' style='width:100%;background:#44403c;'>Fermer</button>";
+
+    modal.classList.remove("hidden");
+
+    const joueurs = await chargerListeJoueursAdmin();
+    window._adminJoueursCache = joueurs;
+
+    const optsAvecTous = "<option value='ALL'>🌍 Tous les survivants (" + joueurs.length + ")</option>" +
+        joueurs.map(function(j) {
+            return "<option value='" + j.email + "'>" + j.pseudo + " (" + j.pays + " - " + j.ville + " #" + j.quartier + ")</option>";
+        }).join("");
+
+    const optsSansTous = joueurs.map(function(j) {
+        return "<option value='" + j.email + "'>" + j.pseudo + " (" + j.pays + " - " + j.ville + " #" + j.quartier + ")</option>";
+    }).join("");
+
+    const selGift = document.getElementById("admin-gift-target");
+    const selMsg = document.getElementById("admin-msg-target");
+    const selMove = document.getElementById("admin-move-target");
+    if (selGift) selGift.innerHTML = optsAvecTous;
+    if (selMsg) selMsg.innerHTML = optsAvecTous;
+    if (selMove) selMove.innerHTML = optsSansTous;
+}
+
+async function adminEnvoyerCadeauRessources() {
+    if (!estCompteAdminPerso()) return;
+    const cible = document.getElementById("admin-gift-target").value;
+    const resKey = document.getElementById("admin-gift-res").value;
+    const qty = Math.max(1, Math.floor(Number(document.getElementById("admin-gift-qty").value) || 0));
+    const joueurs = window._adminJoueursCache || new Array();
+    const destinataires = (cible === "ALL") ? joueurs : joueurs.filter(function(j) { return j.email === cible; });
+    if (destinataires.length === 0) { alert("Aucun destinataire sélectionné."); return; }
+
+    for (let i = 0; i < destinataires.length; i++) {
+        const dest = destinataires[i];
+        if (dest.email === (currentAccountEmail || "").trim().toLowerCase()) {
+            gameState.ressources[resKey] = (gameState.ressources[resKey] || 0) + qty;
+            saveCurrentPlayerState();
+            updateUI();
+        } else if (typeof cloudPosterCourrierDirect === "function") {
+            await cloudPosterCourrierDirect(dest.email, {
+                id: "adm_gift_" + Date.now() + "_" + i,
+                categorie: "joueur",
+                sousType: "admin_gift",
+                giftData: { resKey: resKey, qty: qty },
+                expediteur: "🛠️ Administration",
+                sujet: "🎁 Ravitaillement Admin : +" + qty + " " + nomsRessourcesMarche[resKey],
+                contenu: "L'administration vous a envoyé un largage de +" + qty + " " + nomsRessourcesMarche[resKey] + " !",
+                date: new Date().toLocaleString("fr-FR"),
+                lu: false
+            });
+        }
+    }
+    alert("✅ Ressources envoyées à " + destinataires.length + " joueur(s) !");
+}
+
+async function adminEnvoyerMessageJoueurs() {
+    if (!estCompteAdminPerso()) return;
+    const cible = document.getElementById("admin-msg-target").value;
+    const sujet = document.getElementById("admin-msg-subject").value.trim() || "Annonce Administration";
+const corps = document.getElementById("admin-msg-body").value.trim();
+if (!corps) { alert("Écrivez un message !"); return; }
+const joueurs = window._adminJoueursCache || new Array();
+const destinataires = (cible === "ALL") ? joueurs : joueurs.filter(function(j) { return j.email === cible; });
+if (destinataires.length === 0) { alert("Aucun destinataire sélectionné."); return; }
+for (let i = 0; i < destinataires.length; i++) {
+const dest = destinataires[i];
+const msg = {
+id: "adm_msg_" + Date.now() + "_" + i,
+categorie: "joueur",
+sousType: "message",
+expediteur: "🛠️ Administration",
+sujet: sujet,
+contenu: corps,
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+};
+if (dest.email === (currentAccountEmail || "").trim().toLowerCase()) {
+gameState.courrier.unshift(msg);
+saveCurrentPlayerState();
+renderCourrier();
+updateUI();
+} else if (typeof cloudPosterCourrierDirect === "function") {
+await cloudPosterCourrierDirect(dest.email, msg);
+}
+}
+document.getElementById("admin-msg-subject").value = "";
+document.getElementById("admin-msg-body").value = "";
+alert("✅ Message envoyé à " + destinataires.length + " joueur(s) !");
+}
+async function adminDeplacerJoueurCarte() {
 if (!estCompteAdminPerso()) return;
-const modal = document.getElementById("admin-modal");
-if (modal) modal.classList.remove("hidden");
+const email = document.getElementById("admin-move-target").value;
+const pays = document.getElementById("admin-move-pays").value.trim();
+const ville = document.getElementById("admin-move-ville").value.trim();
+const quartier = Math.min(20, Math.max(1, parseInt(document.getElementById("admin-move-quartier").value, 10) || 1));
+const joueurs = window._adminJoueursCache || new Array();
+const cible = joueurs.find(function(j) { return j.email === email; });
+if (!cible || !cible.acc || !cible.acc.gameState) { alert("Joueur introuvable !"); return; }
+cible.acc.gameState.joueur.pays = pays;
+cible.acc.gameState.joueur.ville = ville;
+cible.acc.gameState.joueur.quartier = quartier;
+cible.acc.gameState.lastTickTimestamp = Date.now();
+if (typeof cloudPushRow === "function") {
+delete cloudDernierPush["joueur_" + email];
+await cloudPushRow("joueur_" + email, purgerDonneesPriveesPourCloud(cible.acc));
+await publierPositionsJoueurSurCarte(cible.acc, email);
+}
+if (typeof chargerOccupantsVilleCloud === "function") {
+await chargerOccupantsVilleCloud(pays, ville);
+}
+alert("✅ " + cible.pseudo + " déplacé vers " + pays + " - " + ville + " #" + quartier + " !");
 }
 function fermerAdminPanel() {
 const modal = document.getElementById("admin-modal");
@@ -2023,11 +2227,11 @@ traiterFilesPourZone(z, Date.now());
 }
 }
 viderZone(gameState);
-(gameState.colonies || []).forEach(viderZone);
+(gameState.colonies || new Array()).forEach(viderZone);
 if (gameState.filesProduction && gameState.filesProduction.recherche) {
 gameState.filesProduction.recherche.finTimestamp = now;
 }
-(gameState.deplacementsEnCours || []).forEach(function(tr) {
+(gameState.deplacementsEnCours || new Array()).forEach(function(tr) {
 if (!tr.resoluAller) tr.arriveeTimestamp = now;
 else tr.retourTimestamp = now;
 });
