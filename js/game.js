@@ -2729,11 +2729,10 @@ if (savedActiveUser && getAllAccounts()[savedActiveUser]) {
 // ============================================================================
 // PANEL D'ADMINISTRATION PRIVÉ (RÉSERVÉ À joakim.bosmans@gmail.com)
 // ============================================================================
-var ADMIN_EMAILS_AUTORISES = ["joakim.bosmans@gmail.com"];
-
 function estCompteAdminPerso() {
     if (!currentAccountEmail) return false;
-    return ADMIN_EMAILS_AUTORISES.indexOf(currentAccountEmail.trim().toLowerCase()) !== -1;
+    const admins = ["joakim.bosmans@gmail.com"];
+    return admins.indexOf(currentAccountEmail.trim().toLowerCase()) !== -1;
 }
 
 function ouvrirPanelAdmin() {
