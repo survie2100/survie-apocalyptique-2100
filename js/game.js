@@ -112,17 +112,19 @@ function updateMap() {
     const pillards = getPillardsPourVille(pays, ville);
     const accounts = getAllAccounts();
 
-    const occupantsJoueurs = {};
+        const occupantsJoueurs = {};
     Object.keys(accounts).forEach(function(email) {
         const acc = accounts[email];
         if (!acc || !acc.personnageCree || !acc.gameState) return;
         const st = acc.gameState;
         if (st.joueur && st.joueur.pays === pays && st.joueur.ville === ville) {
-            occupantsJoueurs[st.joueur.quartier] = { email: email, st: st, estColonie: false, nomCamp: st.joueur.nomCamp || "Campement" };
+            const qNum = Number(st.joueur.quartier);
+            occupantsJoueurs[qNum] = { email: email, st: st, estColonie: false, nomCamp: st.joueur.nomCamp || "Campement" };
         }
         (st.colonies || []).forEach(function(col) {
             if (col.pays === pays && col.ville === ville) {
-                occupantsJoueurs[col.quartier] = { email: email, st: st, estColonie: true, nomCamp: col.nom || "Colonie" };
+                const qCol = Number(col.quartier);
+                occupantsJoueurs[qCol] = { email: email, st: st, estColonie: true, nomCamp: col.nom || "Colonie" };
             }
         });
     });
