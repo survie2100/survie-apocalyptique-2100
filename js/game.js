@@ -1625,13 +1625,14 @@ function remplirDestinatairesCourrier() {
         }
     }
 
-    // 2. Amis enregistrés
+        // 2. Amis enregistrés
     const accounts = getAllAccounts();
     (gameState.amis || new Array()).forEach(function(amiMailRaw) {
         const aMail = (amiMailRaw || "").trim().toLowerCase();
         if (!aMail || aMail === monMail) return;
-        const acc = accounts[aMail];
-        const pseudoAmi = (acc && acc.gameState && acc.gameState.joueur && acc.gameState.joueur.pseudo) ? acc.gameState.joueur.pseudo : aMail;
+        const pubKey = (typeof getPublicIdPourEmail === "function") ? ("public_" + getPublicIdPourEmail(aMail)) : "";
+        const acc = accounts[aMail] || (pubKey ? accounts[pubKey] : null);
+        const pseudoAmi = (acc && acc.gameState && acc.gameState.joueur && acc.gameState.joueur.pseudo) ? acc.gameState.joueur.pseudo : aMail.split("@").at(0);
         contactsMap[aMail] = contactsMap[aMail] ? (contactsMap[aMail] + " • Ami") : (pseudoAmi + " (Ami)");
     });
 
