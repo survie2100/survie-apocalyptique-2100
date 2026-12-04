@@ -349,6 +349,28 @@ if (!mDist.sujet && !mDist.contenu) {
 if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
 return;
 }
+                            if (mDist.sousType === "thread_reply" && mDist.threadId && mDist.replyEntry) {
+                                if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
+                                const filExistant = gameState.courrier.find(function(x) {
+                                    return String(x.threadId || x.id) === String(mDist.threadId);
+                                });
+                                if (filExistant) {
+                                    if (!Array.isArray(filExistant.messagesFil)) {
+                                        filExistant.messagesFil = [{
+                                            auteur: filExistant.expediteur || "Survivant",
+                                            auteurEmail: filExistant.expediteurEmail || "",
+                                            texte: filExistant.contenu || "",
+                                            date: filExistant.date || ""
+                                        }];
+                                    }
+                                    filExistant.messagesFil.push(mDist.replyEntry);
+                                    filExistant.date = mDist.date || filExistant.date;
+                                    filExistant.lu = false;
+                                    gameState.courrier = [filExistant].concat(gameState.courrier.filter(function(x) { return x !== filExistant; }));
+                                    aChange = true;
+                                    return;
+                                }
+                            }
 if (mDist.sousType === "impact_combat") appliquerImpactCombatSubi(mDist);
 if (mDist.sousType === "admin_gift" && mDist.giftData && gameState && gameState.ressources) {
 const rk = mDist.giftData.resKey;
