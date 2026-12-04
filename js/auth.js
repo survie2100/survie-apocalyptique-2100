@@ -2,6 +2,11 @@ let gameState = createDefaultGameState();
 let currentAccountEmail = null;
 let autoSaveCounter = 0;
 
+function estAdminAutorise(email) {
+    const m = (email || "").trim().toLowerCase();
+    return m === "test_dev@survie2100.local" || m === "casualgamerbelge@gmail.com";
+}
+
 function switchAuthTab(tab) {
     document.getElementById("tab-login").classList.toggle("active", tab === "login");
     document.getElementById("tab-register").classList.toggle("active", tab === "register");
@@ -20,11 +25,17 @@ function saveAllAccounts(accounts) {
 
 function saveCurrentPlayerState() {
     if (!currentAccountEmail) return;
+    const mailNorm = currentAccountEmail.trim().toLowerCase();
     const accounts = getAllAccounts();
-    if (accounts[currentAccountEmail]) {
-        accounts[currentAccountEmail].gameState = gameState;
-        saveAllAccounts(accounts);
+    if (!accounts[mailNorm]) {
+        accounts[mailNorm] = { password: null, provider: "cloud", personnageCree: true, gameState: gameState };
+    } else {
+        accounts[mailNorm].gameState = gameState;
+        if (gameState && gameState.joueur && gameState.joueur.pseudo) {
+            accounts[mailNorm].personnageCree = true;
+        }
     }
+    saveAllAccounts(accounts);
 }
 
 function handleRegister() {
@@ -46,9 +57,15 @@ function handleRegister() {
 function handleLogin() {
     const email = document.getElementById("login-email").value.trim().toLowerCase();
     const pass = document.getElementById("login-pass").value;
+    const chkRem = document.getElementById("login-remember");
     const accounts = getAllAccounts();
     const compte = accounts[email];
     if (!compte || compte.provider !== "email" || compte.password !== pass) { alert("Adresse e-mail ou mot de passe incorrect !"); return; }
+    if (chkRem && chkRem.checked) {
+        localStorage.setItem("survie2100_remember_creds", JSON.stringify({ email: email, pass: pass }));
+    } else {
+        localStorage.removeItem("survie2100_remember_creds");
+    }
     ouvrirSessionJoueur(email);
 }
 
@@ -85,30 +102,38 @@ function handleDevQuickLogin() {
 }
 
 function ouvrirSessionJoueur(email) {
-    currentAccountEmail = email;
-    localStorage.setItem("survie2100_active_user", email);
+    const emailNorm = (email || "").trim().toLowerCase();
+    currentAccountEmail = emailNorm;
+    localStorage.setItem("survie2100_active_user", emailNorm);
     const accounts = getAllAccounts();
-    const compte = accounts[email];
+    const compte = accounts[emailNorm] || accounts[email];
+    if (!compte) return;
+
     document.getElementById("auth-modal").classList.add("hidden");
 
-    const estAdmin = (email === "test_dev@survie2100.local");
+    const estAdmin = estAdminAutorise(emailNorm);
     const btnTestRes = document.getElementById("btn-test-res");
     const btnFinishTimers = document.getElementById("btn-finish-timers");
     const btnResetAdmin = document.getElementById("btn-reset-admin");
+    const btnAdminPanel = document.getElementById("btn-admin-panel");
     if (btnTestRes) btnTestRes.style.display = estAdmin ? "" : "none";
     if (btnFinishTimers) btnFinishTimers.style.display = estAdmin ? "" : "none";
     if (btnResetAdmin) btnResetAdmin.style.display = estAdmin ? "" : "none";
+    if (btnAdminPanel) btnAdminPanel.style.display = estAdmin ? "inline-block" : "none";
 
-    if (compte.personnageCree && compte.gameState) {
+    const aUnPerso = (compte.personnageCree || (compte.gameState && compte.gameState.joueur && compte.gameState.joueur.pseudo && compte.gameState.joueur.pseudo !== "Survivant_01"));
+
+    if (aUnPerso && compte.gameState) {
         const def = createDefaultGameState();
         const ancienTick = compte.gameState.lastTickTimestamp || 0;
         gameState = Object.assign(def, compte.gameState);
         gameState.joueur = Object.assign({}, def.joueur, compte.gameState.joueur || {});
         gameState.lastTickTimestamp = ancienTick;
 
+        if (!Array.isArray(gameState.colonies)) gameState.colonies = [];
         if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
         if (!Array.isArray(gameState.courrier)) gameState.courrier = def.courrier;
-                if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = [];
+        if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = [];
         gameState.courrier = gameState.courrier.filter(function(m) {
             return m && gameState.courrierSupprimesIds.indexOf(String(m.id)) === -1;
         });
@@ -139,6 +164,7 @@ function ouvrirSessionJoueur(email) {
         document.getElementById("creation-modal").classList.add("hidden");
         appliquerProfilJoueurUI();
         renderTout();
+        if (typeof cloudPullAll === "function") cloudPullAll();
     } else {
         gameState = compte.gameState || createDefaultGameState();
         initCreationModal();
@@ -156,70 +182,29 @@ function handleLogout() {
 }
 
 function handleAdminAddTestResources() {
-    if (currentAccountEmail !== "test_dev@survie2100.local") return;
-    gameState.ressources.nourriture += 50000;
-    gameState.ressources.eau += 50000;
-    gameState.ressources.metaux += 99999;
-    gameState.ressources.metauxRares += 9999;
-    gameState.ressources.carburant += 10000;
+    if (!estAdminAutorise(currentAccountEmail)) return;
+    const ctx = (typeof getActiveQuartierContext === "function") ? getActiveQuartierContext() : gameState;
+    ctx.ressources.nourriture += 50000;
+    ctx.ressources.eau += 50000;
+    ctx.ressources.metaux += 99999;
+    ctx.ressources.metauxRares += 9999;
+    ctx.ressources.carburant += 10000;
     saveCurrentPlayerState();
     updateUI();
 }
 
 function handleAdminFinishTimers() {
-    if (currentAccountEmail !== "test_dev@survie2100.local") return;
-    const fp = gameState.filesProduction || { batiments: [], recherche: null, armee: null, defense: null };
-
-    while (fp.batiments && fp.batiments.length > 0) {
-        const actif = fp.batiments.shift();
-        const liste = (actif.categorie === "civil") ? gameState.batimentsCivils : gameState.batimentsMilitaires;
-        const bat = liste.find(function(b) { return b.id === actif.id; });
-        if (bat) {
-            bat.niveau++;
-            const mult = bat.multCout || 1.6;
-            bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
-            if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
-        }
+    if (!estAdminAutorise(currentAccountEmail)) return;
+    if (typeof adminTerminerFilesInstantanement === "function") {
+        adminTerminerFilesInstantanement();
+        return;
     }
-
-    if (fp.recherche) {
-        const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
-        if (rech) {
-            rech.niveau++;
-            rech.coutMetaux = Math.floor(rech.coutMetaux * 1.65);
-            rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * 1.55);
-        }
-        fp.recherche = null;
-    }
-
-    if (fp.armee) {
-        const listeA = (fp.armee.type === "sol") ? gameState.unitesSol : gameState.vehicules;
-        const objA = listeA.find(function(x) { return x.id === fp.armee.id; });
-        if (objA) objA.quantite += fp.armee.restants;
-        fp.armee = null;
-    }
-
-    if (fp.defense) {
-        const defObj = gameState.defenses.find(function(x) { return x.id === fp.defense.id; });
-        if (defObj) defObj.quantite += fp.defense.restants;
-        fp.defense = null;
-    }
-
-    if (Array.isArray(gameState.deplacementsEnCours) && gameState.deplacementsEnCours.length > 0) {
-        const now = Date.now();
-        gameState.deplacementsEnCours.forEach(function(tr) {
-            tr.arriveeTimestamp = now - 1000;
-            tr.retourTimestamp = now - 1000;
-        });
-        traiterDeplacementsTempsReel();
-    }
-
     saveCurrentPlayerState();
     renderTout();
 }
 
 function handleAdminResetWorld() {
-    if (currentAccountEmail !== "test_dev@survie2100.local") return;
+    if (!estAdminAutorise(currentAccountEmail)) return;
     if (!confirm("⚠️ ADMIN : Réinitialiser complètement le monde et votre compte actuel (bâtiments, recherches, armée, ressources, trajets, chantiers, courrier, bandes) ?")) return;
 
     Object.keys(pillardsParVille).forEach(function(cle) {
@@ -229,7 +214,7 @@ function handleAdminResetWorld() {
     localStorage.removeItem("survie2100_alliance_chats");
 
     const pseudoActuel = (gameState && gameState.joueur) ? gameState.joueur.pseudo : "Testeur_Dev";
-const sexeActuel = (gameState && gameState.joueur) ? gameState.joueur.sexe : "H";
+    const sexeActuel = (gameState && gameState.joueur) ? gameState.joueur.sexe : "H";
 const avatarActuel = (gameState && gameState.joueur) ? gameState.joueur.avatarVariant : 1;
 gameState = createDefaultGameState();
 gameState.joueur.pseudo = pseudoActuel;

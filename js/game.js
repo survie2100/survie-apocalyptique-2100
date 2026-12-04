@@ -1561,6 +1561,9 @@ document.getElementById("travel-detail-modal").classList.remove("hidden");
 // =========================================================
 // COURRIER & TROC ENTRE JOUEURS
 // =========================================================
+// =========================================================
+// COURRIER & TROC ENTRE JOUEURS
+// =========================================================
 let destinatairePonctuelCarte = null;
 
 function ajouterRapportCourrier(titre, contenu) {
@@ -1569,6 +1572,8 @@ function ajouterRapportCourrier(titre, contenu) {
     gameState.courrier.unshift({
         id: "mail_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         categorie: "rapport",
+        expediteur: "Commandement",
+        sujet: titre,
         titre: titre,
         contenu: contenu,
         date: new Date().toLocaleString("fr-FR"),
@@ -1591,19 +1596,21 @@ function switchMailTab(tab) {
 function remplirDestinatairesCourrier() {
     const sel = document.getElementById("mail-to-select");
     if (!sel) return;
+    const prevVal = sel.value;
     sel.innerHTML = "";
     const accounts = getAllAccounts();
-    const ajoutes = {};
+    const monMail = (currentAccountEmail || "").trim().toLowerCase();
     Object.keys(accounts).forEach(function(email) {
-        if (email === currentAccountEmail) return;
+        const mailNorm = email.trim().toLowerCase();
+        if (mailNorm === monMail) return;
         const acc = accounts[email];
         if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
         const opt = document.createElement("option");
-        opt.value = email;
-        opt.textContent = acc.gameState.joueur.pseudo + " (" + acc.gameState.joueur.pays + ")";
-        if (destinatairePonctuelCarte && destinatairePonctuelCarte === email) opt.selected = true;
+        opt.value = mailNorm;
+        opt.textContent = acc.gameState.joueur.pseudo + " (" + acc.gameState.joueur.pays + " - " + acc.gameState.joueur.ville + ")";
+        if (destinatairePonctuelCarte && destinatairePonctuelCarte.trim().toLowerCase() === mailNorm) opt.selected = true;
+        else if (prevVal && prevVal === mailNorm) opt.selected = true;
         sel.appendChild(opt);
-        ajoutes[email] = true;
     });
     if (sel.options.length === 0) {
         const opt = document.createElement("option");
@@ -1615,13 +1622,13 @@ function remplirDestinatairesCourrier() {
 }
 
 function ouvrirMessageDirectJoueur(email, pseudo) {
-    destinatairePonctuelCarte = email;
+    destinatairePonctuelCarte = (email || "").trim().toLowerCase();
     const navBtn = document.getElementById("nav-courrier");
     showSection("courrier", navBtn);
     switchMailTab("ecrire");
     remplirDestinatairesCourrier();
     const sel = document.getElementById("mail-to-select");
-    if (sel) sel.value = email;
+    if (sel) sel.value = destinatairePonctuelCarte;
 }
 
 function onMailTypeChange() {
@@ -1643,7 +1650,7 @@ function onMailTypeChange() {
 
 function recalculerApercuTrocJoueur() {
     const preview = document.getElementById("mail-trade-tax-preview");
-    const toEmail = document.getElementById("mail-to-select").value;
+    const toEmail = (document.getElementById("mail-to-select").value || "").trim().toLowerCase();
     if (!preview) return;
     let memeBande = false;
     if (toEmail && gameState.bande) {
@@ -1655,7 +1662,7 @@ function recalculerApercuTrocJoueur() {
 }
 
 function envoyerMessageJoueur() {
-    const toEmail = document.getElementById("mail-to-select").value;
+    const toEmail = (document.getElementById("mail-to-select").value || "").trim().toLowerCase();
     const type = document.getElementById("mail-type-select").value;
     const sujet = document.getElementById("mail-subject-input").value.trim() || "Transmission radio";
     const corps = document.getElementById("mail-body-input").value.trim();
@@ -1709,16 +1716,33 @@ function accepterTrocMessage(mailId) {
     const ctx = getActiveQuartierContext();
     const t = mail.troc;
     if (ctx.ressources[t.wantRes] < t.wantQty) { alert("Vous n'avez pas assez de " + nomsRessourcesMarche[t.wantRes] + " !"); return; }
+    const expEmail = (mail.expediteurEmail || mail.fromEmail || "").trim().toLowerCase();
     const accounts = getAllAccounts();
-    const expAcc = accounts[mail.fromEmail];
+    const expAcc = accounts[expEmail];
     if (!expAcc || !expAcc.gameState) { alert("L'expéditeur n'existe plus."); return; }
     const memeBande = (gameState.bande && expAcc.gameState.bande && gameState.bande.id === expAcc.gameState.bande.id);
     const mult = memeBande ? 0.95 : 0.90;
+    const gainExp = Math.floor(t.wantQty * mult);
     ctx.ressources[t.wantRes] -= t.wantQty;
     ctx.ressources[t.giveRes] += Math.floor(t.giveQty * mult);
-    expAcc.gameState.ressources[t.wantRes] += Math.floor(t.wantQty * mult);
+    expAcc.gameState.ressources[t.wantRes] += gainExp;
     t.statut = "accepte";
     mail.lu = true;
+
+    if (typeof cloudPosterCourrierDirect === "function") {
+        cloudPosterCourrierDirect(expEmail, {
+            id: "troc_ok_" + Date.now(),
+            categorie: "joueur",
+            sousType: "admin_gift",
+            giftData: { resKey: t.wantRes, qty: gainExp },
+            expediteur: gameState.joueur.pseudo,
+            sujet: "✅ Échange accepté : +" + gainExp + " " + nomsRessourcesMarche[t.wantRes],
+            contenu: gameState.joueur.pseudo + " a accepté votre proposition de troc. Vous avez reçu +" + gainExp + " " + nomsRessourcesMarche[t.wantRes] + " !",
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false
+        });
+    }
+
     saveAllAccounts(accounts);
     saveCurrentPlayerState();
     renderCourrier();
@@ -1763,7 +1787,8 @@ function renderCourrier() {
             card.className = "logistics-summary";
             card.style.marginBottom = "10px";
             card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
-            card.innerHTML = "<strong style='color:#fbbf24;'>" + m.titre + "</strong> <small style='color:#a8a29e;'>(" + m.date + ")</small><pre style='white-space:pre-wrap;font-family:inherit;margin-top:6px;color:#e7e5e4;'>" + m.contenu + "</pre>";
+            const sujetTxt = m.sujet || m.titre || "Rapport";
+            card.innerHTML = "<strong style='color:#fbbf24;'>" + sujetTxt + "</strong> <small style='color:#a8a29e;'>(" + (m.date || "") + ")</small><pre style='white-space:pre-wrap;font-family:inherit;margin-top:6px;color:#e7e5e4;'>" + (m.contenu || "") + "</pre>";
             card.onclick = function() { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; };
             pRap.appendChild(card);
         });
@@ -1776,32 +1801,56 @@ function renderCourrier() {
             const card = document.createElement("div");
             card.className = "logistics-summary";
             card.style.marginBottom = "10px";
-card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
-let extraHtml = "";
-if (m.troc) {
-extraHtml += "Proposition : Vous recevez " + m.troc.giveQty + " " + nomsRessourcesMarche[m.troc.giveRes] + " contre " + m.troc.wantQty + " " + nomsRessourcesMarche[m.troc.wantRes] + " (" + m.troc.statut + ")";
-}
-if (m.inviteBande) {
-extraHtml += "Invitation Bande : " + m.inviteBande.nom + " [" + m.inviteBande.tag + "] (" + m.inviteBande.statut + ")";
-}
-card.innerHTML = "De : " + m.fromPseudo + " — " + m.titre + " (" + m.date + ")" + m.contenu + "" + extraHtml;
-if (m.troc && m.troc.statut === "en_attente") {
-const btnAcc = document.createElement("button");
-btnAcc.textContent = "✅ Accepter l'échange";
-btnAcc.style.marginTop = "6px";
-btnAcc.onclick = function() { accepterTrocMessage(m.id); };
-card.appendChild(btnAcc);
-}
-if (m.inviteBande && m.inviteBande.statut === "en_attente") {
-const btnInv = document.createElement("button");
-btnInv.textContent = "🛡️ Rejoindre la Bande";
-btnInv.style.marginTop = "6px";
-btnInv.onclick = function() { accepterInvitationBandeMessage(m.id); };
-card.appendChild(btnInv);
-}
-pJou.appendChild(card);
-});
-}
+            card.style.borderColor = m.lu ? "#44403c" : "#f59e0b";
+            const expTxt = m.expediteur || m.fromPseudo || "Survivant";
+            const sujetTxt = m.sujet || m.titre || "Message";
+            let extraHtml = "";
+            if (m.troc) {
+                extraHtml += "<div style='margin-top:6px;color:#86efac;'>Proposition : Vous recevez " + m.troc.giveQty + " " + nomsRessourcesMarche[m.troc.giveRes] + " contre " + m.troc.wantQty + " " + nomsRessourcesMarche[m.troc.wantRes] + " (" + m.troc.statut + ")</div>";
+            }
+            if (m.inviteBande) {
+                extraHtml += "<div style='margin-top:6px;color:#93c5fd;'>Invitation Bande : " + m.inviteBande.nom + " [" + m.inviteBande.tag + "] (" + m.inviteBande.statut + ")</div>";
+            }
+            card.innerHTML = "<strong style='color:#fbbf24;'>De : " + expTxt + " — " + sujetTxt + "</strong> <small style='color:#a8a29e;'>(" + (m.date || "") + ")</small><p style='margin:6px 0;color:#e7e5e4;white-space:pre-wrap;'>" + (m.contenu || "") + "</p>" + extraHtml;
+            card.onclick = function() { if (!m.lu) { m.lu = true; saveCurrentPlayerState(); updateUI(); card.style.borderColor = "#44403c"; } };
+
+            if (m.troc && m.troc.statut === "en_attente") {
+                const btnAcc = document.createElement("button");
+                btnAcc.textContent = "✅ Accepter l'échange";
+                btnAcc.style.marginTop = "6px";
+                btnAcc.onclick = function(e) { e.stopPropagation(); accepterTrocMessage(m.id); };
+                card.appendChild(btnAcc);
+            }
+            if (m.inviteBande && m.inviteBande.statut === "en_attente") {
+                const btnInv = document.createElement("button");
+                btnInv.textContent = "🛡️ Rejoindre la Bande";
+                btnInv.style.marginTop = "6px";
+                btnInv.onclick = function(e) { e.stopPropagation(); accepterInvitationBandeMessage(m.id); };
+                card.appendChild(btnInv);
+            }
+            if (m.sousType === "alliance_bande" && m.statutAction === "en_attente" && typeof repondreDemandeAllianceBande === "function") {
+                const rowAl = document.createElement("div");
+                rowAl.style.cssText = "display:flex;gap:8px;margin-top:6px;";
+                const bOk = document.createElement("button"); bOk.textContent = "🤝 Signer l'Alliance";
+                bOk.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, true); };
+                const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
+                bNo.onclick = function(e) { e.stopPropagation(); repondreDemandeAllianceBande(m.id, false); };
+                rowAl.appendChild(bOk); rowAl.appendChild(bNo);
+                card.appendChild(rowAl);
+            }
+            if (m.sousType === "paix_bande" && m.statutAction === "en_attente" && typeof repondreDemandePaixBande === "function") {
+                const rowPx = document.createElement("div");
+                rowPx.style.cssText = "display:flex;gap:8px;margin-top:6px;";
+                const bOk = document.createElement("button"); bOk.textContent = "🕊️ Accepter la Paix";
+                bOk.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, true); };
+                const bNo = document.createElement("button"); bNo.textContent = "❌ Refuser"; bNo.style.background = "#7f1d1d";
+                bNo.onclick = function(e) { e.stopPropagation(); repondreDemandePaixBande(m.id, false); };
+                rowPx.appendChild(bOk); rowPx.appendChild(bNo);
+                card.appendChild(rowPx);
+            }
+            pJou.appendChild(card);
+        });
+    }
 }
 // =========================================================
 // ARMÉE & DÉFENSES

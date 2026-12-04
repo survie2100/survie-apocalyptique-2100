@@ -15,8 +15,27 @@ function getValeurCombatUnite(id) {
     return 1;
 }
 
+function getZoneCombatActive() {
+    if (typeof getActiveQuartierContext === "function") {
+        const ctx = getActiveQuartierContext();
+        if (ctx) return ctx;
+    }
+    return {
+        estPrincipal: true,
+        id: "main",
+        pays: gameState.joueur.pays,
+        ville: gameState.joueur.ville,
+        quartier: gameState.joueur.quartier,
+        ressources: gameState.ressources,
+        unitesSol: gameState.unitesSol,
+        vehicules: gameState.vehicules,
+        defenses: gameState.defenses
+    };
+}
+
 function ouvrirCombatModal(target) {
     currentTarget = target;
+    const ctx = getZoneCombatActive();
     document.getElementById("combat-modal-target").textContent = "Cible : " + target.nom + " (" + target.pays + " - " + target.ville + " #" + target.quartier + ")";
     document.getElementById("combat-report-box").classList.add("hidden");
     document.getElementById("combat-report-box").textContent = "";
@@ -24,7 +43,7 @@ function ouvrirCombatModal(target) {
     const selDiv = document.getElementById("raid-units-selector");
     selDiv.innerHTML = "";
 
-    gameState.unitesSol.forEach(function(u) {
+    (ctx.unitesSol || []).forEach(function(u) {
         if (u.id === "espion") return;
         const row = document.createElement("div"); row.className = "raid-unit-row";
         const lbl = document.createElement("label"); lbl.textContent = u.nom + " (Dispo : " + u.quantite + ")";
@@ -35,7 +54,7 @@ function ouvrirCombatModal(target) {
         selDiv.appendChild(row);
     });
 
-    gameState.vehicules.forEach(function(v) {
+    (ctx.vehicules || []).forEach(function(v) {
         const row = document.createElement("div"); row.className = "raid-unit-row";
         const lbl = document.createElement("label"); lbl.textContent = v.nom + " (Dispo : " + v.quantite + ")";
         const inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.max = String(v.quantite); inp.value = "0";
@@ -45,11 +64,11 @@ function ouvrirCombatModal(target) {
         selDiv.appendChild(row);
     });
 
-    const esp = gameState.unitesSol.find(function(u) { return u.id === "espion"; });
+    const esp = (ctx.unitesSol || []).find(function(u) { return u.id === "espion"; });
     const tourNiv = getBatMilLevel("tour_observation");
     document.getElementById("spy-info-text").textContent = "Espionnes disponibles : " + (esp ? esp.quantite : 0) + " | Tour d'observation Niv. " + tourNiv + " (+" + (tourNiv * 10) + "% réussite, " + (1 + Math.floor(tourNiv / 2)) + " espionnage(s) simultané(s)).";
 
-    const mis = gameState.defenses.find(function(d) { return d.id === "missile"; });
+    const mis = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
     document.getElementById("missile-info-text").textContent = "Missiles en silo : " + (mis ? mis.quantite : 0) + ". Chaque missile ennemi a 50% de chance d'être intercepté individuellement par un missile adverse.";
 
     switchCombatTab("raid");
@@ -72,17 +91,17 @@ function switchCombatTab(tab) {
 }
 
 function getFacteurDistance(target) {
-    const ctx = (typeof getActiveQuartierContext === "function") ? getActiveQuartierContext() : null;
-    const orig = ctx || gameState.joueur;
+    const orig = getZoneCombatActive();
     if (!orig || !target) return 1.0;
     if (target.pays !== orig.pays) return 3.0;
     if (target.ville !== orig.ville) return 1.8;
-    const diffQuartier = Math.max(1, Math.abs((target.quartier || 1) - (orig.quartier || 1)));
+    const diffQuartier = Math.max(1, Math.abs((Number(target.quartier) || 1) - (Number(orig.quartier) || 1)));
     return 1.0 + (diffQuartier * 0.03);
 }
 
 function recalculerLogistiqueRaid() {
     if (!currentTarget) return null;
+    const ctx = getZoneCombatActive();
     let totalInf = 0;
     let vitInfMin = 9999;
     let capTransport = 0;
@@ -94,7 +113,7 @@ function recalculerLogistiqueRaid() {
     const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
     const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
 
-    gameState.unitesSol.forEach(function(u) {
+    (ctx.unitesSol || []).forEach(function(u) {
         if (u.id === "espion") return;
         const inp = document.getElementById("raid-inp-" + u.id);
         const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
@@ -106,7 +125,7 @@ function recalculerLogistiqueRaid() {
         }
     });
 
-    gameState.vehicules.forEach(function(v) {
+    (ctx.vehicules || []).forEach(function(v) {
         const inp = document.getElementById("raid-inp-" + v.id);
         const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
         if (q > 0) {
@@ -152,7 +171,8 @@ function recalculerLogistiqueRaid() {
 
 function recalculerLogistiqueSpy() {
     if (!currentTarget) return null;
-    const esp = gameState.unitesSol.find(function(u) { return u.id === "espion"; });
+    const ctx = getZoneCombatActive();
+    const esp = (ctx.unitesSol || []).find(function(u) { return u.id === "espion"; });
     const qty = 1;
     const speedPct = parseInt(document.getElementById("spy-speed-pct").value, 10) || 100;
     const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
@@ -169,9 +189,10 @@ function recalculerLogistiqueSpy() {
 
 function executerEspionnage() {
     if (!currentTarget) return;
+    const ctx = getZoneCombatActive();
     const logi = recalculerLogistiqueSpy();
-    const esp = gameState.unitesSol.find(function(u) { return u.id === "espion"; });
-    if (!esp || esp.quantite < 1) { alert("Vous n'avez aucune Espionne disponible !"); return; }
+    const esp = (ctx.unitesSol || []).find(function(u) { return u.id === "espion"; });
+    if (!esp || esp.quantite < 1) { alert("Vous n'avez aucune Espionne disponible sur ce quartier !"); return; }
 
     const tourNiv = getBatMilLevel("tour_observation");
     const maxSpySimultanes = 1 + Math.floor(tourNiv / 2);
@@ -181,20 +202,19 @@ function executerEspionnage() {
         return;
     }
 
-    if (gameState.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
-    if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
-
-    gameState.ressources.carburant -= logi.fuelReq;
-    esp.quantite -= 1;
-
-    const now = Date.now();
-    const trajet = {
-        id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
-        type: "espionnage",
-        labelMission: "Espionnage (1 Espionne)",
-        phase: "Aller",
-        origine: gameState.joueur.ville + " #" + gameState.joueur.quartier,
-        destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
+if (ctx.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
+if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
+ctx.ressources.carburant -= logi.fuelReq;
+esp.quantite -= 1;
+const now = Date.now();
+const trajet = {
+id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+type: "espionnage",
+labelMission: "Espionnage (1 Espionne)",
+phase: "Aller",
+origineZoneId: ctx.id,
+origine: ctx.ville + " #" + ctx.quartier,
+destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
 cible: JSON.parse(JSON.stringify(currentTarget)),
 speedPct: logi.speedPct,
 fuel: logi.fuelReq,
@@ -227,13 +247,14 @@ alert("Espionne envoyée en infiltration ! Suivez le trajet sur la Vue d'ensembl
 }
 function executerRaid() {
 if (!currentTarget) return;
+const ctx = getZoneCombatActive();
 const logi = recalculerLogistiqueRaid();
 if (!logi || (logi.totalInf === 0 && logi.nbVehicules === 0)) { alert("Sélectionnez au moins une unité ou un véhicule !"); return; }
-if (gameState.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
+if (ctx.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
 if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
-gameState.ressources.carburant -= logi.fuelReq;
+ctx.ressources.carburant -= logi.fuelReq;
 const unitesEnvoyees = [];
-gameState.unitesSol.forEach(function(u) {
+(ctx.unitesSol || []).forEach(function(u) {
 if (u.id === "espion") return;
 const inp = document.getElementById("raid-inp-" + u.id);
 const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
@@ -242,7 +263,7 @@ u.quantite -= q;
 unitesEnvoyees.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q });
 }
 });
-gameState.vehicules.forEach(function(v) {
+(ctx.vehicules || []).forEach(function(v) {
 const inp = document.getElementById("raid-inp-" + v.id);
 const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
 if (q > 0) {
@@ -256,7 +277,8 @@ id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
 type: "attaque",
 labelMission: "Attaque / Pillage",
 phase: "Aller",
-origine: gameState.joueur.ville + " #" + gameState.joueur.quartier,
+origineZoneId: ctx.id,
+origine: ctx.ville + " #" + ctx.quartier,
 destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
 cible: JSON.parse(JSON.stringify(currentTarget)),
 speedPct: logi.speedPct,
@@ -330,18 +352,24 @@ if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, t
 });
 } else {
 const accounts = getAllAccounts();
-if (accounts[cible.email] && accounts[cible.email].gameState) {
-joueurCibleState = accounts[cible.email].gameState;
-resCible = joueurCibleState.ressources;
-const bMur = (joueurCibleState.batimentsMilitaires || []).find(function(b) { return b.id === "muraille"; });
+const cibleMail = (cible.email || "").trim().toLowerCase();
+if (accounts[cibleMail] && accounts[cibleMail].gameState) {
+joueurCibleState = accounts[cibleMail].gameState;
+let zoneDef = joueurCibleState;
+if (Number(cible.quartier) !== Number(joueurCibleState.joueur.quartier) && Array.isArray(joueurCibleState.colonies)) {
+const colDef = joueurCibleState.colonies.find(function(c) { return c.pays === cible.pays && c.ville === cible.ville && Number(c.quartier) === Number(cible.quartier); });
+if (colDef) zoneDef = colDef;
+}
+resCible = zoneDef.ressources;
+const bMur = (zoneDef.batimentsMilitaires || []).find(function(b) { return b.id === "muraille"; });
 murailleNiv = bMur ? bMur.niveau : 0;
-(joueurCibleState.unitesSol || []).forEach(function(u) {
+(zoneDef.unitesSol || []).forEach(function(u) {
 if (u.quantite > 0 && u.id !== "espion") defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, qtyInitiale: u.quantite, atk: u.attaque, def: u.defence, vit: u.vitesse, cadence: u.cadence, refObj: u });
 });
-(joueurCibleState.vehicules || []).forEach(function(v) {
+(zoneDef.vehicules || []).forEach(function(v) {
 if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, qtyInitiale: v.quantite, atk: v.attaque, def: v.defence, vit: v.vitesse, cadence: v.cadence, refObj: v });
 });
-(joueurCibleState.defenses || []).forEach(function(d) {
+(zoneDef.defenses || []).forEach(function(d) {
 if (d.id === "radar" && d.quantite > 0) aRadar = true;
 if (d.id === "missile") return;
 if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, qtyInitiale: d.quantite, atk: d.attaque, def: d.defence, vit: d.vitesse, cadence: d.cadence, refObj: d });
@@ -458,7 +486,6 @@ resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route r
 } else {
 resultatFinalTexte = "🤝 MATCH NUL (Limite des 20 tours atteinte) : Il reste des troupes des deux côtés (Attaquant : " + atkRestants + " | Défenseur : " + defRestants + "). Vos survivants entament le trajet du retour sans butin.";
 }
-// Calcul des Points PvP Attaque & Défense (uniquement contre de vrais joueurs)
 let ptsGagnesAttaquant = 0;
 let ptsGagnesDefenseur = 0;
 if (!cible.estBot && joueurCibleState) {
@@ -481,6 +508,7 @@ journalCombat.push(resultatFinalTexte);
 const texteRapportComplet = journalCombat.join("\n");
 ajouterRapportCourrier("Rapport de combat : " + cible.nom, texteRapportComplet);
 if (!cible.estBot && joueurCibleState) {
+const cibleMail = (cible.email || "").trim().toLowerCase();
 const rapportDefObj = {
 id: "rep_def_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
 categorie: "rapport",
@@ -503,11 +531,11 @@ ptsDefenceGagnes: ptsGagnesDefenseur
 if (!Array.isArray(joueurCibleState.courrier)) joueurCibleState.courrier = [];
 joueurCibleState.courrier.unshift(rapportDefObj);
 if (typeof cloudPosterCourrierDirect === "function") {
-cloudPosterCourrierDirect(cible.email, rapportDefObj);
+cloudPosterCourrierDirect(cibleMail, rapportDefObj);
 }
 const accounts = getAllAccounts();
-if (accounts[cible.email]) {
-accounts[cible.email].gameState = joueurCibleState;
+if (accounts[cibleMail]) {
+accounts[cibleMail].gameState = joueurCibleState;
 saveAllAccounts(accounts);
 }
 if (gameState.bande && joueurCibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
@@ -547,18 +575,24 @@ lignesDefenses.push("- " + (ref ? ref.nom : dId) + " : " + q);
 });
 } else {
 const accounts = getAllAccounts();
-if (accounts[cible.email] && accounts[cible.email].gameState) {
-const st = accounts[cible.email].gameState;
-resCible = st.ressources;
-const bTour = (st.batimentsMilitaires || []).find(function(b) { return b.id === "tour_observation"; });
+const cibleMail = (cible.email || "").trim().toLowerCase();
+if (accounts[cibleMail] && accounts[cibleMail].gameState) {
+const st = accounts[cibleMail].gameState;
+let zoneDef = st;
+if (Number(cible.quartier) !== Number(st.joueur.quartier) && Array.isArray(st.colonies)) {
+const colDef = st.colonies.find(function(c) { return c.pays === cible.pays && c.ville === cible.ville && Number(c.quartier) === Number(cible.quartier); });
+if (colDef) zoneDef = colDef;
+}
+resCible = zoneDef.ressources;
+const bTour = (zoneDef.batimentsMilitaires || []).find(function(b) { return b.id === "tour_observation"; });
 tourDef = bTour ? bTour.niveau : 0;
-(st.unitesSol || []).forEach(function(u) {
+(zoneDef.unitesSol || []).forEach(function(u) {
 if (u.quantite > 0) lignesArmee.push("- " + u.nom + " : " + u.quantite);
 });
-(st.vehicules || []).forEach(function(v) {
+(zoneDef.vehicules || []).forEach(function(v) {
 if (v.quantite > 0) lignesArmee.push("- " + v.nom + " : " + v.quantite);
 });
-(st.defenses || []).forEach(function(d) {
+(zoneDef.defenses || []).forEach(function(d) {
 if (d.quantite > 0) lignesDefenses.push("- " + d.nom + " : " + d.quantite);
 });
 }
@@ -595,9 +629,10 @@ ajouterRapportCourrier("Espionnage raté (Fuite) : " + cible.nom, msg);
 function executerTirMissiles() {
 if (!currentTarget) return;
 if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
-const misAtk = gameState.defenses.find(function(d) { return d.id === "missile"; });
+const ctx = getZoneCombatActive();
+const misAtk = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
 const nbTires = Math.max(1, parseInt(document.getElementById("missile-count-input").value, 10) || 1);
-if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo !"); return; }
+if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo sur ce quartier !"); return; }
 misAtk.quantite -= nbTires;
 let interceptes = 0;
 let touches = 0;
@@ -606,7 +641,6 @@ let ptsAttaqueMissiles = 0;
 let ptsDefenceMissiles = 0;
 const pertesDefensesMissile = {};
 if (currentTarget.estBot) {
-// Aucun point PvP contre les IA
 const botDefs = currentTarget.botData.defenses;
 for (let m = 1; m <= nbTires; m++) {
 if ((botDefs.missile || 0) > 0) {
@@ -633,8 +667,14 @@ degatsRestants -= 120;
 });
 }
 } else {
+const cibleMail = (currentTarget.email || "").trim().toLowerCase();
 const cibleState = currentTarget.state;
-const misDef = (cibleState.defenses || []).find(function(d) { return d.id === "missile"; });
+let zoneDef = cibleState;
+if (Number(currentTarget.quartier) !== Number(cibleState.joueur.quartier) && Array.isArray(cibleState.colonies)) {
+const colDef = cibleState.colonies.find(function(c) { return c.pays === currentTarget.pays && c.ville === currentTarget.ville && Number(c.quartier) === Number(currentTarget.quartier); });
+if (colDef) zoneDef = colDef;
+}
+const misDef = (zoneDef.defenses || []).find(function(d) { return d.id === "missile"; });
 for (let m = 1; m <= nbTires; m++) {
 if (misDef && misDef.quantite > 0) {
 misDef.quantite -= 1;
@@ -655,7 +695,7 @@ logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT !");
 }
 if (touches > 0) {
 let degatsRestants = touches * 500;
-(cibleState.defenses || []).forEach(function(dObj) {
+(zoneDef.defenses || []).forEach(function(dObj) {
 if (dObj.id === "missile") return;
 while (dObj.quantite > 0 && degatsRestants >= dObj.defence) {
 dObj.quantite -= 1;
@@ -686,8 +726,7 @@ impactData: {
 pays: currentTarget.pays,
 ville: currentTarget.ville,
 quartier: currentTarget.quartier,
-pertesUnites:
-{},
+pertesUnites: {},
 pertesDefenses: pertesDefensesMissile,
 butinPille: null,
 ptsDefenceGagnes: ptsDefenceMissiles
@@ -696,11 +735,11 @@ ptsDefenceGagnes: ptsDefenceMissiles
 if (!Array.isArray(cibleState.courrier)) cibleState.courrier = [];
 cibleState.courrier.unshift(rapportDefMissile);
 if (typeof cloudPosterCourrierDirect === "function") {
-cloudPosterCourrierDirect(currentTarget.email, rapportDefMissile);
+cloudPosterCourrierDirect(cibleMail, rapportDefMissile);
 }
 const accounts = getAllAccounts();
-if (accounts[currentTarget.email]) {
-accounts[currentTarget.email].gameState = cibleState;
+if (accounts[cibleMail]) {
+accounts[cibleMail].gameState = cibleState;
 saveAllAccounts(accounts);
 }
 if (gameState.bande && cibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
