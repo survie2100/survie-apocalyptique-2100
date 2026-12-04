@@ -614,11 +614,11 @@ fp.recherche = null;
 modifie = true;
 }
 if (modifie) {
-saveCurrentPlayerState();
-renderTout();
-} else {
-renderFilesProductionUI();
-}
+        saveCurrentPlayerState();
+        renderTout();
+    } else {
+        renderFilesProductionUI();
+    }
 }
 
 function annulerChantierBatiment(idx) {
