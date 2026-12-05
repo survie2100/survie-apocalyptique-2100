@@ -1154,14 +1154,25 @@ descBox.appendChild(ta);
 descBox.appendChild(mk("p", "white-space:pre-wrap;", maBande.description));
 }
 root.appendChild(descBox);
+const vusAffichage = {};
+const membresUniques = (maBande.membres || []).filter(function(m) {
+    const em = (m.email || "").trim().toLowerCase();
+    const ps = (m.pseudo || "").trim().toLowerCase();
+    if (!em || em.indexOf("public_") === 0 || em === "casualgamerbelge@gmail.com") return false;
+    if (vusAffichage["e:" + em] || (ps && vusAffichage["p:" + ps])) return false;
+    vusAffichage["e:" + em] = true;
+    if (ps) vusAffichage["p:" + ps] = true;
+    return true;
+});
+
 const memBox = mk("div", "margin-top:14px;"); memBox.className = "logistics-summary";
-memBox.appendChild(mk("h3", "color:#fbbf24;", "Membres de la Bande (" + (maBande.membres || []).length + ")"));
+memBox.appendChild(mk("h3", "color:#fbbf24;", "Membres de la Bande (" + membresUniques.length + ")"));
 const memTable = mk("table", ""); memTable.className = "galaxy-table";
 const mHead = mk("thead", ""); const mTrH = mk("tr", "");
 ["Survivant", "Rang", "Action"].forEach(function(h) { mTrH.appendChild(mk("th", "", h)); });
 mHead.appendChild(mTrH); memTable.appendChild(mHead);
 const mBody = mk("tbody", "");
-(maBande.membres || []).forEach(function(m) {
+membresUniques.forEach(function(m) {
 const tr = mk("tr", "");
 const tdPseudo = mk("td", ""); tdPseudo.appendChild(mk("strong", "", m.pseudo));
 const tdRang = mk("td", "");
