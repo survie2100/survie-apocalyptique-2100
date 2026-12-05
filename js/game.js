@@ -260,6 +260,22 @@ function updateMap() {
                 btnMsg.onclick = function() { ouvrirMessageDirectJoueur(occJ.email, occJ.pseudo); };
                 tdAct.appendChild(btnAtk);
                 tdAct.appendChild(btnMsg);
+                                const estDejaAmi = Array.isArray(gameState.amis) && gameState.amis.indexOf(occJ.email) !== -1;
+                const demandeEnvoyee = Array.isArray(gameState.demandesAmisEnvoyees) && gameState.demandesAmisEnvoyees.indexOf(occJ.email) !== -1;
+                const btnAmi = document.createElement("button");
+                if (estDejaAmi) {
+                    btnAmi.textContent = "✅ Ami";
+                    btnAmi.disabled = true;
+                    btnAmi.style.opacity = "0.75";
+                } else if (demandeEnvoyee) {
+                    btnAmi.textContent = "⏳ Demande envoyée";
+                    btnAmi.disabled = true;
+                    btnAmi.style.opacity = "0.75";
+                } else {
+                    btnAmi.textContent = "🤝 Demander en ami";
+                    btnAmi.onclick = function() { envoyerDemandeAmiJoueur(occJ.email, occJ.pseudo); };
+                }
+                tdAct.appendChild(btnAmi);
             }
         } else if (occBot) {
             tdEtat.textContent = "Camp Pillard";
@@ -2002,6 +2018,71 @@ saveCurrentPlayerState();
 renderCourrier();
 updateUI();
 }
+function envoyerDemandeAmiJoueur(cibleEmail, ciblePseudo) {
+    const mailClean = (cibleEmail || "").trim().toLowerCase();
+    const monMail = (currentAccountEmail || "").trim().toLowerCase();
+    if (!mailClean || mailClean === monMail) return;
+    if (!Array.isArray(gameState.amis)) gameState.amis = new Array();
+    if (!Array.isArray(gameState.demandesAmisEnvoyees)) gameState.demandesAmisEnvoyees = new Array();
+    if (gameState.amis.indexOf(mailClean) !== -1) { alert("Vous êtes déjà amis !"); return; }
+    if (gameState.demandesAmisEnvoyees.indexOf(mailClean) !== -1) { alert("Demande d'ami déjà envoyée !"); return; }
+
+    gameState.demandesAmisEnvoyees.push(mailClean);
+    saveCurrentPlayerState();
+
+    if (typeof cloudPosterCourrierDirect === "function") {
+        cloudPosterCourrierDirect(mailClean, {
+            id: "ami_req_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+            categorie: "joueur",
+            sousType: "demande_ami",
+            statutAction: "en_attente",
+            expediteur: gameState.joueur.pseudo,
+            expediteurEmail: monMail,
+            sujet: "🤝 Demande d'ami de " + gameState.joueur.pseudo,
+            contenu: gameState.joueur.pseudo + " souhaite vous ajouter à sa liste d'amis.",
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false
+        });
+    }
+
+    updateMap();
+    alert("🤝 Demande d'ami envoyée à " + (ciblePseudo || mailClean) + " !");
+}
+
+function accepterDemandeAmiMessage(mailId) {
+    const mail = (gameState.courrier || new Array()).find(function(m) { return String(m.id) === String(mailId); });
+    if (!mail || mail.statutAction !== "en_attente") return;
+    const expMail = (mail.expediteurEmail || mail.fromEmail || "").trim().toLowerCase();
+    const monMail = (currentAccountEmail || "").trim().toLowerCase();
+    if (!expMail) return;
+
+    if (!Array.isArray(gameState.amis)) gameState.amis = new Array();
+    if (gameState.amis.indexOf(expMail) === -1) gameState.amis.push(expMail);
+    gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || new Array()).filter(function(e) { return e !== expMail; });
+    mail.statutAction = "accepte";
+    mail.lu = true;
+
+    if (typeof cloudPosterCourrierDirect === "function") {
+        cloudPosterCourrierDirect(expMail, {
+            id: "ami_ok_" + Date.now(),
+            categorie: "joueur",
+            sousType: "ami_accepte",
+            amiEmail: monMail,
+            expediteur: gameState.joueur.pseudo,
+            sujet: "✅ " + gameState.joueur.pseudo + " a accepté votre demande d'ami",
+            contenu: "Vous êtes désormais amis avec " + gameState.joueur.pseudo + " !",
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false
+        });
+    }
+
+    saveCurrentPlayerState();
+    remplirDestinatairesCourrier();
+    renderCourrier();
+    updateMap();
+    updateUI();
+    alert("✅ Vous êtes maintenant amis avec " + (mail.expediteur || expMail) + " !");
+}
 function renderCourrier() {
     const pRap = document.getElementById("mpanel-rapports");
     const pJou = document.getElementById("mpanel-joueurs");
@@ -2113,6 +2194,12 @@ function renderCourrier() {
                 btnInv.textContent = "🛡️ Rejoindre la Bande";
                 btnInv.onclick = function(e) { e.stopPropagation(); accepterInvitationBandeMessage(m.id); };
                 actionsRow.appendChild(btnInv);
+            }
+                        if (m.sousType === "demande_ami" && m.statutAction === "en_attente") {
+                const btnAmiAcc = document.createElement("button");
+                btnAmiAcc.textContent = "🤝 Accepter la demande d'ami";
+                btnAmiAcc.onclick = function(e) { e.stopPropagation(); accepterDemandeAmiMessage(m.id); };
+                actionsRow.appendChild(btnAmiAcc);
             }
             if (m.sousType === "alliance_bande" && m.statutAction === "en_attente" && typeof repondreDemandeAllianceBande === "function") {
                 const bOk = document.createElement("button"); bOk.textContent = "🤝 Signer l'Alliance";

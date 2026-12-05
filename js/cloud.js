@@ -371,6 +371,12 @@ return;
                                     return;
                                 }
                             }
+                                                        if (mDist.sousType === "ami_accepte" && mDist.amiEmail) {
+                                if (!Array.isArray(gameState.amis)) gameState.amis = new Array();
+                                const aNorm = mDist.amiEmail.trim().toLowerCase();
+                                if (gameState.amis.indexOf(aNorm) === -1) gameState.amis.push(aNorm);
+                                gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || new Array()).filter(function(e) { return e !== aNorm; });
+                            }
 if (mDist.sousType === "impact_combat") appliquerImpactCombatSubi(mDist);
 if (mDist.sousType === "admin_gift" && mDist.giftData && gameState && gameState.ressources) {
 const rk = mDist.giftData.resKey;
