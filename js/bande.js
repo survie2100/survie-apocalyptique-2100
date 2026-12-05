@@ -108,6 +108,7 @@ function getMaBandeObj() {
         }
     }
     return maBande;
+  }
 }
 
 function getPermissionsMembreDansBande(bandeObj, email) {
