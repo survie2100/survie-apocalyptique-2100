@@ -2062,7 +2062,7 @@ function accepterDemandeAmiMessage(mailId) {
     mail.statutAction = "accepte";
     mail.lu = true;
 
-    if (typeof cloudPosterCourrierDirect === "function") {
+           if (typeof cloudPosterCourrierDirect === "function") {
         cloudPosterCourrierDirect(expMail, {
             id: "ami_ok_" + Date.now(),
             categorie: "joueur",
@@ -2082,6 +2082,16 @@ function accepterDemandeAmiMessage(mailId) {
     updateMap();
     updateUI();
     alert("✅ Vous êtes maintenant amis avec " + (mail.expediteur || expMail) + " !");
+}
+
+function refuserDemandeAmiMessage(mailId) {
+    const mail = (gameState.courrier || new Array()).find(function(m) { return String(m.id) === String(mailId); });
+    if (!mail) return;
+    mail.statutAction = "refuse";
+    mail.lu = true;
+    saveCurrentPlayerState();
+    renderCourrier();
+    updateUI();
 }
 function renderCourrier() {
     const pRap = document.getElementById("mpanel-rapports");
@@ -2195,11 +2205,18 @@ function renderCourrier() {
                 btnInv.onclick = function(e) { e.stopPropagation(); accepterInvitationBandeMessage(m.id); };
                 actionsRow.appendChild(btnInv);
             }
-                        if (m.sousType === "demande_ami" && m.statutAction === "en_attente") {
+                                    if (m.sousType === "demande_ami" && (!m.statutAction || m.statutAction === "en_attente")) {
                 const btnAmiAcc = document.createElement("button");
-                btnAmiAcc.textContent = "🤝 Accepter la demande d'ami";
+                btnAmiAcc.textContent = "✅ Accepter l'ami";
                 btnAmiAcc.onclick = function(e) { e.stopPropagation(); accepterDemandeAmiMessage(m.id); };
+
+                const btnAmiRef = document.createElement("button");
+                btnAmiRef.textContent = "❌ Refuser";
+                btnAmiRef.style.background = "#7f1d1d";
+                btnAmiRef.onclick = function(e) { e.stopPropagation(); refuserDemandeAmiMessage(m.id); };
+
                 actionsRow.appendChild(btnAmiAcc);
+                actionsRow.appendChild(btnAmiRef);
             }
             if (m.sousType === "alliance_bande" && m.statutAction === "en_attente" && typeof repondreDemandeAllianceBande === "function") {
                 const bOk = document.createElement("button"); bOk.textContent = "🤝 Signer l'Alliance";
