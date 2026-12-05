@@ -110,9 +110,11 @@ function getMaBandeObj() {
     return maBande;
 }
 
-function getPermissionsMembreDansBande(bandeObj, email) {
+ffunction getPermissionsMembreDansBande(bandeObj, email) {
     if (!bandeObj || !email) return null;
-    if (bandeObj.chefEmail === email) {
+    const mailNorm = email.trim().toLowerCase();
+    const chefNorm = (bandeObj.chefEmail || "").trim().toLowerCase();
+    if (chefNorm === mailNorm) {
         return {
             estChef: true,
             rangNom: "Chef",
@@ -126,7 +128,9 @@ function getPermissionsMembreDansBande(bandeObj, email) {
             tchat: true
         };
     }
-    const membre = (bandeObj.membres || []).find(function(m) { return m.email === email; });
+    const membre = (bandeObj.membres || []).find(function(m) {
+        return (m.email || "").trim().toLowerCase() === mailNorm;
+    });
     if (!membre) {
         return {
             estChef: false,
@@ -141,12 +145,14 @@ function getPermissionsMembreDansBande(bandeObj, email) {
             tchat: true
         };
     }
-    const rang = (bandeObj.rangs || []).find(function(r) { return r.id === membre.rangId; }) || { nom: "Membre", perms: {} };
-    return Object.assign({ estChef: false, rangNom: rang.nom }, rang.perms || {});
+    const rang = (bandeObj.rangs || []).find(function(r) { return r.id === membre.rangId; }) || { nom: "Membre", perms: { tchat: true } };
+    const permsObj = Object.assign({ tchat: true }, rang.perms || {});
+    return Object.assign({ estChef: false, rangNom: rang.nom }, permsObj);
 }
 
 function getMesPermissionsBande() {
-    return getPermissionsMembreDansBande(getMaBandeObj(), currentAccountEmail);
+    const mail = (typeof currentAccountEmail !== "undefined" && currentAccountEmail) ? currentAccountEmail : localStorage.getItem("survie2100_active_user");
+    return getPermissionsMembreDansBande(getMaBandeObj(), mail);
 }
 
 function getCoalitionIds(bandeId, bandesOpt) {
@@ -329,123 +335,139 @@ updateUI();
 alert("La Bande « " + nom + " [" + tag + "] » a été fondée !");
 }
 function validerParametresBande() {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms) return;
-const bandes = getAllBandes();
-const cible = bandes[b.id];
-if (!cible) return;
-const taDesc = document.getElementById("bande-edit-desc");
-if (perms.description && taDesc) {
-cible.description = (taDesc.value || "").trim();
-}
-if (perms.gererRangs) {
-(cible.rangs || []).forEach(function(r) {
-if (!r.perms) r.perms = {};
-["inviter", "exclure", "description", "gererRangs", "construire", "guerre", "msgCollectif", "tchat"].forEach(function(pk) {
-const cb = document.getElementById("chk-perm-" + r.id + "-" + pk);
-if (cb) r.perms[pk] = cb.checked;
-});
-});
-const accounts = getAllAccounts();
-(cible.membres || []).forEach(function(m) {
-if (m.email === cible.chefEmail) return;
-            const selR = document.getElementById("sel-rank-member-" + m.email);
+    const b = getMaBandeObj();
+    const perms = getMesPermissionsBande();
+    if (!b || !perms) return;
+    const bandes = getAllBandes();
+    const cible = bandes[b.id];
+    if (!cible) return;
+    const chefNorm = (cible.chefEmail || "").trim().toLowerCase();
+    const monMailNorm = (currentAccountEmail || "").trim().toLowerCase();
+
+    const taDesc = document.getElementById("bande-edit-desc");
+    if (perms.description && taDesc) {
+        cible.description = (taDesc.value || "").trim();
+    }
+    if (perms.gererRangs) {
+        (cible.rangs || []).forEach(function(r) {
+            if (!r.perms) r.perms = {};
+            ["inviter", "exclure", "description", "gererRangs", "construire", "guerre", "msgCollectif", "tchat"].forEach(function(pk) {
+                const cb = document.getElementById("chk-perm-" + r.id + "-" + pk);
+                if (cb) r.perms[pk] = cb.checked;
+            });
+        });
+        const accounts = getAllAccounts();
+        (cible.membres || []).forEach(function(m) {
+            const mNorm = (m.email || "").trim().toLowerCase();
+            if (mNorm === chefNorm) return;
+            const selR = document.getElementById("sel-rank-member-" + mNorm) || document.getElementById("sel-rank-member-" + m.email);
             if (selR) {
                 m.rangId = selR.value;
                 const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
                 m.role = rObj ? rObj.nom : "Membre";
-                if (accounts[m.email] && accounts[m.email].gameState && accounts[m.email].gameState.bande) {
-                    accounts[m.email].gameState.bande.role = m.role;
+                if (accounts[mNorm] && accounts[mNorm].gameState && accounts[mNorm].gameState.bande) {
+                    accounts[mNorm].gameState.bande.role = m.role;
                 }
             }
         });
         saveAllAccounts(accounts);
     }
-saveAllBandes(bandes);
-saveCurrentPlayerState();
-renderBandeSection(true);
-updateUI();
-if (typeof cloudPosterCourrierDirect === "function") {
-(cible.membres || []).forEach(function(m) {
-if (m.email === currentAccountEmail) return;
-const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
-const roleStr = (m.email === cible.chefEmail) ? "Chef" : (rObj ? rObj.nom : "Membre");
-cloudPosterCourrierDirect(m.email, {
-id: "bnd_sync_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
-sousType: "bande_sync",
-bandeObj: cible,
-nouveauRole: roleStr
-});
-});
+    saveAllBandes(bandes);
+    saveCurrentPlayerState();
+    renderBandeSection(true);
+    updateUI();
+    if (typeof cloudPosterCourrierDirect === "function") {
+        (cible.membres || []).forEach(function(m) {
+            const mNorm = (m.email || "").trim().toLowerCase();
+            if (mNorm === monMailNorm) return;
+            const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
+            const roleStr = (mNorm === chefNorm) ? "Chef" : (rObj ? rObj.nom : "Membre");
+            cloudPosterCourrierDirect(mNorm, {
+                id: "bnd_sync_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
+                sousType: "bande_sync",
+                bandeObj: cible,
+                nouveauRole: roleStr
+            });
+        });
+    }
+    alert("✅ Paramètres de la Bande validés et enregistrés !");
 }
-alert("✅ Paramètres de la Bande validés et enregistrés !");
-}
+
 function creerNouveauRangBande() {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.gererRangs) { alert("Permission refusée !"); return; }
-const nom = (document.getElementById("new-rank-name").value || "").trim();
-if (nom.length < 2) { alert("Entrez un nom de rang valide !"); return; }
-const bandes = getAllBandes();
-const rangId = "rng_" + Date.now();
-bandes[b.id].rangs.push({
-id: rangId,
-nom: nom,
-perms: {
-inviter: document.getElementById("perm-inviter").checked,
-exclure: document.getElementById("perm-exclure").checked,
-description: document.getElementById("perm-description").checked,
-gererRangs: document.getElementById("perm-rangs").checked,
-construire: document.getElementById("perm-construire").checked,
-guerre: document.getElementById("perm-guerre").checked,
-msgCollectif: document.getElementById("perm-msg-collectif").checked,
-tchat: document.getElementById("perm-tchat").checked
+    const b = getMaBandeObj();
+    const perms = getMesPermissionsBande();
+    if (!b || !perms || !perms.gererRangs) { alert("Permission refusée !"); return; }
+    const nom = (document.getElementById("new-rank-name").value || "").trim();
+    if (nom.length < 2) { alert("Entrez un nom de rang valide !"); return; }
+    const bandes = getAllBandes();
+    const rangId = "rng_" + Date.now();
+    bandes[b.id].rangs.push({
+        id: rangId,
+        nom: nom,
+        perms: {
+            inviter: document.getElementById("perm-inviter").checked,
+            exclure: document.getElementById("perm-exclure").checked,
+            description: document.getElementById("perm-description").checked,
+            gererRangs: document.getElementById("perm-rangs").checked,
+            construire: document.getElementById("perm-construire").checked,
+            guerre: document.getElementById("perm-guerre").checked,
+            msgCollectif: document.getElementById("perm-msg-collectif").checked,
+            tchat: document.getElementById("perm-tchat").checked
+        }
+    });
+    saveAllBandes(bandes);
+    renderBandeSection(true);
 }
-});
-saveAllBandes(bandes);
-renderBandeSection(true);
-}
+
 function supprimerRangBande(rangId) {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.gererRangs) return;
-if (rangId === "membre") { alert("Le rang de base Membre ne peut pas être supprimé."); return; }
-const bandes = getAllBandes();
-bandes[b.id].rangs = bandes[b.id].rangs.filter(function(r) { return r.id !== rangId; });
-bandes[b.id].membres.forEach(function(m) {
-if (m.rangId === rangId) m.rangId = "membre";
-});
-saveAllBandes(bandes);
-renderBandeSection(true);
+    const b = getMaBandeObj();
+    const perms = getMesPermissionsBande();
+    if (!b || !perms || !perms.gererRangs) return;
+    if (rangId === "membre") { alert("Le rang de base Membre ne peut pas être supprimé."); return; }
+    const bandes = getAllBandes();
+    bandes[b.id].rangs = bandes[b.id].rangs.filter(function(r) { return r.id !== rangId; });
+    bandes[b.id].membres.forEach(function(m) {
+        if (m.rangId === rangId) m.rangId = "membre";
+    });
+    saveAllBandes(bandes);
+    renderBandeSection(true);
 }
+
 function exclureMembreBande(membreEmail) {
-const b = getMaBandeObj();
-const perms = getMesPermissionsBande();
-if (!b || !perms || !perms.exclure || membreEmail === b.chefEmail) return;
-if (!confirm("Exclure ce membre de la Bande ?")) return;
-const bandes = getAllBandes();
-bandes[b.id].membres = bandes[b.id].membres.filter(function(m) { return m.email !== membreEmail; });
-saveAllBandes(bandes);
-const accounts = getAllAccounts();
-if (accounts[membreEmail] && accounts[membreEmail].gameState) {
-accounts[membreEmail].gameState.bande = null;
-saveAllAccounts(accounts);
+    const b = getMaBandeObj();
+    const perms = getMesPermissionsBande();
+    const cibleNorm = (membreEmail || "").trim().toLowerCase();
+    const chefNorm = (b && b.chefEmail ? b.chefEmail : "").trim().toLowerCase();
+    if (!b || !perms || !perms.exclure || cibleNorm === chefNorm) return;
+    if (!confirm("Exclure ce membre de la Bande ?")) return;
+    const bandes = getAllBandes();
+    bandes[b.id].membres = bandes[b.id].membres.filter(function(m) {
+        return (m.email || "").trim().toLowerCase() !== cibleNorm;
+    });
+    saveAllBandes(bandes);
+    const accounts = getAllAccounts();
+    if (accounts[cibleNorm] && accounts[cibleNorm].gameState) {
+        accounts[cibleNorm].gameState.bande = null;
+        saveAllAccounts(accounts);
+    }
+    renderBandeSection(true);
 }
-renderBandeSection(true);
-}
+
 function quitterOuDissoudreBande() {
-const b = getMaBandeObj();
-if (!b) return;
-const bandes = getAllBandes();
-const accounts = getAllAccounts();
-if (b.chefEmail === currentAccountEmail) {
-if (!confirm("⚠️ DISSOLUTION : Vous êtes le Chef. Dissoudre définitivement la Bande « " + b.nom + " » pour tous ses membres ?")) return;
-(b.membres || []).forEach(function(m) {
-if (accounts[m.email] && accounts[m.email].gameState) {
-accounts[m.email].gameState.bande = null;
-}
-});
+    const b = getMaBandeObj();
+    if (!b) return;
+    const bandes = getAllBandes();
+    const accounts = getAllAccounts();
+    const monMailNorm = (currentAccountEmail || "").trim().toLowerCase();
+    const chefNorm = (b.chefEmail || "").trim().toLowerCase();
+    if (chefNorm === monMailNorm) {
+        if (!confirm("⚠️ DISSOLUTION : Vous êtes le Chef. Dissoudre définitivement la Bande « " + b.nom + " » pour tous ses membres ?")) return;
+        (b.membres || []).forEach(function(m) {
+            const mNorm = (m.email || "").trim().toLowerCase();
+            if (accounts[mNorm] && accounts[mNorm].gameState) {
+                accounts[mNorm].gameState.bande = null;
+            }
+        });
 Object.keys(bandes).forEach(function(otherId) {
 if (Array.isArray(bandes[otherId].alliances)) {
 bandes[otherId].alliances = bandes[otherId].alliances.filter(function(x) { return x !== b.id; });
