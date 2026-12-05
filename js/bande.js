@@ -22,17 +22,20 @@ function getMaBandeObj() {
     if (!gameState.bande || !gameState.bande.id) return null;
     const bandes = getAllBandes();
     let maBande = bandes[gameState.bande.id] || null;
+    const monMail = (currentAccountEmail || "").trim().toLowerCase();
 
     if (!maBande && typeof getAllAccounts === "function") {
         const allAcc = getAllAccounts();
-        let chefEm = currentAccountEmail;
+        let chefEm = monMail;
         const membresInit = [];
         Object.keys(allAcc).forEach(function(em) {
+            if (em.indexOf("public_") === 0) return;
+            const emNorm = em.trim().toLowerCase();
             const st = allAcc[em] && allAcc[em].gameState;
             if (st && st.bande && st.bande.id === gameState.bande.id) {
                 const isChef = (st.bande.role === "Chef");
-                if (isChef) chefEm = em;
-                membresInit.push({ email: em, pseudo: st.joueur.pseudo, rangId: isChef ? "chef" : "membre" });
+                if (isChef) chefEm = emNorm;
+                membresInit.push({ email: emNorm, pseudo: st.joueur.pseudo, rangId: isChef ? "chef" : "membre" });
             }
         });
         if (membresInit.length > 0) {
@@ -57,20 +60,49 @@ function getMaBandeObj() {
         }
     }
 
-    if (maBande && typeof getAllAccounts === "function") {
-        const allAcc = getAllAccounts();
-        let syncMembres = false;
-        Object.keys(allAcc).forEach(function(em) {
-            const st = allAcc[em] && allAcc[em].gameState;
-            if (st && st.bande && st.bande.id === maBande.id) {
-                const dejaPresent = (maBande.membres || []).some(function(m) { return m.email === em; });
-                if (!dejaPresent) {
-                    maBande.membres.push({ email: em, pseudo: st.joueur.pseudo, rangId: "membre" });
-                    syncMembres = true;
-                }
-            }
+    if (maBande && Array.isArray(maBande.membres)) {
+        const avantLen = maBande.membres.length;
+        const chefMail = (maBande.chefEmail || "").trim().toLowerCase();
+        const tries = maBande.membres.slice().sort(function(a, b) {
+            const aChef = (a.email || "").trim().toLowerCase() === chefMail || a.rangId === "chef" || a.role === "Chef";
+            const bChef = (b.email || "").trim().toLowerCase() === chefMail || b.rangId === "chef" || b.role === "Chef";
+            return aChef === bChef ? 0 : (aChef ? -1 : 1);
         });
-        if (syncMembres) {
+        const vusMail = {};
+        const vusPseudo = {};
+        maBande.membres = tries.filter(function(m) {
+            const em = (m.email || "").trim().toLowerCase();
+            const ps = (m.pseudo || "").trim().toLowerCase();
+            if (!em || em.indexOf("public_") === 0 || em === "casualgamerbelge@gmail.com") return false;
+            if (vusMail[em] || (ps && vusPseudo[ps])) return false;
+            vusMail[em] = true;
+            if (ps) vusPseudo[ps] = true;
+            m.email = em;
+            return true;
+        });
+
+        // Vérifier que le joueur actif est bien dans la liste avec son vrai pseudo
+        if (monMail && !vusMail[monMail]) {
+            const isChef = (chefMail === monMail);
+            maBande.membres.push({
+                email: monMail,
+                pseudo: gameState.joueur.pseudo,
+                rangId: isChef ? "chef" : "membre"
+            });
+        }
+
+        // Synchroniser le nom du rang personnalisé dans gameState.bande.role
+        const moiMembre = maBande.membres.find(function(m) { return m.email === monMail; });
+        if (moiMembre) {
+            if (moiMembre.pseudo !== gameState.joueur.pseudo) moiMembre.pseudo = gameState.joueur.pseudo;
+            const rObj = (maBande.rangs || []).find(function(r) { return r.id === moiMembre.rangId; });
+            const nomRangReel = (monMail === chefMail) ? "Chef" : (rObj ? rObj.nom : (moiMembre.role || "Membre"));
+            if (gameState.bande.role !== nomRangReel) {
+                gameState.bande.role = nomRangReel;
+            }
+        }
+
+        if (maBande.membres.length !== avantLen) {
             bandes[maBande.id] = maBande;
             saveAllBandes(bandes);
         }
@@ -318,17 +350,18 @@ if (cb) r.perms[pk] = cb.checked;
 const accounts = getAllAccounts();
 (cible.membres || []).forEach(function(m) {
 if (m.email === cible.chefEmail) return;
-const selR = document.getElementById("sel-rank-member-" + m.email);
-if (selR) {
-m.rangId = selR.value;
-if (accounts[m.email] && accounts[m.email].gameState && accounts[m.email].gameState.bande) {
-const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
-accounts[m.email].gameState.bande.role = rObj ? rObj.nom : "Membre";
-}
-}
-});
-saveAllAccounts(accounts);
-}
+            const selR = document.getElementById("sel-rank-member-" + m.email);
+            if (selR) {
+                m.rangId = selR.value;
+                const rObj = (cible.rangs || []).find(function(r) { return r.id === m.rangId; });
+                m.role = rObj ? rObj.nom : "Membre";
+                if (accounts[m.email] && accounts[m.email].gameState && accounts[m.email].gameState.bande) {
+                    accounts[m.email].gameState.bande.role = m.role;
+                }
+            }
+        });
+        saveAllAccounts(accounts);
+    }
 saveAllBandes(bandes);
 saveCurrentPlayerState();
 renderBandeSection(true);
