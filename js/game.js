@@ -168,9 +168,17 @@ function updateMap() {
 
     const pays = selPays.value;
     const ville = selVille.value;
+    const cleVille = "carte_" + pays + "_" + ville;
+    const nowMs = Date.now();
+    window._lastVilleFetch = window._lastVilleFetch || new Object();
+    if (!window._lastVilleFetch[cleVille] || (nowMs - window._lastVilleFetch[cleVille]) > 8000) {
+        window._lastVilleFetch[cleVille] = nowMs;
+        if (typeof chargerOccupantsVilleCloud === "function") {
+            chargerOccupantsVilleCloud(pays, ville);
+        }
+    }
     const pillards = getPillardsPourVille(pays, ville);
     const monMail = (currentAccountEmail || "").trim().toLowerCase();
-    const cleVille = "carte_" + pays + "_" + ville;
     const mapCloudVille = (typeof cloudCarteVilleCache !== "undefined" && cloudCarteVilleCache[cleVille]) ? cloudCarteVilleCache[cleVille] : new Object();
 
     const occupantsJoueurs = new Object();
