@@ -497,12 +497,38 @@ cloudPushRow("boite_" + monEmail, monAcc.gameState.courrier);
 }
 }
 } catch (e) {}
-} else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
-try {
-delete cloudDernierPush[k];
-cloudPushRow(k, JSON.parse(v)).then(function() { setTimeout(cloudPullAll, 300); });
-} catch (e) {}
-}
+    } else if (k === "survie2100_bandes") {
+        try {
+            const localBandes = JSON.parse(v);
+            fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq.survie2100_bandes&select=valeur", {
+                headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+            }).then(function(r) { return r.ok ? r.json() : new Array(); }).then(function(rows) {
+                const firstRow = rows.at(0);
+                const distBandes = (firstRow && firstRow.valeur) ? firstRow.valeur : new Object();
+                const merged = Object.assign(new Object(), distBandes, localBandes);
+                Object.keys(merged).forEach(function(bId) {
+                    if (distBandes[bId] && localBandes[bId]) {
+                        const tchatMix = (distBandes[bId].tchat || new Array()).concat(localBandes[bId].tchat || new Array());
+                        const seen = new Object();
+                        merged[bId].tchat = tchatMix.filter(function(msg) {
+                            const key = msg.id || ((msg.heure || "") + "|" + (msg.auteur || "") + "|" + (msg.texte || ""));
+                            if (seen[key]) return false;
+                            seen[key] = true;
+                            return true;
+                        }).slice(-50);
+                    }
+                });
+                origLocalSetItem("survie2100_bandes", JSON.stringify(merged));
+                delete cloudDernierPush["survie2100_bandes"];
+                cloudPushRow("survie2100_bandes", merged).then(function() { setTimeout(cloudPullAll, 300); });
+            }).catch(function() {});
+        } catch (e) {}
+    } else if (k === "survie2100_alliance_chats") {
+        try {
+            delete cloudDernierPush[k];
+            cloudPushRow(k, JSON.parse(v)).then(function() { setTimeout(cloudPullAll, 300); });
+        } catch (e) {}
+    }
 };
 cloudPullAll();
 initSupabaseRealtime();
