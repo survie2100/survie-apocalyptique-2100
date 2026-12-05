@@ -392,17 +392,44 @@ aChange = true;
 const now = Date.now();
 cloudAttaquesEntrantes = (Array.isArray(row.valeur) ? row.valeur : new Array()).filter(function(a) { return a && a.impactTimestamp > now; });
 renderIncomingAttacksBanner();
-} else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
-const localValStr = localStorage.getItem(row.cle);
-const localVal = localValStr ? JSON.parse(localValStr) : new Object();
-const distVal = row.valeur || new Object();
-const fusion = Object.assign(new Object(), localVal, distVal);
-const fusionStr = JSON.stringify(fusion);
-if (fusionStr !== localValStr) {
-origLocalSetItem(row.cle, fusionStr);
-aChange = true;
-}
-}
+            } else if (row.cle === "survie2100_bandes" || row.cle === "survie2100_alliance_chats") {
+                const localValStr = localStorage.getItem(row.cle);
+                const localVal = localValStr ? JSON.parse(localValStr) : new Object();
+                const distVal = row.valeur || new Object();
+                const fusion = Object.assign(new Object(), localVal, distVal);
+
+                if (row.cle === "survie2100_bandes") {
+                    Object.keys(fusion).forEach(function(bId) {
+                        const locB = localVal[bId];
+                        const distB = distVal[bId];
+                        if (locB && distB) {
+                            const tchatMix = (distB.tchat || new Array()).concat(locB.tchat || new Array());
+                            const seenMsg = new Object();
+                            fusion[bId].tchat = tchatMix.filter(function(msg) {
+                                const k = msg.id || ((msg.heure || "") + "|" + (msg.auteur || "") + "|" + (msg.texte || ""));
+                                if (seenMsg[k]) return false;
+                                seenMsg[k] = true;
+                                return true;
+                            }).slice(-50);
+                        }
+                        if (Array.isArray(fusion[bId].membres)) {
+                            const seenMem = new Object();
+                            fusion[bId].membres = fusion[bId].membres.filter(function(m) {
+                                const em = (m.email || "").trim().toLowerCase();
+                                if (!em || seenMem[em]) return false;
+                                seenMem[em] = true;
+                                return true;
+                            });
+                        }
+                    });
+                }
+
+                const fusionStr = JSON.stringify(fusion);
+                if (fusionStr !== localValStr) {
+                    origLocalSetItem(row.cle, fusionStr);
+                    aChange = true;
+                }
+            }
 });
 const newAccountsStr = JSON.stringify(accountsObj);
 if (newAccountsStr !== localAccountsStr) {
