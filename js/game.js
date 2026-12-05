@@ -592,7 +592,9 @@ function getCoutEauBatiment(bat) {
         baseEau = 1500;
     } else if (id.indexOf("raffinerie") !== -1 || id.indexOf("petrole") !== -1 || id.indexOf("eolien") !== -1 || id.indexOf("solaire") !== -1 || id === "bunker" || id.indexOf("silo") !== -1 || id.indexOf("missile") !== -1) {
         baseEau = 300;
-    } else if (id === "qg" || id === "grue" || id.indexOf("fonderie") !== -1 || id.indexOf("detecteur") !== -1 || id === "hangars" || id === "muraille") {
+    } else if (id === "qg") {
+        baseEau = 50;
+    } else if (id === "grue" || id.indexOf("fonderie") !== -1 || id.indexOf("detecteur") !== -1 || id === "hangars" || id === "muraille") {
         baseEau = 120;
     }
     const mult = bat.multCout || 1.6;
