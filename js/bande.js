@@ -334,7 +334,7 @@ renderBandeSection(true);
 updateUI();
 alert("La Bande « " + nom + " [" + tag + "] » a été fondée !");
 }
-function validerParametresBande() {
+async function validerParametresBande() {
     const b = getMaBandeObj();
     const perms = getMesPermissionsBande();
     if (!b || !perms) return;
@@ -372,7 +372,13 @@ function validerParametresBande() {
         });
         saveAllAccounts(accounts);
     }
-    saveAllBandes(bandes);
+        saveAllBandes(bandes);
+    if (typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
+        try {
+            delete cloudDernierPush["survie2100_bandes"];
+            await cloudPushRow("survie2100_bandes", bandes);
+        } catch (e) {}
+    }
     saveCurrentPlayerState();
     renderBandeSection(true);
     updateUI();

@@ -314,14 +314,16 @@ const mid = String(mDist.id);
 if (idsLocaux.indexOf(mid) === -1 && supprimesIds.indexOf(mid) === -1 && !cloudMessagesTraites[mid]) {
 cloudMessagesTraites[mid] = true;
 if (mDist.sousType === "bande_sync" && mDist.bandeObj) {
-if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
-const bAll = (typeof getAllBandes === "function") ? getAllBandes() : new Object();
-bAll[mDist.bandeObj.id] = mDist.bandeObj;
-origLocalSetItem("survie2100_bandes", JSON.stringify(bAll));
-if (gameState.bande && gameState.bande.id === mDist.bandeObj.id && mDist.nouveauRole) gameState.bande.role = mDist.nouveauRole;
-if (typeof renderBandeSection === "function") renderBandeSection(true);
-aChange = true;
-return;
+    if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
+    const bAll = (typeof getAllBandes === "function") ? getAllBandes() : new Object();
+    bAll[mDist.bandeObj.id] = mDist.bandeObj;
+    origLocalSetItem("survie2100_bandes", JSON.stringify(bAll));
+    if (gameState.bande && gameState.bande.id === mDist.bandeObj.id && mDist.nouveauRole) {
+        gameState.bande.role = mDist.nouveauRole;
+    }
+    if (typeof renderBandeSection === "function") renderBandeSection(true);
+    aChange = true;
+    return;
 }
 if (mDist.sousType === "bande_chat" && mDist.chatMsg) {
 if (gameState.courrierSupprimesIds.indexOf(mid) === -1) gameState.courrierSupprimesIds.push(mid);
