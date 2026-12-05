@@ -348,7 +348,8 @@ const q = botRef.defenses[dId];
 if (dId === "radar" && q > 0) aRadar = true;
 if (dId === "missile") return;
 const ref = gameState.defenses.find(function(x) { return x.id === dId; });
-if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, type: "def", qty: q, qtyInitiale: q, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence });
+const vitReel = vitDefMap[dId] || (ref ? ref.vitesse : 0) || 0;
+if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, type: "def", qty: q, qtyInitiale: q, atk: ref.attaque, def: ref.defence, vit: vitReel, cadence: ref.cadence });
 });
 } else {
 const accounts = getAllAccounts();
@@ -372,7 +373,8 @@ if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.qu
 (zoneDef.defenses || []).forEach(function(d) {
 if (d.id === "radar" && d.quantite > 0) aRadar = true;
 if (d.id === "missile") return;
-if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, qtyInitiale: d.quantite, atk: d.attaque, def: d.defence, vit: d.vitesse, cadence: d.cadence, refObj: d });
+const vitReel = vitDefMap[d.id] || d.vitesse || 0;
+if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, qtyInitiale: d.quantite, atk: d.attaque, def: d.defence, vit: vitReel, cadence: d.cadence, refObj: d });
 });
 }
 }
@@ -409,31 +411,43 @@ const coups = Math.max(1, u.cadence || 1);
 const tagCamp = (act.camp === "atk") ? "[ATK]" : "[DEF]";
 const tagCible = (act.camp === "atk") ? "[DEF]" : "[ATK]";
 for (let c = 0; c < coups; c++) {
-const ciblesActuelles = campAdverse.filter(function(x) { return x.qty > 0; });
-if (ciblesActuelles.length === 0) break;
-const cibleRand = getItem(ciblesActuelles, Math.floor(Math.random() * ciblesActuelles.length));
-let mult = 1.0;
-if (u.id === "soldat" && (cibleRand.id === "fous" || cibleRand.id === "combattant")) mult *= 1.1;
-if (u.id === "artilleur" && cibleRand.type === "veh") mult *= 1.5;
-if (u.id === "buggy" && cibleRand.type === "inf") mult *= 1.3;
-if (u.id === "helicoptere" && cibleRand.type === "inf") mult *= 2.0;
-if (u.id === "canon_aa" && cibleRand.id === "helicoptere") mult *= 1.5;
-if (u.id === "mitrailleuse_toit" && cibleRand.type === "inf") mult *= 1.1;
-if (cibleRand.id === "artilleur" && u.type === "inf") mult *= 1.1;
-if (cibleRand.id === "helicoptere" && u.id === "tank") mult *= 1.5;
-if (cibleRand.id === "bunker_sol" && u.type === "inf") mult *= 0.9;
-const dmg = Math.round((u.atk * u.qty * mult) / coups);
-cibleRand.poolDegats = (cibleRand.poolDegats || 0) + dmg;
-const pertes = Math.min(cibleRand.qty, Math.floor(cibleRand.poolDegats / Math.max(1, cibleRand.def)));
-if (pertes > 0) {
-cibleRand.qty -= pertes;
-cibleRand.poolDegats -= pertes * cibleRand.def;
-}
-journalCombat.push(
-tagCamp + " " + u.qty + "x " + u.nom + " attaque " + tagCible + " " + cibleRand.nom +
-" -> " + dmg + " dégâts" + (mult !== 1.0 ? " (x" + mult.toFixed(1) + ")" : "") +
-(pertes > 0 ? (" | -" + pertes + " détruit(s) (reste " + cibleRand.qty + ")") : "")
-);
+    const ciblesActuelles = campAdverse.filter(function(x) { return x.qty > 0; });
+    if (ciblesActuelles.length === 0) break;
+
+    function getMultiplicateurAvantage(attaquant, ciblePotentielle) {
+        let m = 1.0;
+        if (attaquant.id === "soldat" && (ciblePotentielle.id === "fous" || ciblePotentielle.id === "combattant")) m *= 1.1;
+        if (attaquant.id === "artilleur" && ciblePotentielle.type === "veh") m *= 1.5;
+        if (attaquant.id === "buggy" && ciblePotentielle.type === "inf") m *= 1.3;
+        if (attaquant.id === "helicoptere" && ciblePotentielle.type === "inf") m *= 2.0;
+        if (attaquant.id === "canon_aa" && ciblePotentielle.id === "helicoptere") m *= 1.5;
+        if (attaquant.id === "mitrailleuse_toit" && ciblePotentielle.type === "inf") m *= 1.1;
+        return m;
+    }
+
+    const ciblesPrioritaires = ciblesActuelles.filter(function(cand) {
+        return getMultiplicateurAvantage(u, cand) > 1.0;
+    });
+    const poolCibles = (ciblesPrioritaires.length > 0) ? ciblesPrioritaires : ciblesActuelles;
+    const cibleRand = getItem(poolCibles, Math.floor(Math.random() * poolCibles.length));
+
+    let mult = getMultiplicateurAvantage(u, cibleRand);
+    if (cibleRand.id === "artilleur" && u.type === "inf") mult *= 1.1;
+    if (cibleRand.id === "helicoptere" && u.id === "tank") mult *= 1.5;
+    if (cibleRand.id === "bunker_sol" && u.type === "inf") mult *= 0.9;
+
+    const dmg = Math.round((u.atk * u.qty * mult) / coups);
+    cibleRand.poolDegats = (cibleRand.poolDegats || 0) + dmg;
+    const pertes = Math.min(cibleRand.qty, Math.floor(cibleRand.poolDegats / Math.max(1, cibleRand.def)));
+    if (pertes > 0) {
+        cibleRand.qty -= pertes;
+        cibleRand.poolDegats -= pertes * cibleRand.def;
+    }
+    journalCombat.push(
+        tagCamp + " " + u.qty + "x " + u.nom + " attaque " + tagCible + " " + cibleRand.nom +
+        " -> " + dmg + " dégâts" + (mult !== 1.0 ? " (x" + mult.toFixed(1) + (ciblesPrioritaires.length > 0 ? " 🎯 Cible prioritaire" : "") + ")" : "") +
+        (pertes > 0 ? (" | -" + pertes + " détruit(s) (reste " + cibleRand.qty + ")") : "")
+    );
 }
 });
 }

@@ -1173,14 +1173,14 @@ window.addEventListener("beforeunload", function() {
         gameState.lastTickTimestamp = Date.now();
         saveCurrentPlayerState();
     }
-    document.addEventListener("visibilitychange", function() {
+});
+
+document.addEventListener("visibilitychange", function() {
     if (document.visibilityState === "visible" && currentAccountEmail && gameState) {
         rattraperTempsHorsLigne();
         saveCurrentPlayerState();
         updateUI();
     }
-});
-
 });
 
 
@@ -1441,7 +1441,15 @@ img.onerror = function() { this.onerror = null; this.style.display = "none"; };
 if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
 const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
 const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = bat.effetTexte;
+let texteEffetAffiche = bat.effetTexte;
+if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
+    const nomsRes = { prod_nourriture: "Nourriture", prod_eau: "Eau", prod_metaux: "Métaux", prod_metauxRares: "Métaux rares", prod_carburant: "Carburant" };
+    const nomR = nomsRes[bat.typeEffet] || "Ressource";
+    const prodAct = bat.niveau > 0 ? Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau)) : 0;
+    const prodSuiv = Math.round(bat.valeurEffet * (bat.niveau + 1) * Math.pow(1.1, bat.niveau + 1));
+    texteEffetAffiche = (bat.niveau > 0 ? ("Actuel : +" + prodAct + " " + nomR + "/h | ") : "") + "Niv. " + (bat.niveau + 1) + " : +" + prodSuiv + " " + nomR + "/h (progressif)";
+}
+const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = texteEffetAffiche;
 topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
         img.style.cursor = "pointer";
         img.title = "Cliquez pour voir la fiche détaillée et les 10 prochains niveaux";
@@ -2316,10 +2324,17 @@ title.textContent = item.nom + " (Dispo : " + (item.quantite || 0) + ")";
 const statsLine = document.createElement("p");
 statsLine.className = "card-effect";
 const valDef = (item.defence !== undefined) ? item.defence : (item.defense || 0);
-statsLine.textContent = "ATQ: " + (item.attaque || 0) + " | DEF: " + valDef + " | Durée/u: " + formatDureeSecondes(dureeSec);
+const vitDefMap = { canon_aa: 160, mitrailleuse_toit: 95, tour_garde: 70, bunker_sol: 30 };
+const valVit = (type === "defense" && vitDefMap[item.id]) ? vitDefMap[item.id] : (item.vitesse || 0);
+statsLine.textContent = "ATQ: " + (item.attaque || 0) + " | DEF: " + valDef + " | VIT: " + valVit + " | Durée/u: " + formatDureeSecondes(dureeSec);
 topDiv.appendChild(img);
 topDiv.appendChild(title);
 topDiv.appendChild(statsLine);
+img.style.cursor = "pointer";
+img.title = "Cliquez pour voir la fiche technique complète (Vitesse, Cadence, Fret, etc.)";
+img.onclick = function() { ouvrirFicheDetailMilitaire(type, index); };
+title.style.cursor = "pointer";
+title.onclick = function() { ouvrirFicheDetailMilitaire(type, index); };
 const bottomDiv = document.createElement("div");
 const couts = [];
 if (item.coutNourriture > 0) couts.push("Nourr: " + item.coutNourriture);
@@ -2832,7 +2847,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
                             "<th style='padding:8px;'>Durée</th>" +
                         "</tr>" +
                     "</thead>" +
-                    "<tbody>" + lignesTableau + "</tbody>" +
+                                        "<tbody>" + lignesTableau + "</tbody>" +
                 "</table>" +
             "</div>" +
         "</div>";
@@ -2841,4 +2856,108 @@ function ouvrirFicheDetailBatiment(categorie, index) {
 function fermerFicheDetailBatiment() {
     const modal = document.getElementById("batiment-detail-modal");
     if (modal) modal.style.display = "none";
+}
+
+// =========================================================
+// FICHE TECHNIQUE DÉTAILLÉE D'UNE UNITÉ / VÉHICULE / DÉFENSE
+// =========================================================
+function ouvrirFicheDetailMilitaire(type, index) {
+    const ctx = getActiveQuartierContext();
+    if (!ctx) return;
+    const liste = type === "sol" ? ctx.unitesSol : (type === "vehicule" ? ctx.vehicules : ctx.defenses);
+    const item = liste[index];
+    if (!item) return;
+
+    let modal = document.getElementById("batiment-detail-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "batiment-detail-modal";
+        document.body.appendChild(modal);
+    }
+
+    const valDef = (item.defence !== undefined) ? item.defence : (item.defense || 0);
+    const vitDefMap = { canon_aa: 160, mitrailleuse_toit: 95, tour_garde: 70, bunker_sol: 30 };
+    const valVit = (type === "defense" && vitDefMap[item.id]) ? vitDefMap[item.id] : (item.vitesse || 0);
+    const dureeSec = getDureeUnitaireSec(type, item, item);
+    const pre = verifierPrerequis(item.id);
+
+    const bonusAtkPct = type === "sol" ? (getRechLevel("rech_tir") * 10) : (type === "vehicule" ? (getRechLevel("rech_munitions") * 10) : 0);
+    const bonusDefPct = type === "sol" ? (getRechLevel("rech_muscu") * 10) : (type === "vehicule" ? (getRechLevel("rech_blindage") * 10) : 0);
+    const bonusVitPct = type === "sol" ? (getRechLevel("rech_athletisme") * 20) : (type === "vehicule" ? (getRechLevel("rech_salle_mun") * 20) : 0);
+
+    const atkEff = Math.round((item.attaque || 0) * (1 + bonusAtkPct / 100));
+    const defEff = Math.round(valDef * (1 + bonusDefPct / 100));
+    const vitEff = Math.round(valVit * (1 + bonusVitPct / 100));
+
+    let coutsList = [];
+    if (item.coutNourriture > 0) coutsList.push("Nourriture : <strong>" + item.coutNourriture.toLocaleString("fr-FR") + "</strong>");
+    if (item.coutMetaux > 0) coutsList.push("Métaux : <strong>" + item.coutMetaux.toLocaleString("fr-FR") + "</strong>");
+    if (item.coutMetauxRares > 0) coutsList.push("Métaux rares : <strong>" + item.coutMetauxRares.toLocaleString("fr-FR") + "</strong>");
+    if (item.coutCarburant > 0) coutsList.push("Carburant : <strong>" + item.coutCarburant.toLocaleString("fr-FR") + "</strong>");
+
+    let extraStatsHtml = "";
+    if (type !== "defense") {
+        extraStatsHtml +=
+            "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Vitesse (Trajet & Initiative)</td><td style='padding:6px 8px;color:#38bdf8;font-weight:bold;'>" + valVit + (bonusVitPct > 0 ? (" -> " + vitEff + " (+" + bonusVitPct + "%)") : "") + "</td></tr>" +
+            "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Capacité de pillage (Fret)</td><td style='padding:6px 8px;color:#fbbf24;font-weight:bold;'>" + (item.fret || 0).toLocaleString("fr-FR") + " ressources</td></tr>";
+    } else {
+        extraStatsHtml +=
+            "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Vitesse de réaction (Initiative tour)</td><td style='padding:6px 8px;color:#38bdf8;font-weight:bold;'>" + valVit + "</td></tr>";
+    }
+    if (type === "vehicule") {
+        extraStatsHtml +=
+            "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Transport d'infanterie</td><td style='padding:6px 8px;color:#4ade80;font-weight:bold;'>" + (item.transportCap || 0) + " places</td></tr>" +
+            "<tr><td style='padding:6px 8px;color:#a8a29e;'>Consommation carburant (base)</td><td style='padding:6px 8px;color:#f87171;font-weight:bold;'>" + (item.consoCarburant || 0) + " / trajet</td></tr>";
+    }
+
+    let boutonProdHtml = "";
+    if (!pre.ok) {
+        boutonProdHtml = "<button type='button' disabled style='padding:10px 16px;background:#44403c;color:#a8a29e;border:1px solid #57534e;border-radius:6px;cursor:not-allowed;'>Requiert : " + pre.manquants.join(", ") + "</button>";
+    } else {
+        boutonProdHtml =
+            "<div style='display:flex;gap:8px;align-items:center;'>" +
+                "<input type='number' id='modal-mil-qty' min='1' value='1' style='width:80px;padding:9px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                "<button type='button' onclick='lancerProductionMilitaire(\"" + type + "\", " + index + ", parseInt(document.getElementById(\"modal-mil-qty\").value, 10) || 1); fermerFicheDetailBatiment();' style='padding:10px 18px;background:#d97706;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>⚔️ Produire</button>" +
+            "</div>";
+    }
+
+    modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.onclick = function(e) { if (e.target === modal) fermerFicheDetailBatiment(); };
+
+    modal.innerHTML =
+        "<div style='width:100%;max-width:780px;max-height:92vh;overflow-y:auto;background:#1c1917;border:2px solid #f59e0b;border-radius:12px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.95);color:#e7e5e4;'>" +
+            "<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #44403c;padding-bottom:12px;margin-bottom:18px;'>" +
+                "<h2 style='color:#f59e0b;margin:0;font-size:1.35rem;'>" + item.nom + " <span style='color:#a8a29e;font-size:1rem;'>(En garnison : " + (item.quantite || 0) + ")</span></h2>" +
+                "<button type='button' onclick='fermerFicheDetailBatiment()' style='background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:bold;'>✕</button>" +
+            "</div>" +
+
+            "<div style='display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start;'>" +
+                "<div style='background:#292524;border:1px solid #57534e;border-radius:10px;padding:10px;text-align:center;'>" +
+                    "<img src='" + item.image + "' alt='" + item.nom + "' style='width:205px;height:205px;object-fit:cover;border-radius:8px;display:block;margin:0 auto;' onerror='this.style.display=\"none\"'>" +
+                    "<div style='margin-top:8px;font-size:0.85rem;color:#fbbf24;font-weight:bold;'>Emprise militaire : " + (item.capMilitaire || 1) + " place(s)</div>" +
+                "</div>" +
+
+                "<div style='display:flex;flex-direction:column;gap:12px;'>" +
+                    "<p style='font-style:italic;color:#d6d3d1;background:#292524;padding:10px 12px;border-left:3px solid #f59e0b;border-radius:4px;margin:0;'>« " + item.blague + " »</p>" +
+                    "<div style='color:#4ade80;font-weight:bold;font-size:0.92rem;'>Spécialité : " + (item.effetTexte || "Combat standard") + "</div>" +
+
+                    "<table style='width:100%;border-collapse:collapse;background:#292524;border:1px solid #44403c;border-radius:8px;font-size:0.9rem;'>" +
+                        "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Puissance d'Attaque</td><td style='padding:6px 8px;color:#f87171;font-weight:bold;'>" + (item.attaque || 0) + (bonusAtkPct > 0 ? (" -> " + atkEff + " (+" + bonusAtkPct + "%)") : "") + "</td></tr>" +
+                        "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Points de Défense</td><td style='padding:6px 8px;color:#4ade80;font-weight:bold;'>" + valDef + (bonusDefPct > 0 ? (" -> " + defEff + " (+" + bonusDefPct + "%)") : "") + "</td></tr>" +
+                        "<tr style='border-bottom:1px solid #44403c;'><td style='padding:6px 8px;color:#a8a29e;'>Cadence de tir</td><td style='padding:6px 8px;color:#e7e5e4;font-weight:bold;'>" + (item.cadence || 1) + " tir(s) / tour</td></tr>" +
+                        extraStatsHtml +
+                    "</table>" +
+
+                    "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:10px 12px;font-size:0.9rem;'>" +
+                        "<strong>Coût unitaire :</strong> " + (coutsList.length > 0 ? coutsList.join(" | ") : "Gratuit") + "<br>" +
+                        "<strong>Temps de production :</strong> " + formatDureeSecondes(dureeSec) +
+                    "</div>" +
+
+                    "<div style='display:flex;gap:10px;flex-wrap:wrap;align-items:center;'>" +
+                        boutonProdHtml +
+                        "<button type='button' onclick='fermerFicheDetailBatiment()' style='padding:10px 16px;background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;cursor:pointer;'>Fermer</button>" +
+                    "</div>" +
+                "</div>" +
+            "</div>" +
+        "</div>";
 }
