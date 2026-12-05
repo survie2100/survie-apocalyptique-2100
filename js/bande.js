@@ -102,7 +102,7 @@ function getMaBandeObj() {
             }
         }
 
-        if (maBande.membres.length !== avantLen) {
+                        if (maBande.membres.length !== avantLen) {
             bandes[maBande.id] = maBande;
             saveAllBandes(bandes);
         }
@@ -110,7 +110,7 @@ function getMaBandeObj() {
     return maBande;
 }
 
-ffunction getPermissionsMembreDansBande(bandeObj, email) {
+function getPermissionsMembreDansBande(bandeObj, email) {
     if (!bandeObj || !email) return null;
     const mailNorm = email.trim().toLowerCase();
     const chefNorm = (bandeObj.chefEmail || "").trim().toLowerCase();
