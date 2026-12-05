@@ -505,7 +505,7 @@ cloudPushRow("boite_" + monEmail, monAcc.gameState.courrier);
             }).then(function(r) { return r.ok ? r.json() : new Array(); }).then(function(rows) {
                 const firstRow = rows.at(0);
                 const distBandes = (firstRow && firstRow.valeur) ? firstRow.valeur : new Object();
-                const merged = Object.assign(new Object(), distBandes, localBandes);
+                                const merged = Object.assign(new Object(), localBandes, distBandes);
                 Object.keys(merged).forEach(function(bId) {
                     if (distBandes[bId] && localBandes[bId]) {
                         const tchatMix = (distBandes[bId].tchat || new Array()).concat(localBandes[bId].tchat || new Array());
