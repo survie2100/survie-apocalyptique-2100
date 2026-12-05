@@ -583,6 +583,25 @@ const enFile = (ctx.filesProduction && Array.isArray(ctx.filesProduction.batimen
 : 0;
 return baseNiv + enFile;
 }
+function getCoutEauBatiment(bat) {
+    if (!bat) return 0;
+    if (bat.typeEffet === "prod_eau") return 0;
+    const id = (bat.id || "").toLowerCase();
+    let baseEau = 40;
+    if (id.indexOf("nucleaire") !== -1) {
+        baseEau = 1500;
+    } else if (id.indexOf("raffinerie") !== -1 || id.indexOf("petrole") !== -1 || id.indexOf("eolien") !== -1 || id.indexOf("solaire") !== -1 || id === "bunker" || id.indexOf("silo") !== -1 || id.indexOf("missile") !== -1) {
+        baseEau = 300;
+    } else if (id === "qg" || id === "grue" || id.indexOf("fonderie") !== -1 || id.indexOf("detecteur") !== -1 || id === "hangars" || id === "muraille") {
+        baseEau = 120;
+    }
+    const mult = bat.multCout || 1.6;
+    let cout = baseEau;
+    for (let i = 0; i < (bat.niveau || 0); i++) {
+        cout = Math.floor(cout * mult);
+    }
+    return cout;
+}
 function getDureeBatimentSec(bat, categorie) {
 const base = Math.max(5, Math.round((bat.coutMetaux + (bat.coutMetauxRares || 0) * 2) / 12));
 const qgLvl = getBatCivilLevel("qg");
@@ -692,6 +711,7 @@ if (!fp || !fp.batiments[idx]) return;
 const item = fp.batiments[idx];
 ctx.ressources.metaux += item.coutMetaux;
 ctx.ressources.metauxRares += item.coutMetauxRares;
+if (item.coutEau > 0) ctx.ressources.eau += item.coutEau;
 fp.batiments.splice(idx, 1);
 if (idx === 0 && fp.batiments.length > 0) {
 const now = Date.now();
@@ -1400,6 +1420,8 @@ const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
 const verrouille = !pre.ok || bloqueParQG;
 const dureeSec = getDureeBatimentSec(bat, categorie);
 const listeCouts = ["Métaux: " + bat.coutMetaux];
+const coutEau = getCoutEauBatiment(bat);
+if (coutEau > 0) listeCouts.push("Eau: " + coutEau);
 if (bat.coutMetauxRares > 0) listeCouts.push("Métaux rares: " + bat.coutMetauxRares);
 if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
 if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
@@ -1475,19 +1497,22 @@ if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); retu
 if (bat.id !== "qg" && nivPlanifie >= stats.qgLvl) { alert("Améliorez d'abord votre QG !"); return; }
 if (ctx.ressources.metaux < bat.coutMetaux) { alert("Pas assez de Métaux !"); return; }
 if (ctx.ressources.metauxRares < bat.coutMetauxRares) { alert("Pas assez de Métaux rares !"); return; }
+const coutEau = getCoutEauBatiment(bat);
+if (ctx.ressources.eau < coutEau) { alert("Pas assez d'Eau (" + coutEau + " requise) !"); return; }
 if (stats.terrainUsed + bat.coutTerrain > stats.terrainMax) { alert("Plus assez de terrain !"); return; }
 if (stats.energieUsed + bat.coutEnergie > stats.energieMax) { alert("Pas assez d'énergie !"); return; }
 if (stats.civilsUsed + bat.coutCivils > stats.civilsMax) { alert("Pas assez de réfugiés !"); return; }
 ctx.ressources.metaux -= bat.coutMetaux;
 ctx.ressources.metauxRares -= bat.coutMetauxRares;
+ctx.ressources.eau -= coutEau;
 const now = Date.now();
 const dureeSec = getDureeBatimentSec(bat, categorie);
 const estPremier = fp.batiments.length === 0;
 fp.batiments.push({
-categorie: categorie, id: bat.id, nom: bat.nom, cibleNiv: nivPlanifie + 1,
-coutMetaux: bat.coutMetaux, coutMetauxRares: bat.coutMetauxRares,
-coutTerrain: bat.coutTerrain || 0, coutEnergie: bat.coutEnergie || 0, coutCivils: bat.coutCivils || 0,
-dureeSec: dureeSec, debutTimestamp: estPremier ? now : 0, finTimestamp: estPremier ? (now + dureeSec * 1000) : 0
+    categorie: categorie, id: bat.id, nom: bat.nom, cibleNiv: nivPlanifie + 1,
+    coutMetaux: bat.coutMetaux, coutMetauxRares: bat.coutMetauxRares, coutEau: coutEau,
+    coutTerrain: bat.coutTerrain || 0, coutEnergie: bat.coutEnergie || 0, coutCivils: bat.coutCivils || 0,
+    dureeSec: dureeSec, debutTimestamp: estPremier ? now : 0, finTimestamp: estPremier ? (now + dureeSec * 1000) : 0
 });
 saveCurrentPlayerState();
 renderTout();
@@ -2709,10 +2734,11 @@ function ouvrirFicheDetailBatiment(categorie, index) {
     const filePleine = fp.batiments.length >= getMaxFileBatiments();
     const dureeActuelle = getDureeBatimentSec(bat, categorie);
 
-    // Génération des 10 prochains niveaux
+        // Génération des 10 prochains niveaux
     const mult = bat.multCout || 1.6;
     let simMetaux = bat.coutMetaux;
     let simRares = bat.coutMetauxRares || 0;
+    let simEau = getCoutEauBatiment(bat);
     let lignesTableau = "";
 
     for (let step = 1; step <= 10; step++) {
@@ -2728,6 +2754,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
             "<td style='padding:7px 8px;color:#4ade80;'>" + rentabiliteTxt + "</td>" +
             "<td style='padding:7px 8px;'>" + simMetaux.toLocaleString("fr-FR") + "</td>" +
             "<td style='padding:7px 8px;'>" + (simRares > 0 ? simRares.toLocaleString("fr-FR") : "—") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (simEau > 0 ? simEau.toLocaleString("fr-FR") : "—") + "</td>" +
             "<td style='padding:7px 8px;'>" + (bat.coutTerrain > 0 ? bat.coutTerrain : "—") + "</td>" +
             "<td style='padding:7px 8px;'>" + (bat.coutEnergie > 0 ? bat.coutEnergie : "—") + "</td>" +
             "<td style='padding:7px 8px;'>" + (bat.coutCivils > 0 ? bat.coutCivils : "—") + "</td>" +
@@ -2736,6 +2763,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
 
         simMetaux = Math.floor(simMetaux * mult);
         if (simRares > 0) simRares = Math.ceil(simRares * (mult - 0.1));
+        if (simEau > 0) simEau = Math.floor(simEau * mult);
     }
 
     let boutonActionHtml = "";
@@ -2794,6 +2822,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
                             "<th style='padding:8px;'>Rendement / Bonus</th>" +
                             "<th style='padding:8px;'>Métaux</th>" +
                             "<th style='padding:8px;'>Métaux rares</th>" +
+                            "<th style='padding:8px;'>Eau</th>" +
                             "<th style='padding:8px;'>Terrain</th>" +
                             "<th style='padding:8px;'>Énergie</th>" +
                             "<th style='padding:8px;'>Civils</th>" +
