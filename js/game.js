@@ -47,17 +47,81 @@ function formatDureeSecondes(sec) {
     return s + "s";
 }
 
-function changeCampZoom(delta) {
-    campZoomLevel = Math.min(2.5, Math.max(0.8, Math.round((campZoomLevel + delta) * 10) / 10));
+let campPanX = 0;
+let campPanY = 0;
+let campIsDragging = false;
+let campDragStartX = 0;
+let campDragStartY = 0;
+
+function appliquerTransformCamp() {
     const stage = document.getElementById("camp-zoom-stage");
     const lbl = document.getElementById("camp-zoom-label");
-    if (stage) stage.style.transform = "scale(" + campZoomLevel + ")";
+    if (!stage) return;
+
+    const parent = stage.parentElement;
+    if (parent) {
+        const maxOffsetX = Math.max(0, (parent.clientWidth * (campZoomLevel - 1)) / 2);
+        const maxOffsetY = Math.max(0, (parent.clientHeight * (campZoomLevel - 1)) / 2);
+        campPanX = Math.min(maxOffsetX, Math.max(-maxOffsetX, campPanX));
+        campPanY = Math.min(maxOffsetY, Math.max(-maxOffsetY, campPanY));
+    }
+
+    stage.style.transformOrigin = "center center";
+    stage.style.transform = "translate(" + campPanX + "px, " + campPanY + "px) scale(" + campZoomLevel + ")";
     if (lbl) lbl.textContent = Math.round(campZoomLevel * 100) + "%";
+}
+
+function changeCampZoom(delta) {
+    campZoomLevel = Math.min(2.8, Math.max(1.0, Math.round((campZoomLevel + delta) * 10) / 10));
+    if (campZoomLevel <= 1.0) {
+        campPanX = 0;
+        campPanY = 0;
+    }
+    appliquerTransformCamp();
 }
 
 function resetCampZoom() {
     campZoomLevel = 1.0;
-    changeCampZoom(0);
+    campPanX = 0;
+    campPanY = 0;
+    appliquerTransformCamp();
+}
+
+function initCampPanAndZoomEvents() {
+    const stage = document.getElementById("camp-zoom-stage");
+    if (!stage || stage.dataset.panZoomInit === "1") return;
+    const viewport = stage.parentElement || stage;
+    stage.dataset.panZoomInit = "1";
+    viewport.style.overflow = "hidden";
+    viewport.style.cursor = "grab";
+
+    viewport.addEventListener("wheel", function(e) {
+        e.preventDefault();
+        const step = (e.deltaY < 0) ? 0.15 : -0.15;
+        changeCampZoom(step);
+    }, { passive: false });
+
+    viewport.addEventListener("mousedown", function(e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        campIsDragging = true;
+        campDragStartX = e.clientX - campPanX;
+        campDragStartY = e.clientY - campPanY;
+        viewport.style.cursor = "grabbing";
+    });
+
+    window.addEventListener("mousemove", function(e) {
+        if (!campIsDragging) return;
+        campPanX = e.clientX - campDragStartX;
+        campPanY = e.clientY - campDragStartY;
+        appliquerTransformCamp();
+    });
+
+    window.addEventListener("mouseup", function() {
+        if (!campIsDragging) return;
+        campIsDragging = false;
+        viewport.style.cursor = "grab";
+    });
 }
 
 function initMapSelectors() {
@@ -1075,6 +1139,7 @@ window.addEventListener("beforeunload", function() {
 
 
 function renderCampVisual() {
+    initCampPanAndZoomEvents();
     const ctx = getActiveQuartierContext();
     const campBg = document.getElementById("camp-bg");
     if (campBg) {
