@@ -106,9 +106,8 @@ function getMaBandeObj() {
             bandes[maBande.id] = maBande;
             saveAllBandes(bandes);
         }
-    }
+        }
     return maBande;
-  }
 }
 
 function getPermissionsMembreDansBande(bandeObj, email) {
