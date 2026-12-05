@@ -412,24 +412,40 @@ renderIncomingAttacksBanner();
                                 return true;
                             }).slice(-50);
                         }
-                        if (Array.isArray(fusion[bId].membres)) {
-                            const seenMem = new Object();
-                            fusion[bId].membres = fusion[bId].membres.filter(function(m) {
-                                const em = (m.email || "").trim().toLowerCase();
-                                if (!em || seenMem[em]) return false;
-                                seenMem[em] = true;
-                                return true;
-                            });
-                        }
-                    });
-                }
-
-                const fusionStr = JSON.stringify(fusion);
-                if (fusionStr !== localValStr) {
-                    origLocalSetItem(row.cle, fusionStr);
-                    aChange = true;
+                                    if (Array.isArray(fusion[bId].membres)) {
+                const chefMail = (fusion[bId].chefEmail || "").trim().toLowerCase();
+                const tries = fusion[bId].membres.slice().sort(function(a, b) {
+                    const aChef = (a.email || "").trim().toLowerCase() === chefMail || a.role === "Chef";
+                    const bChef = (b.email || "").trim().toLowerCase() === chefMail || b.role === "Chef";
+                    return aChef === bChef ? 0 : (aChef ? -1 : 1);
+                });
+                const seenMem = new Object();
+                const seenPseudo = new Object();
+                fusion[bId].membres = tries.filter(function(m) {
+                    const em = (m.email || "").trim().toLowerCase();
+                    const ps = (m.pseudo || "").trim().toLowerCase();
+                    if (!em || seenMem[em] || (ps && seenPseudo[ps])) return false;
+                    seenMem[em] = true;
+                    if (ps) seenPseudo[ps] = true;
+                    return true;
+                });
+                if (monEmail && typeof gameState !== "undefined" && gameState && gameState.bande && gameState.bande.id === bId) {
+                    const moiDansBande = fusion[bId].membres.find(function(m) { return (m.email || "").trim().toLowerCase() === monEmail; });
+                    if (moiDansBande && moiDansBande.role && gameState.bande.role !== moiDansBande.role) {
+                        gameState.bande.role = moiDansBande.role;
+                        aChange = true;
+                    }
                 }
             }
+        });
+    }
+
+    const fusionStr = JSON.stringify(fusion);
+    if (fusionStr !== localValStr) {
+        origLocalSetItem(row.cle, fusionStr);
+        aChange = true;
+    }
+}
 });
 const newAccountsStr = JSON.stringify(accountsObj);
 if (newAccountsStr !== localAccountsStr) {
