@@ -1825,7 +1825,8 @@ function recalculerApercuTrocJoueur() {
 function envoyerMessageJoueur() {
     const sel = document.getElementById("mail-to-select");
     const toEmail = (sel.value || "").trim().toLowerCase();
-    const destLabel = (sel.selectedOptions && sel.selectedOptions.at(0)) ? sel.selectedOptions.at(0).textContent.split(" (").at(0).split(" [").at(0) : toEmail;
+        const optSel = (sel.options && sel.selectedIndex >= 0) ? sel.options[sel.selectedIndex] : null;
+    const destLabel = optSel ? optSel.textContent.split(" (")[0].split(" [")[0] : toEmail;
     const type = document.getElementById("mail-type-select").value;
     const sujet = document.getElementById("mail-subject-input").value.trim() || "Transmission radio";
     const corps = document.getElementById("mail-body-input").value.trim();
