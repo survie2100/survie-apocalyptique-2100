@@ -1489,7 +1489,9 @@ if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
 const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
 const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
 let texteEffetAffiche = bat.effetTexte;
-if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
+if (bat.id === "qg") {
+    texteEffetAffiche = "Débloque le Niv. max des bâtiments & +10 terrains/niv";
+} else if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
     const nomsRes = { prod_nourriture: "Nourriture", prod_eau: "Eau", prod_metaux: "Métaux", prod_metauxRares: "Métaux rares", prod_carburant: "Carburant" };
     const nomR = nomsRes[bat.typeEffet] || "Ressource";
     const prodAct = bat.niveau > 0 ? Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau)) : 0;
