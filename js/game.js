@@ -633,12 +633,14 @@ function getDureeUnitaireSec(type, item, refObj) {
     const coutTotal = (src.coutMetaux || 0) + (src.coutMetauxRares || 0) * 2 + (src.coutNourriture || 0) * 0.8 + (src.coutCarburant || 0) * 1.5;
     const baseSec = Math.max(60, Math.round(coutTotal / 2.2));
     if (type === "sol") {
-        const caserneLvl = getBatMilLevel("caserne");
-        return Math.max(15, Math.round(baseSec * Math.pow(0.9, caserneLvl)));
+        const centreLvl = getBatMilLevel("centre_entrainement");
+        const engageLvl = getRechLevel("rech_engage");
+        return Math.max(10, Math.round(baseSec * Math.pow(0.9, centreLvl + engageLvl)));
     }
     if (type === "vehicule") {
         const hangarsLvl = getBatMilLevel("hangars");
-        return Math.max(20, Math.round(baseSec * Math.pow(0.9, hangarsLvl)));
+        const travailLvl = getRechLevel("rech_travail");
+        return Math.max(15, Math.round(baseSec * Math.pow(0.9, hangarsLvl + travailLvl)));
     }
     if (type === "defense") {
         const bunkerLvl = getBatMilLevel("bunker");
@@ -2764,7 +2766,10 @@ function getValeurEffetBatimentAuNiveau(bat, niv) {
     if (bat.id === "bunker") {
         return "Temps défenses : " + Math.round(Math.pow(0.9, niv) * 100) + " %";
     }
-    if (bat.id === "caserne") {
+        if (bat.id === "caserne") {
+        return "+" + (niv * 30).toLocaleString("fr-FR") + " Cap. militaire";
+    }
+    if (bat.id === "centre_entrainement") {
         return "Temps infanterie : " + Math.round(Math.pow(0.9, niv) * 100) + " %";
     }
     if (bat.id === "hangars") {
