@@ -395,62 +395,80 @@ journalCombat.push("\n--- FORCES EN PRÉSENCE ---");
 journalCombat.push("Attaquant : " + atkForce.map(function(u) { return u.qty + "x " + u.nom; }).join(", "));
 journalCombat.push("Défenseur : " + (defForce.length > 0 ? defForce.map(function(u) { return u.qty + "x " + u.nom; }).join(", ") : "Aucune défense"));
 let tour = 0;
+let tour = 0;
 while (tour < 20 && atkForce.some(function(x) { return x.qty > 0; }) && defForce.some(function(x) { return x.qty > 0; })) {
-tour++;
-journalCombat.push("\n========== TOUR " + tour + " ==========");
-const acteurs = [];
-atkForce.forEach(function(u) { if (u.qty > 0) acteurs.push({ camp: "atk", unit: u }); });
-defForce.forEach(function(u) { if (u.qty > 0) acteurs.push({ camp: "def", unit: u }); });
-acteurs.sort(function(a, b) { return b.unit.vit - a.unit.vit; });
-acteurs.forEach(function(act) {
-const u = act.unit;
-if (u.qty <= 0) return;
-const campAdverse = (act.camp === "atk") ? defForce : atkForce;
-const ciblesVivantes = campAdverse.filter(function(x) { return x.qty > 0; });
-if (ciblesVivantes.length === 0) return;
-const coups = Math.max(1, u.cadence || 1);
-const tagCamp = (act.camp === "atk") ? "[ATK]" : "[DEF]";
-const tagCible = (act.camp === "atk") ? "[DEF]" : "[ATK]";
-for (let c = 0; c < coups; c++) {
-    const ciblesActuelles = campAdverse.filter(function(x) { return x.qty > 0; });
-    if (ciblesActuelles.length === 0) break;
+    tour++;
+    journalCombat.push("\n========== TOUR " + tour + " ==========");
+    const acteurs = [];
+    atkForce.forEach(function(u) { if (u.qty > 0) acteurs.push({ camp: "atk", unit: u }); });
+    defForce.forEach(function(u) { if (u.qty > 0) acteurs.push({ camp: "def", unit: u }); });
+    acteurs.sort(function(a, b) { return b.unit.vit - a.unit.vit; });
 
-    function getMultiplicateurAvantage(attaquant, ciblePotentielle) {
-        let m = 1.0;
-        if (attaquant.id === "soldat" && (ciblePotentielle.id === "fous" || ciblePotentielle.id === "combattant")) m *= 1.1;
-        if (attaquant.id === "artilleur" && ciblePotentielle.type === "veh") m *= 1.5;
-        if (attaquant.id === "buggy" && ciblePotentielle.type === "inf") m *= 1.3;
-        if (attaquant.id === "helicoptere" && ciblePotentielle.type === "inf") m *= 2.0;
-        if (attaquant.id === "canon_aa" && ciblePotentielle.id === "helicoptere") m *= 1.5;
-        if (attaquant.id === "mitrailleuse_toit" && ciblePotentielle.type === "inf") m *= 1.1;
-        return m;
-    }
+    acteurs.forEach(function(act) {
+        const u = act.unit;
+        if (u.qty <= 0) return;
+        const campAdverse = (act.camp === "atk") ? defForce : atkForce;
+        const coups = Math.max(1, u.cadence || 1);
+        const tagCamp = (act.camp === "atk") ? "[ATK]" : "[DEF]";
+        const tagCible = (act.camp === "atk") ? "[DEF]" : "[ATK]";
 
-    const ciblesPrioritaires = ciblesActuelles.filter(function(cand) {
-        return getMultiplicateurAvantage(u, cand) > 1.0;
+        function getMultiplicateurAvantage(attaquant, ciblePotentielle) {
+            let m = 1.0;
+            if (attaquant.id === "soldat" && (ciblePotentielle.id === "fous" || ciblePotentielle.id === "combattant")) m *= 1.1;
+            if (attaquant.id === "artilleur" && ciblePotentielle.type === "veh") m *= 1.5;
+            if (attaquant.id === "buggy" && ciblePotentielle.type === "inf") m *= 1.3;
+            if (attaquant.id === "helicoptere" && ciblePotentielle.type === "inf") m *= 2.0;
+            if (attaquant.id === "canon_aa" && ciblePotentielle.id === "helicoptere") m *= 1.5;
+            if (attaquant.id === "mitrailleuse_toit" && ciblePotentielle.type === "inf") m *= 1.1;
+            return m;
+        }
+
+        // Répartition cohérente des dégâts sur plusieurs cibles vivantes (effet saturation & dispersion)
+        for (let c = 0; c < coups; c++) {
+            const ciblesActuelles = campAdverse.filter(function(x) { return x.qty > 0; });
+            if (ciblesActuelles.length === 0) break;
+
+            const ciblesPrioritaires = ciblesActuelles.filter(function(cand) {
+                return getMultiplicateurAvantage(u, cand) > 1.0;
+            });
+
+            // 70% de chance de viser une cible prioritaire s'il y en a une, 30% de disperser sur le reste
+            const poolCibles = (ciblesPrioritaires.length > 0 && Math.random() < 0.75) ? ciblesPrioritaires : ciblesActuelles;
+            const cibleRand = getItem(poolCibles, Math.floor(Math.random() * poolCibles.length));
+
+            let mult = getMultiplicateurAvantage(u, cibleRand);
+            if (cibleRand.id === "artilleur" && u.type === "inf") mult *= 1.1;
+            if (cibleRand.id === "helicoptere" && u.id === "tank") mult *= 1.5;
+            if (cibleRand.id === "bunker_sol" && u.type === "inf") mult *= 0.9;
+
+            const degatsBrutsSalve = Math.round((u.atk * u.qty * mult) / coups);
+            cibleRand.poolDegats = (cibleRand.poolDegats || 0) + degatsBrutsSalve;
+
+            let pertesMaxTheoriques = Math.floor(cibleRand.poolDegats / Math.max(1, cibleRand.def));
+
+            // Plafond anti-overkill : une unité lourde (Tank, Artilleur, Canon) ne peut pas tuer 50 fantassins d'un seul coup
+            if (cibleRand.type === "inf" && u.type !== "inf") {
+                const maxMortsParUniteTireuse = (u.id === "buggy" || u.id === "helicoptere" || u.id === "mitrailleuse_toit") ? 4 : 3;
+                const plafondSalve = Math.max(1, Math.ceil((u.qty * maxMortsParUniteTireuse) / coups));
+                if (pertesMaxTheoriques > plafondSalve) {
+                    pertesMaxTheoriques = plafondSalve;
+                    cibleRand.poolDegats = pertesMaxTheoriques * cibleRand.def;
+                }
+            }
+
+            const pertes = Math.min(cibleRand.qty, pertesMaxTheoriques);
+            if (pertes > 0) {
+                cibleRand.qty -= pertes;
+                cibleRand.poolDegats = Math.max(0, cibleRand.poolDegats - pertes * cibleRand.def);
+            }
+
+            journalCombat.push(
+                tagCamp + " " + u.qty + "x " + u.nom + " tire sur " + tagCible + " " + cibleRand.nom +
+                " -> " + degatsBrutsSalve + " dégâts" + (mult !== 1.0 ? " (x" + mult.toFixed(1) + ")" : "") +
+                (pertes > 0 ? (" | -" + pertes + " éliminé(s) (reste " + cibleRand.qty + ")") : " (blindage entamé)")
+            );
+        }
     });
-    const poolCibles = (ciblesPrioritaires.length > 0) ? ciblesPrioritaires : ciblesActuelles;
-    const cibleRand = getItem(poolCibles, Math.floor(Math.random() * poolCibles.length));
-
-    let mult = getMultiplicateurAvantage(u, cibleRand);
-    if (cibleRand.id === "artilleur" && u.type === "inf") mult *= 1.1;
-    if (cibleRand.id === "helicoptere" && u.id === "tank") mult *= 1.5;
-    if (cibleRand.id === "bunker_sol" && u.type === "inf") mult *= 0.9;
-
-    const dmg = Math.round((u.atk * u.qty * mult) / coups);
-    cibleRand.poolDegats = (cibleRand.poolDegats || 0) + dmg;
-    const pertes = Math.min(cibleRand.qty, Math.floor(cibleRand.poolDegats / Math.max(1, cibleRand.def)));
-    if (pertes > 0) {
-        cibleRand.qty -= pertes;
-        cibleRand.poolDegats -= pertes * cibleRand.def;
-    }
-    journalCombat.push(
-        tagCamp + " " + u.qty + "x " + u.nom + " attaque " + tagCible + " " + cibleRand.nom +
-        " -> " + dmg + " dégâts" + (mult !== 1.0 ? " (x" + mult.toFixed(1) + (ciblesPrioritaires.length > 0 ? " 🎯 Cible prioritaire" : "") + ")" : "") +
-        (pertes > 0 ? (" | -" + pertes + " détruit(s) (reste " + cibleRand.qty + ")") : "")
-    );
-}
-});
 }
 let fretSurvivant = 0;
 const survivantsList = [];
