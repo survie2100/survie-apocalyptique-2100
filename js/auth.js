@@ -122,12 +122,7 @@ async function handleLogin() {
 
     const passHash = await hasherMotDePasseSHA256(pass);
 
-    if (compte.provider === "google") {
-        alert("Ce compte est lié à Google. Veuillez utiliser la connexion Google officielle.");
-        return;
-    }
-
-    if (compte.passwordHash) {
+        if (compte.passwordHash) {
         if (compte.passwordHash !== passHash) {
             alert("Adresse e-mail ou mot de passe incorrect !");
             return;
@@ -139,11 +134,18 @@ async function handleLogin() {
         }
         compte.passwordHash = passHash;
         delete compte.password;
+        compte.provider = "email";
         accounts[email] = compte;
         saveAllAccounts(accounts);
     } else {
-        alert("Compte ancien non encore migré : veuillez contacter l'administrateur (🆘 Aide / Contact Admin) pour réinitialiser votre accès.");
-        return;
+        if (pass.length < 6) {
+            alert("Ce compte n'a pas encore de mot de passe défini : choisissez un mot de passe d'au moins 6 caractères pour le sécuriser !");
+            return;
+        }
+        compte.passwordHash = passHash;
+        compte.provider = "email";
+        accounts[email] = compte;
+        saveAllAccounts(accounts);
     }
 
     if (chkRem && chkRem.checked) {
