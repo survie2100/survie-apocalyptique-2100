@@ -705,131 +705,195 @@ ajouterRapportCourrier("Espionnage raté (Fuite) : " + cible.nom, msg);
 }
 }
 function executerTirMissiles() {
-if (!currentTarget) return;
-if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
-const ctx = getZoneCombatActive();
-const misAtk = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
-const nbTires = Math.max(1, parseInt(document.getElementById("missile-count-input").value, 10) || 1);
-if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo sur ce quartier !"); return; }
-misAtk.quantite -= nbTires;
-let interceptes = 0;
-let touches = 0;
-let logDetails = [];
-let ptsAttaqueMissiles = 0;
-let ptsDefenceMissiles = 0;
-const pertesDefensesMissile = {};
-if (currentTarget.estBot) {
-const botDefs = currentTarget.botData.defenses;
-for (let m = 1; m <= nbTires; m++) {
-if ((botDefs.missile || 0) > 0) {
-botDefs.missile -= 1;
-if (Math.random() < 0.5) {
-interceptes++;
-logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
-} else {
-touches++;
-logDetails.push("Missile #" + m + " : L'interception a échoué -> IMPACT !");
-}
-} else {
-touches++;
-logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT !");
-}
-}
-if (touches > 0) {
-let degatsRestants = touches * 500;
-["tour_garde", "mitrailleuse_toit", "bunker_sol", "canon_aa", "radar"].forEach(function(dKey) {
-while ((botDefs[dKey] || 0) > 0 && degatsRestants >= 120) {
-botDefs[dKey] -= 1;
-degatsRestants -= 120;
-}
-});
-}
-} else {
-const cibleMail = (currentTarget.email || "").trim().toLowerCase();
-const cibleState = currentTarget.state;
-let zoneDef = cibleState;
-if (Number(currentTarget.quartier) !== Number(cibleState.joueur.quartier) && Array.isArray(cibleState.colonies)) {
-const colDef = cibleState.colonies.find(function(c) { return c.pays === currentTarget.pays && c.ville === currentTarget.ville && Number(c.quartier) === Number(currentTarget.quartier); });
-if (colDef) zoneDef = colDef;
-}
-const misDef = (zoneDef.defenses || []).find(function(d) { return d.id === "missile"; });
-for (let m = 1; m <= nbTires; m++) {
-if (misDef && misDef.quantite > 0) {
-misDef.quantite -= 1;
-pertesDefensesMissile.missile = (pertesDefensesMissile.missile || 0) + 1;
-ptsAttaqueMissiles += getValeurCombatUnite("missile");
-if (Math.random() < 0.5) {
-interceptes++;
-ptsDefenceMissiles += getValeurCombatUnite("missile");
-logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
-} else {
-touches++;
-logDetails.push("Missile #" + m + " : L'interception a échoué -> IMPACT !");
-}
-} else {
-touches++;
-logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT !");
-}
-}
-if (touches > 0) {
-let degatsRestants = touches * 500;
-(zoneDef.defenses || []).forEach(function(dObj) {
-if (dObj.id === "missile") return;
-while (dObj.quantite > 0 && degatsRestants >= dObj.defence) {
-dObj.quantite -= 1;
-degatsRestants -= dObj.defence;
-pertesDefensesMissile[dObj.id] = (pertesDefensesMissile[dObj.id] || 0) + 1;
-ptsAttaqueMissiles += getValeurCombatUnite(dObj.id);
-}
-});
-}
-if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
-gameState.statsCombat.attaque += ptsAttaqueMissiles;
-if (!cibleState.statsCombat) cibleState.statsCombat = { attaque: 0, defence: 0 };
-cibleState.statsCombat.defence += ptsDefenceMissiles;
-const texteRapportBase = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
-"Interceptés : " + interceptes + " | Impacts au but : " + touches + "\n" +
-"🎖️ Points militaires PvP : Attaquant +" + ptsAttaqueMissiles + " pts Attaque | Défenseur +" + ptsDefenceMissiles + " pts Défense\n\n" +
-logDetails.join("\n");
-const rapportDefMissile = {
-id: "rep_mis_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-categorie: "rapport",
-sousType: "impact_combat",
-expediteur: "Alerte Balistique",
-sujet: "🚀 Frappe de missiles subie de " + gameState.joueur.pseudo + " !",
-contenu: texteRapportBase,
-date: new Date().toLocaleString("fr-FR"),
-lu: false,
-impactData: {
-pays: currentTarget.pays,
-ville: currentTarget.ville,
-quartier: currentTarget.quartier,
-pertesUnites: {},
-pertesDefenses: pertesDefensesMissile,
-butinPille: null,
-ptsDefenceGagnes: ptsDefenceMissiles
-}
-};
-if (!Array.isArray(cibleState.courrier)) cibleState.courrier = [];
-cibleState.courrier.unshift(rapportDefMissile);
-if (typeof cloudPosterCourrierDirect === "function") {
-cloudPosterCourrierDirect(cibleMail, rapportDefMissile);
-}
-const accounts = getAllAccounts();
-if (accounts[cibleMail]) {
-accounts[cibleMail].gameState = cibleState;
-saveAllAccounts(accounts);
-}
-if (gameState.bande && cibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
-declencherGuerreAllianceAutomatique(
-gameState.bande.id,
-cibleState.bande.id,
-"🚨 FRAPPE DE MISSILES : " + gameState.joueur.pseudo + " [" + gameState.bande.tag + "] a bombardé " + cibleState.joueur.pseudo + " [" + cibleState.bande.tag + "] !"
-);
-}
-}
-const texteRapport = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
-"Interceptés : " + interceptes + " | Impacts au but : " + touches +
+    if (!currentTarget) return;
+    if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
+    const ctx = getZoneCombatActive();
+    const misAtk = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
+    const nbTires = Math.max(1, parseInt(document.getElementById("missile-count-input").value, 10) || 1);
+    if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo sur ce quartier !"); return; }
+
+    misAtk.quantite -= nbTires;
+    let interceptes = 0;
+    let touches = 0;
+    let logDetails = [];
+    let ptsAttaqueMissiles = 0;
+    let ptsDefenceMissiles = 0;
+    const pertesUnitesMissile = {};
+    const pertesDefensesMissile = {};
+
+    if (currentTarget.estBot) {
+        const camps = getPillardsPourVille(currentTarget.pays, currentTarget.ville);
+        const botRef = camps[currentTarget.quartier] || currentTarget.botData;
+        const botDefs = botRef.defenses || {};
+        const botUnits = botRef.unites || {};
+
+        for (let m = 1; m <= nbTires; m++) {
+            if ((botDefs.missile || 0) > 0) {
+                botDefs.missile -= 1;
+                if (Math.random() < 0.5) {
+                    interceptes++;
+                    logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
+                } else {
+                    touches++;
+                    logDetails.push("Missile #" + m + " : L'interception a échoué -> IMPACT (-15 %) !");
+                }
+            } else {
+                touches++;
+                logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT (-15 %) !");
+            }
+        }
+
+        if (touches > 0) {
+            const coefRestant = Math.pow(0.85, touches);
+            Object.keys(botUnits).forEach(function(uKey) {
+                const avant = botUnits[uKey] || 0;
+                if (avant > 0) {
+                    const apres = Math.floor(avant * coefRestant);
+                    const detruits = avant - apres;
+                    botUnits[uKey] = apres;
+                    if (detruits > 0) logDetails.push("• Pillards (" + uKey + ") : -" + detruits + " (reste " + apres + ")");
+                }
+            });
+            Object.keys(botDefs).forEach(function(dKey) {
+                if (dKey === "missile") return;
+                const avant = botDefs[dKey] || 0;
+                if (avant > 0) {
+                    const apres = Math.floor(avant * coefRestant);
+                    const detruits = avant - apres;
+                    botDefs[dKey] = apres;
+                    if (detruits > 0) logDetails.push("• Défense pillarde (" + dKey + ") : -" + detruits + " (reste " + apres + ")");
+                }
+            });
+
+            const resteTotalBot = Object.keys(botUnits).reduce(function(s, k) { return s + (botUnits[k] || 0); }, 0) +
+                Object.keys(botDefs).reduce(function(s, k) { return k === "missile" ? s : s + (botDefs[k] || 0); }, 0);
+            if (resteTotalBot === 0 && !botRef.respawnTimestamp) {
+                botRef.respawnTimestamp = Date.now() + (48 * 3600 * 1000);
+            }
+        }
+    } else {
+        const cibleMail = (currentTarget.email || "").trim().toLowerCase();
+        const cibleState = currentTarget.state;
+        let zoneDef = cibleState;
+        if (Number(currentTarget.quartier) !== Number(cibleState.joueur.quartier) && Array.isArray(cibleState.colonies)) {
+            const colDef = cibleState.colonies.find(function(c) {
+                return c.pays === currentTarget.pays && c.ville === currentTarget.ville && Number(c.quartier) === Number(currentTarget.quartier);
+            });
+            if (colDef) zoneDef = colDef;
+        }
+
+        const misDef = (zoneDef.defenses || []).find(function(d) { return d.id === "missile"; });
+        for (let m = 1; m <= nbTires; m++) {
+            if (misDef && misDef.quantite > 0) {
+                misDef.quantite -= 1;
+                pertesDefensesMissile.missile = (pertesDefensesMissile.missile || 0) + 1;
+                ptsAttaqueMissiles += getValeurCombatUnite("missile");
+                if (Math.random() < 0.5) {
+                    interceptes++;
+                    ptsDefenceMissiles += getValeurCombatUnite("missile");
+                    logDetails.push("Missile #" + m + " : INTERCEPTÉ en plein vol !");
+                } else {
+                    touches++;
+                    logDetails.push("Missile #" + m + " : L'interception a échoué -> IMPACT (-15 %) !");
+                }
+            } else {
+                touches++;
+                logDetails.push("Missile #" + m + " : Aucun missile défenseur -> IMPACT (-15 %) !");
+            }
+        }
+
+        if (touches > 0) {
+            const coefRestant = Math.pow(0.85, touches);
+            (zoneDef.unitesSol || []).forEach(function(uObj) {
+                if (uObj.id === "espion" || uObj.quantite <= 0) return;
+                const avant = uObj.quantite;
+                const apres = Math.floor(avant * coefRestant);
+                const detruits = avant - apres;
+                if (detruits > 0) {
+                    uObj.quantite = apres;
+                    pertesUnitesMissile[uObj.id] = (pertesUnitesMissile[uObj.id] || 0) + detruits;
+                    ptsAttaqueMissiles += detruits * getValeurCombatUnite(uObj.id);
+                    logDetails.push("• " + uObj.nom + " : -" + detruits + " éliminé(s) (reste " + apres + ")");
+                }
+            });
+            (zoneDef.vehicules || []).forEach(function(vObj) {
+                if (vObj.quantite <= 0) return;
+                const avant = vObj.quantite;
+                const apres = Math.floor(avant * coefRestant);
+                const detruits = avant - apres;
+                if (detruits > 0) {
+                    vObj.quantite = apres;
+                    pertesUnitesMissile[vObj.id] = (pertesUnitesMissile[vObj.id] || 0) + detruits;
+                    ptsAttaqueMissiles += detruits * getValeurCombatUnite(vObj.id);
+                    logDetails.push("• " + vObj.nom + " : -" + detruits + " détruit(s) (reste " + apres + ")");
+                }
+            });
+            (zoneDef.defenses || []).forEach(function(dObj) {
+                if (dObj.id === "missile" || dObj.quantite <= 0) return;
+                const avant = dObj.quantite;
+                const apres = Math.floor(avant * coefRestant);
+                const detruits = avant - apres;
+                if (detruits > 0) {
+                    dObj.quantite = apres;
+                    pertesDefensesMissile[dObj.id] = (pertesDefensesMissile[dObj.id] || 0) + detruits;
+                    ptsAttaqueMissiles += detruits * getValeurCombatUnite(dObj.id);
+                    logDetails.push("• " + dObj.nom + " : -" + detruits + " détruit(s) (reste " + apres + ")");
+                }
+            });
+        }
+
+        if (!gameState.statsCombat) gameState.statsCombat = { attaque: 0, defence: 0 };
+        gameState.statsCombat.attaque += ptsAttaqueMissiles;
+        if (!cibleState.statsCombat) cibleState.statsCombat = { attaque: 0, defence: 0 };
+        cibleState.statsCombat.defence += ptsDefenceMissiles;
+
+        const pctRestantTxt = touches > 0 ? (" (Forces restantes : " + Math.round(Math.pow(0.85, touches) * 100) + " %)") : "";
+        const texteRapportBase = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
+            "Interceptés : " + interceptes + " | Impacts au but : " + touches + pctRestantTxt + "\n" +
+            "🎖️ Points militaires PvP : Attaquant +" + ptsAttaqueMissiles + " pts Attaque | Défenseur +" + ptsDefenceMissiles + " pts Défense\n\n" +
+            logDetails.join("\n");
+
+        const rapportDefMissile = {
+            id: "rep_mis_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+            categorie: "rapport",
+            sousType: "impact_combat",
+            expediteur: "Alerte Balistique",
+            sujet: "🚀 Frappe de missiles subie de " + gameState.joueur.pseudo + " !",
+            contenu: texteRapportBase,
+            date: new Date().toLocaleString("fr-FR"),
+            lu: false,
+            impactData: {
+                pays: currentTarget.pays,
+                ville: currentTarget.ville,
+                quartier: currentTarget.quartier,
+                pertesUnites: pertesUnitesMissile,
+                pertesDefenses: pertesDefensesMissile,
+                butinPille: null,
+                ptsDefenceGagnes: ptsDefenceMissiles
+            }
+        };
+        if (!Array.isArray(cibleState.courrier)) cibleState.courrier = [];
+        cibleState.courrier.unshift(rapportDefMissile);
+        if (typeof cloudPosterCourrierDirect === "function") {
+            cloudPosterCourrierDirect(cibleMail, rapportDefMissile);
+        }
+        const accounts = getAllAccounts();
+        if (accounts[cibleMail]) {
+            accounts[cibleMail].gameState = cibleState;
+            saveAllAccounts(accounts);
+        }
+        if (gameState.bande && cibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
+            declencherGuerreAllianceAutomatique(
+                gameState.bande.id,
+                cibleState.bande.id,
+                "🚨 FRAPPE DE MISSILES : " + gameState.joueur.pseudo + " [" + gameState.bande.tag + "] a bombardé " + cibleState.joueur.pseudo + " [" + cibleState.bande.tag + "] !"
+            );
+        }
+    }
+
+    const pctRestantAtk = touches > 0 ? (" (Forces adverses restantes : " + Math.round(Math.pow(0.85, touches) * 100) + " %)") : "";
+    const texteRapport = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
+        "Interceptés : " + interceptes + " | Impacts au but : " + touches + pctRestantAtk +
 (!currentTarget.estBot ? ("\n🎖️ Points militaires PvP gagnés : +" + ptsAttaqueMissiles + " pts Attaque") : "") +
 "\n\n" + logDetails.join("\n");
 ajouterRapportCourrier("Frappe de missiles : " + currentTarget.nom, texteRapport);
