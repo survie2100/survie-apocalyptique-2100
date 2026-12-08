@@ -4,7 +4,7 @@ let autoSaveCounter = 0;
 
 function estAdminAutorise(email) {
     const m = (email || "").trim().toLowerCase();
-    return m === "test_dev@survie2100.local" || m === "casualgamerbelge@gmail.com" || m === "joakim.bosmans@gmail.com";
+    return m === "casualgamerbelge@gmail.com" || m === "joakim.bosmans@gmail.com";
 }
 
 async function hasherMotDePasseSHA256(texte) {
@@ -104,7 +104,7 @@ async function handleLogin() {
     const pass = document.getElementById("login-pass").value;
     const chkRem = document.getElementById("login-remember");
     const accounts = getAllAccounts();
-    let compte = accounts[email];
+        let compte = accounts[email];
 
     if (!compte) {
         const compteCloud = await recupererCompteDepuisCloud(email);
@@ -122,30 +122,28 @@ async function handleLogin() {
 
     const passHash = await hasherMotDePasseSHA256(pass);
 
-    if (compte.provider === "email") {
-        if (compte.passwordHash) {
-            if (compte.passwordHash !== passHash) {
-                alert("Adresse e-mail ou mot de passe incorrect !");
-                return;
-            }
-        } else if (compte.password) {
-            if (compte.password !== pass) {
-                alert("Adresse e-mail ou mot de passe incorrect !");
-                return;
-            }
-            compte.passwordHash = passHash;
-            delete compte.password;
-            accounts[email] = compte;
-            saveAllAccounts(accounts);
-        } else {
-            if (pass.length < 6) {
-                alert("Veuillez entrer un nouveau mot de passe (6 caractères minimum) pour sécuriser votre compte.");
-                return;
-            }
-            compte.passwordHash = passHash;
-            accounts[email] = compte;
-            saveAllAccounts(accounts);
+    if (compte.provider === "google") {
+        alert("Ce compte est lié à Google. Veuillez utiliser la connexion Google officielle.");
+        return;
+    }
+
+    if (compte.passwordHash) {
+        if (compte.passwordHash !== passHash) {
+            alert("Adresse e-mail ou mot de passe incorrect !");
+            return;
         }
+    } else if (compte.password) {
+        if (compte.password !== pass) {
+            alert("Adresse e-mail ou mot de passe incorrect !");
+            return;
+        }
+        compte.passwordHash = passHash;
+        delete compte.password;
+        accounts[email] = compte;
+        saveAllAccounts(accounts);
+    } else {
+        alert("Compte ancien non encore migré : veuillez contacter l'administrateur (🆘 Aide / Contact Admin) pour réinitialiser votre accès.");
+        return;
     }
 
     if (chkRem && chkRem.checked) {
@@ -157,28 +155,15 @@ async function handleLogin() {
 }
 
 async function handleGoogleAuth() {
-    const emailGoogle = prompt("Connexion avec un compte Google :\nEntrez votre adresse Gmail :", "survivant@gmail.com");
-    if (!emailGoogle) return;
-    const emailClean = emailGoogle.trim().toLowerCase();
-    if (emailClean.indexOf("@") === -1) { alert("Adresse Gmail invalide !"); return; }
-    const accounts = getAllAccounts();
-    if (!accounts[emailClean] || !accounts[emailClean].personnageCree) {
-        const compteCloud = await recupererCompteDepuisCloud(emailClean);
-        if (compteCloud) {
-            compteCloud.personnageCree = true;
-            accounts[emailClean] = compteCloud;
-            saveAllAccounts(accounts);
-        } else if (!accounts[emailClean]) {
-            const nouvelEtat = createDefaultGameState();
-            nouvelEtat.protectionFinTimestamp = Date.now() + (3 * 24 * 3600 * 1000);
-            accounts[emailClean] = { passwordHash: null, provider: "google", personnageCree: false, gameState: nouvelEtat };
-            saveAllAccounts(accounts);
-        }
-    }
-    ouvrirSessionJoueur(emailClean);
+    alert("🔒 Connexion Google OAuth en cours d'activation officielle. Veuillez vous connecter ou vous inscrire avec votre adresse e-mail et votre mot de passe.");
 }
 
 function handleDevQuickLogin() {
+    const estLocal = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+    if (!estLocal) {
+        console.warn("Mode Dev désactivé en production.");
+        return;
+    }
     const devEmail = "test_dev@survie2100.local";
     const accounts = getAllAccounts();
     if (!accounts[devEmail]) {

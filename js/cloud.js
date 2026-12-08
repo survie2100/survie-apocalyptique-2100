@@ -49,7 +49,6 @@ function purgerDonneesPriveesPourCloud(accObj) {
     if (!accObj) return null;
     const copie = JSON.parse(JSON.stringify(accObj));
     delete copie.password;
-    delete copie.passwordHash;
     if (copie.gameState) {
         delete copie.gameState.courrier;
         delete copie.gameState.courrierSupprimesIds;
