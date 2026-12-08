@@ -560,24 +560,30 @@ else pertesUnitesDef[d.id] = (pertesUnitesDef[d.id] || 0) + detruits;
 if (d.refObj) d.refObj.quantite = d.qty;
 });
 }
-let butin = { nourriture: 0, eau: 0, metaux: 0, carburant: 0 };
+let butin = { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 };
 let resultatFinalTexte = "";
 if (atkRestants === 0) {
-resultatFinalTexte = "💀 DÉFAITE TOTALE (Tour " + tour + ") : Toutes vos troupes ont été éliminées au combat. Aucun trajet de retour.";
+    resultatFinalTexte = "💀 DÉFAITE TOTALE (Tour " + tour + ") : Toutes vos troupes ont été éliminées au combat. Aucun trajet de retour.";
 } else if (defRestants === 0 && fretSurvivant > 0 && resCible) {
-let capReste = fretSurvivant;
-butin.nourriture = Math.min(Math.floor(resCible.nourriture * 0.5), Math.floor(capReste / 4));
-resCible.nourriture -= butin.nourriture; capReste -= butin.nourriture;
-butin.eau = Math.min(Math.floor(resCible.eau * 0.5), Math.floor(capReste / 3));
-resCible.eau -= butin.eau; capReste -= butin.eau;
-butin.metaux = Math.min(Math.floor(resCible.metaux * 0.5), Math.floor(capReste / 2));
-resCible.metaux -= butin.metaux; capReste -= butin.metaux;
-butin.carburant = Math.min(Math.floor(resCible.carburant * 0.5), capReste);
-resCible.carburant -= butin.carburant;
-trajet.butin = butin;
-resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route retour : " + atkRestants + "\n" +
-"Butin embarqué (déchargé à l'arrivée au camp) :\n" +
-"+ " + butin.nourriture + " Nourriture | + " + butin.eau + " Eau | + " + butin.metaux + " Métaux | + " + butin.carburant + " Carburant";
+    let capReste = fretSurvivant;
+    butin.nourriture = Math.min(Math.floor(resCible.nourriture * 0.5), Math.floor(capReste / 5));
+    resCible.nourriture -= butin.nourriture; capReste -= butin.nourriture;
+
+    butin.eau = Math.min(Math.floor(resCible.eau * 0.5), Math.floor(capReste / 4));
+    resCible.eau -= butin.eau; capReste -= butin.eau;
+
+    butin.metaux = Math.min(Math.floor(resCible.metaux * 0.5), Math.floor(capReste / 3));
+    resCible.metaux -= butin.metaux; capReste -= butin.metaux;
+
+    butin.metauxRares = Math.min(Math.floor((resCible.metauxRares || 0) * 0.5), Math.floor(capReste / 2));
+    resCible.metauxRares = Math.max(0, (resCible.metauxRares || 0) - butin.metauxRares); capReste -= butin.metauxRares;
+
+    butin.carburant = Math.min(Math.floor(resCible.carburant * 0.5), capReste);
+    resCible.carburant -= butin.carburant;
+    trajet.butin = butin;
+    resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route retour : " + atkRestants + "\n" +
+        "Butin embarqué (déchargé à l'arrivée au camp) :\n" +
+        "+ " + butin.nourriture + " Nourriture | + " + butin.eau + " Eau | + " + butin.metaux + " Métaux | + " + butin.metauxRares + " Métaux rares | + " + butin.carburant + " Carburant";
 } else if (defRestants === 0) {
 resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route retour : " + atkRestants + " (aucun butin disponible).";
 } else {

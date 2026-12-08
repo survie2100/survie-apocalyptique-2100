@@ -1885,6 +1885,7 @@ if (tr.butin) {
 zoneRetour.ressources.nourriture += (tr.butin.nourriture || 0);
 zoneRetour.ressources.eau += (tr.butin.eau || 0);
 zoneRetour.ressources.metaux += (tr.butin.metaux || 0);
+zoneRetour.ressources.metauxRares += (tr.butin.metauxRares || 0);
 zoneRetour.ressources.carburant += (tr.butin.carburant || 0);
 }
 ajouterRapportCourrier("Retour de convoi", "Vos troupes sont rentrées à " + tr.origine + ".");
