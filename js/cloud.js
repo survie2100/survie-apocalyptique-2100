@@ -279,27 +279,39 @@ let aChange = false;
         });
 rows.forEach(function(row) {
 if (row.cle.indexOf("profil_") === 0) {
-const pubId = row.cle.substring(7);
-const prof = row.valeur;
-if (!prof || !prof.pseudo) return;
-const monPubId = monEmail ? getPublicIdPourEmail(monEmail) : "";
-if (pubId !== monPubId && (!gameState || !gameState.joueur || prof.pseudo !== gameState.joueur.pseudo)) {
-const fakeKey = "public_" + pubId;
-const fakeAcc = {
-personnageCree: true,
-gameState: {
-joueur: { pseudo: prof.pseudo, pays: "Europe", ville: "Masquée", quartier: 0 },
-bande: prof.bande || null,
-statsCombat: prof.statsCombat || { attaque: 0, defence: 0 },
-pointsOgamePrecalc: prof.pointsOgame || null
+    const pubId = row.cle.substring(7);
+    const prof = row.valeur;
+    if (!prof || !prof.pseudo) return;
+    const monPubId = monEmail ? getPublicIdPourEmail(monEmail) : "";
+    const pseudoNorm = prof.pseudo.trim().toLowerCase();
+    const existeDejaEnReel = Object.keys(accountsObj).some(function(k) {
+        if (k.indexOf("public_") === 0) return false;
+        const p = accountsObj[k] && accountsObj[k].gameState && accountsObj[k].gameState.joueur && accountsObj[k].gameState.joueur.pseudo;
+        return p && p.trim().toLowerCase() === pseudoNorm;
+    });
+    if (pubId === monPubId || existeDejaEnReel || (gameState && gameState.joueur && gameState.joueur.pseudo.trim().toLowerCase() === pseudoNorm)) {
+        if (accountsObj["public_" + pubId]) {
+            delete accountsObj["public_" + pubId];
+            aChange = true;
+        }
+        return;
+    }
+    const fakeKey = "public_" + pubId;
+    const fakeAcc = {
+        personnageCree: true,
+        gameState: {
+            joueur: { pseudo: prof.pseudo, pays: "Europe", ville: "Masquée", quartier: 0 },
+            bande: prof.bande || null,
+            statsCombat: prof.statsCombat || { attaque: 0, defence: 0 },
+            pointsOgamePrecalc: prof.pointsOgame || null
+        }
+    };
+        if (JSON.stringify(accountsObj[fakeKey] || null) !== JSON.stringify(fakeAcc)) {
+        accountsObj[fakeKey] = fakeAcc;
+        aChange = true;
+    }
 }
-};
-if (JSON.stringify(accountsObj[fakeKey] || null) !== JSON.stringify(fakeAcc)) {
-accountsObj[fakeKey] = fakeAcc;
-aChange = true;
-}
-}
-} else if (monEmail && row.cle === "boite_" + monEmail) {
+else if (monEmail && row.cle === "boite_" + monEmail) {
 const boiteDist = Array.isArray(row.valeur) ? row.valeur : new Array();
 if (typeof gameState !== "undefined" && gameState) {
 if (!Array.isArray(gameState.courrier)) gameState.courrier = new Array();

@@ -217,11 +217,23 @@ function calculerPointsJoueurOgame(state) {
 function getClassementComplet() {
     const accounts = getAllAccounts();
     const joueurs = [];
+    const pseudosVus = {};
+    const monMail = (currentAccountEmail || "").trim().toLowerCase();
 
-    Object.keys(accounts).forEach(function(email) {
+    // Trier les clés pour traiter les vrais comptes (avec '@') avant les fiches 'public_'
+    const clesTriees = Object.keys(accounts).sort(function(a, b) {
+        const aPub = a.indexOf("public_") === 0 ? 1 : 0;
+        const bPub = b.indexOf("public_") === 0 ? 1 : 0;
+        return aPub - bPub;
+    });
+
+    clesTriees.forEach(function(email) {
         const acc = accounts[email];
-                if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
-                const monMail = (currentAccountEmail || "").trim().toLowerCase();
+        if (!acc || !acc.gameState || !acc.gameState.joueur || !acc.gameState.joueur.pseudo) return;
+        const pseudoNorm = acc.gameState.joueur.pseudo.trim().toLowerCase();
+        if (pseudoNorm === "survivant_01" || pseudosVus[pseudoNorm]) return;
+        pseudosVus[pseudoNorm] = true;
+
         const st = (email.trim().toLowerCase() === monMail) ? gameState : acc.gameState;
         const pts = st.pointsOgamePrecalc || calculerPointsJoueurOgame(st);
         const sc = st.statsCombat || { attaque: 0, defence: 0 };
@@ -255,41 +267,51 @@ function getClassementComplet() {
         if (b.ptsDefence !== a.ptsDefence) return b.ptsDefence - a.ptsDefence;
         return a.pseudo.localeCompare(b.pseudo);
     });
-joueursDefence.forEach(function(j, idx) { j.rangDefence = idx + 1; });
-const toutesBandes = (typeof getAllBandes === "function") ? getAllBandes() : {};
-const bandesList = [];
-Object.keys(toutesBandes).forEach(function(bId) {
-const bd = toutesBandes[bId];
-let totalPts = 0;
-let totalAtk = 0;
-let totalDef = 0;
-(bd.membres || []).forEach(function(m) {
-const jObj = joueurs.find(function(x) { return x.email === m.email; });
-if (jObj) {
-totalPts += jObj.points;
-totalAtk += jObj.ptsAttaque;
-totalDef += jObj.ptsDefence;
-}
-});
-const nbM = Math.max(1, (bd.membres || []).length);
-bandesList.push({
-id: bId,
-nom: bd.nom,
-tag: bd.tag,
-blason: bd.blason,
-membresCount: (bd.membres || []).length,
-points: totalPts,
-ptsAttaque: totalAtk,
-ptsDefence: totalDef,
-moyenne: Math.round(totalPts / nbM)
-});
-});
-bandesList.sort(function(a, b) {
-if (b.points !== a.points) return b.points - a.points;
-return a.nom.localeCompare(b.nom);
-});
-bandesList.forEach(function(b, idx) { b.rang = idx + 1; });
-return { joueurs: joueurs, joueursAttaque: joueursAttaque, joueursDefence: joueursDefence, bandes: bandesList };
+    joueursDefence.forEach(function(j, idx) { j.rangDefence = idx + 1; });
+
+    const toutesBandes = (typeof getAllBandes === "function") ? getAllBandes() : {};
+    const bandesList = [];
+    Object.keys(toutesBandes).forEach(function(bId) {
+        const bd = toutesBandes[bId];
+        let totalPts = 0;
+        let totalAtk = 0;
+        let totalDef = 0;
+        (bd.membres || []).forEach(function(m) {
+            const mMail = (m.email || "").trim().toLowerCase();
+            const mPubKey = (typeof getPublicIdPourEmail === "function") ? ("public_" + getPublicIdPourEmail(mMail)) : "";
+            const mPseudo = (m.pseudo || "").trim().toLowerCase();
+            const jObj = joueurs.find(function(x) {
+                return x.email.trim().toLowerCase() === mMail ||
+                    (mPubKey && x.email === mPubKey) ||
+                    (mPseudo && x.pseudo.trim().toLowerCase() === mPseudo);
+            });
+            if (jObj) {
+                totalPts += jObj.points;
+                totalAtk += jObj.ptsAttaque;
+                totalDef += jObj.ptsDefence;
+            }
+        });
+        const nbM = Math.max(1, (bd.membres || []).length);
+        bandesList.push({
+            id: bId,
+            nom: bd.nom,
+            tag: bd.tag,
+            blason: bd.blason,
+            membresCount: (bd.membres || []).length,
+            points: totalPts,
+            ptsAttaque: totalAtk,
+            ptsDefence: totalDef,
+            moyenne: Math.round(totalPts / nbM)
+        });
+    });
+
+    bandesList.sort(function(a, b) {
+        if (b.points !== a.points) return b.points - a.points;
+        return a.nom.localeCompare(b.nom);
+    });
+    bandesList.forEach(function(b, idx) { b.rang = idx + 1; });
+
+    return { joueurs: joueurs, joueursAttaque: joueursAttaque, joueursDefence: joueursDefence, bandes: bandesList };
 }
 function renderClassementSection() {
 const root = document.getElementById("classement-dynamic-root");
