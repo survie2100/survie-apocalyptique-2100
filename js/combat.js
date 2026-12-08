@@ -334,6 +334,7 @@ let aRadar = false;
 let resCible = null;
 let botRef = null;
 let joueurCibleState = null;
+const vitDefMap = { canon_aa: 160, mitrailleuse_toit: 95, tour_garde: 70, bunker_sol: 30 };
 if (cible.estBot) {
 const camps = getPillardsPourVille(cible.pays, cible.ville);
 botRef = camps[cible.quartier] || cible.botData;
@@ -465,10 +466,13 @@ const atkRestants = atkForce.reduce(function(sum, x) { return sum + x.qty; }, 0)
 const pertesUnitesDef = {};
 const pertesDefensesDef = {};
 if (cible.estBot && botRef) {
-defForce.forEach(function(d) {
-if (typeof botRef.unites[d.id] !== "undefined") botRef.unites[d.id] = d.qty;
-if (typeof botRef.defenses[d.id] !== "undefined") botRef.defenses[d.id] = d.qty;
-});
+    defForce.forEach(function(d) {
+        if (typeof botRef.unites[d.id] !== "undefined") botRef.unites[d.id] = d.qty;
+        if (typeof botRef.defenses[d.id] !== "undefined") botRef.defenses[d.id] = d.qty;
+    });
+    if (defRestants === 0 && !botRef.respawnTimestamp) {
+        botRef.respawnTimestamp = Date.now() + (48 * 3600 * 1000);
+    }
 } else if (joueurCibleState) {
 defForce.forEach(function(d) {
 const detruits = Math.max(0, (d.qtyInitiale || d.qty) - d.qty);

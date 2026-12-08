@@ -277,12 +277,38 @@ function updateMap() {
                 }
                 tdAct.appendChild(btnAmi);
             }
-        } else if (occBot) {
-            tdEtat.textContent = "Camp Pillard";
-            tdEtat.style.color = "#f87171";
-            tdCamp.textContent = occBot.camp;
-            tdJoueur.textContent = occBot.chef;
-            tdBande.textContent = "Pillards";
+                } else if (occBot) {
+            if (occBot.respawnTimestamp && Date.now() >= occBot.respawnTimestamp) {
+                const frais = construireCampPillardAvecGrade(pays, ville, q, 0);
+                frais._cycleDebutMs = Date.now();
+                pillardsParVille[pays + "_" + ville][q] = frais;
+                occBot = frais;
+            }
+            const couleursGrade = { faiblard: "#4ade80", costaud: "#fb923c", mortel: "#f87171" };
+            if (occBot.respawnTimestamp && Date.now() < occBot.respawnTimestamp) {
+                const resteSec = Math.ceil((occBot.respawnTimestamp - Date.now()) / 1000);
+                tdEtat.textContent = "Ruines Pillardes";
+                tdEtat.style.color = "#a8a29e";
+                tdCamp.textContent = occBot.camp;
+                tdJoueur.textContent = occBot.chef;
+
+                const spanGrade = document.createElement("span");
+                spanGrade.textContent = (occBot.gradeLabel || "Pillards") + " — ";
+                const spanChrono = document.createElement("strong");
+                spanChrono.className = "pillard-respawn-timer";
+                spanChrono.setAttribute("data-respawn", String(occBot.respawnTimestamp));
+                spanChrono.style.color = "#fbbf24";
+                spanChrono.textContent = "Régénération dans " + formatDureeSecondes(resteSec);
+                tdBande.appendChild(spanGrade);
+                tdBande.appendChild(spanChrono);
+            } else {
+                tdEtat.textContent = occBot.gradeLabel || "Pillard Faiblard";
+                tdEtat.style.color = couleursGrade[occBot.grade] || "#f87171";
+                tdEtat.style.fontWeight = "bold";
+                tdCamp.textContent = occBot.camp;
+                tdJoueur.textContent = occBot.chef;
+                tdBande.textContent = occBot.gradeLabel || "Pillards";
+            }
 
             const btnRaid = document.createElement("button");
             btnRaid.textContent = "⚔️ Piller / Espionner";
@@ -377,47 +403,177 @@ return { ok: manquants.length === 0, manquants: manquants };
 }
 const pillardsParVille = {};
 const nomsCampsPillards = ["Planque des Rouillés", "Avant-poste de Bébert la Masse", "Bunker des Pneus Crevés", "Repaire des Ferrailleurs Fous", "Casse des Rats Mutants", "Barrage de la Clé à Molette"];
+const DATE_REF_PILLARDS_MS = new Date(2026, 11, 8, 0, 0, 0, 0).getTime();
+
 function hashPillardSeed(str) {
-let h = 2166136261;
-for (let i = 0; i < str.length; i++) {
-h ^= str.charCodeAt(i);
-h = Math.imul(h, 16777619);
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0) / 4294967296;
 }
-return (h >>> 0) / 4294967296;
+
+function getCleJourActuelMinuit() {
+    const d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
 }
+
+function getNbJoursDepuisRefPillards() {
+    const d = new Date();
+    const minuitAujourdhui = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0).getTime();
+    return Math.max(0, Math.floor((minuitAujourdhui - DATE_REF_PILLARDS_MS) / 86400000));
+}
+
+function construireCampPillardAvecGrade(pays, ville, q, jourOffset) {
+    const rChef = hashPillardSeed(pays + "|" + ville + "|" + q + "|chef");
+    const rCamp = hashPillardSeed(pays + "|" + ville + "|" + q + "|camp");
+    const rGrade = hashPillardSeed(pays + "|" + ville + "|" + q + "|grade");
+
+    let grade = "faiblard";
+    let gradeLabel = "Pillard Faiblard";
+    let unites = { fous: 5 };
+    let defenses = { tour_garde: 1 };
+    let ressources = { nourriture: 400, eau: 400, metaux: 750, metauxRares: 75, carburant: 150 };
+    let poolRenforts = [
+        { cat: "u", id: "fous" },
+        { cat: "u", id: "fous" },
+        { cat: "u", id: "combattant" },
+        { cat: "d", id: "tour_garde" }
+    ];
+
+    if (rGrade >= 0.85) {
+        grade = "mortel";
+        gradeLabel = "Pillard Mortel";
+        unites = { fous: 10, buggy: 5, tank: 2 };
+        defenses = { tour_garde: 3, bunker_sol: 5 };
+        ressources = { nourriture: 3000, eau: 3000, metaux: 5000, metauxRares: 600, carburant: 1200 };
+        poolRenforts = [
+            { cat: "u", id: "fous" },
+            { cat: "u", id: "soldat" },
+            { cat: "u", id: "buggy" },
+            { cat: "u", id: "tank" },
+            { cat: "d", id: "tour_garde" },
+            { cat: "d", id: "bunker_sol" },
+            { cat: "d", id: "mitrailleuse_toit" }
+        ];
+    } else if (rGrade >= 0.55) {
+        grade = "costaud";
+        gradeLabel = "Pillard Costaud";
+        unites = { fous: 10, buggy: 2 };
+        defenses = { bunker_sol: 1 };
+        ressources = { nourriture: 1200, eau: 1200, metaux: 2200, metauxRares: 250, carburant: 450 };
+        poolRenforts = [
+            { cat: "u", id: "fous" },
+            { cat: "u", id: "combattant" },
+            { cat: "u", id: "buggy" },
+            { cat: "d", id: "tour_garde" },
+            { cat: "d", id: "bunker_sol" }
+        ];
+    }
+
+    const totalRenforts = Math.max(0, jourOffset) * 5;
+    for (let k = 0; k < totalRenforts; k++) {
+        const rPick = hashPillardSeed(pays + "|" + ville + "|" + q + "|renfort|" + k);
+        const choix = poolRenforts[Math.floor(rPick * poolRenforts.length)];
+        if (choix.cat === "u") {
+            unites[choix.id] = (unites[choix.id] || 0) + 1;
+        } else {
+            defenses[choix.id] = (defenses[choix.id] || 0) + 1;
+        }
+    }
+
+    if (jourOffset > 0) {
+        const multRessources = Math.pow(1.05, jourOffset);
+        ressources.nourriture = Math.round(ressources.nourriture * multRessources);
+        ressources.eau = Math.round(ressources.eau * multRessources);
+        ressources.metaux = Math.round(ressources.metaux * multRessources);
+        ressources.metauxRares = Math.round(ressources.metauxRares * multRessources);
+        ressources.carburant = Math.round(ressources.carburant * multRessources);
+    }
+
+    return {
+        chef: "Chef Pillard #" + (Math.floor(rChef * 90) + 10),
+        camp: getItem(nomsCampsPillards, Math.floor(rCamp * nomsCampsPillards.length)),
+        grade: grade,
+        gradeLabel: gradeLabel,
+        estBot: true,
+        ressources: ressources,
+        unites: unites,
+        defenses: defenses
+    };
+}
+
 function getPillardsPourVille(pays, ville) {
-const cle = pays + "_" + ville;
-if (!pillardsParVille[cle]) {
-const camps = {};
-for (let q = 1; q <= 20; q++) {
-const rPres = hashPillardSeed(pays + "|" + ville + "|" + q + "|presence");
-if (rPres < 0.15) {
-const rChef = hashPillardSeed(pays + "|" + ville + "|" + q + "|chef");
-const rCamp = hashPillardSeed(pays + "|" + ville + "|" + q + "|camp");
-camps[q] = {
-chef: "Chef Pillard #" + (Math.floor(rChef * 90) + 10),
-camp: getItem(nomsCampsPillards, Math.floor(rCamp * nomsCampsPillards.length)),
-estBot: true,
-ressources: { nourriture: 800, eau: 800, metaux: 1500, metauxRares: 150, carburant: 300 },
-unites: { fous: 12, combattant: 5, soldat: 3, artilleur: 2, buggy: 1 },
-defenses: { tour_garde: 3, bunker_sol: 1, mitrailleuse_toit: 1, missile: 2 }
-};
+    const cle = pays + "_" + ville;
+    const jourCle = getCleJourActuelMinuit();
+    const jourOffset = getNbJoursDepuisRefPillards();
+
+    if (!pillardsParVille[cle]) {
+        const camps = {};
+        for (let q = 1; q <= 20; q++) {
+            const rPres = hashPillardSeed(pays + "|" + ville + "|" + q + "|presence");
+            if (rPres < 0.15) {
+                camps[q] = construireCampPillardAvecGrade(pays, ville, q, jourOffset);
+            }
+        }
+        camps._jourMaj = jourCle;
+        pillardsParVille[cle] = camps;
+    } else if (pillardsParVille[cle]._jourMaj !== jourCle) {
+        const camps = pillardsParVille[cle];
+        const now = Date.now();
+        Object.keys(camps).forEach(function(qKey) {
+            if (qKey === "_jourMaj") return;
+            const c = camps[qKey];
+            if (!c) return;
+            if (c.respawnTimestamp) {
+                if (now >= c.respawnTimestamp) {
+                    const frais = construireCampPillardAvecGrade(pays, ville, Number(qKey), 0);
+                    frais._cycleDebutMs = now;
+                    camps[qKey] = frais;
+                }
+                return;
+            }
+            const pool = [
+                { cat: "u", id: "fous" },
+                { cat: "u", id: "combattant" },
+                { cat: "u", id: "buggy" },
+                { cat: "d", id: "tour_garde" },
+                { cat: "d", id: "bunker_sol" }
+            ];
+            if (c.grade === "mortel") {
+                pool.push({ cat: "u", id: "tank" });
+                pool.push({ cat: "d", id: "mitrailleuse_toit" });
+            }
+            for (let k = 0; k < 5; k++) {
+                const choix = pool[Math.floor(Math.random() * pool.length)];
+                if (choix.cat === "u") c.unites[choix.id] = (c.unites[choix.id] || 0) + 1;
+                else c.defenses[choix.id] = (c.defenses[choix.id] || 0) + 1;
+            }
+            if (c.ressources) {
+                c.ressources.nourriture = Math.round(c.ressources.nourriture * 1.05);
+                c.ressources.eau = Math.round(c.ressources.eau * 1.05);
+                c.ressources.metaux = Math.round(c.ressources.metaux * 1.05);
+                c.ressources.metauxRares = Math.round(c.ressources.metauxRares * 1.05);
+                c.ressources.carburant = Math.round(c.ressources.carburant * 1.05);
+            }
+        });
+        camps._jourMaj = jourCle;
+    }
+    return pillardsParVille[cle];
 }
-}
-pillardsParVille[cle] = camps;
-}
-return pillardsParVille[cle];
-}
+
 function getDisponibilitePays(pays) {
-const villes = europeData[pays] || [];
-const totalQuartiers = villes.length * 20;
-let occupes = 0;
-villes.forEach(function(ville) { occupes += Object.keys(getPillardsPourVille(pays, ville)).length; });
-if (gameState.joueur && gameState.joueur.pays === pays) occupes += 1;
-const libres = totalQuartiers - occupes;
-return { total: totalQuartiers, libres: libres, pourcentageLibre: totalQuartiers > 0 ? Math.round((libres / totalQuartiers) * 100) : 0 };
+    const villes = europeData[pays] || [];
+    const totalQuartiers = villes.length * 20;
+    let occupes = 0;
+    villes.forEach(function(ville) {
+        occupes += Object.keys(getPillardsPourVille(pays, ville)).filter(function(k) { return k !== "_jourMaj"; }).length;
+    });
+    if (gameState.joueur && gameState.joueur.pays === pays) occupes += 1;
+    const libres = totalQuartiers - occupes;
+    return { total: totalQuartiers, libres: libres, pourcentageLibre: totalQuartiers > 0 ? Math.round((libres / totalQuartiers) * 100) : 0 };
 }
-let creationState = { sexe: "H", variantIndex: 1 };
 function genererAvatarFallbackSVG(sexe, variant) {
 const peaux = ["#f1c27d", "#e0ac69", "#c68642", "#ffdbac", "#8d5524"];
 const cheveuxH = ["#3b2f2f", "#78350f", "#1c1917", "#b45309", "#57534e"];
@@ -1384,6 +1540,18 @@ function updateUI() {
 
         const btnAdminPanel = document.getElementById("btn-admin-panel");
     if (btnAdminPanel) btnAdminPanel.style.display = estCompteAdminPerso() ? "inline-block" : "none";
+    const timersRespawn = document.querySelectorAll(".pillard-respawn-timer");
+    if (timersRespawn.length > 0) {
+        const nowRespawn = Date.now();
+        let doitRafraichirCarte = false;
+        timersRespawn.forEach(function(el) {
+            const fin = Number(el.getAttribute("data-respawn") || 0);
+            const reste = Math.ceil((fin - nowRespawn) / 1000);
+            if (reste <= 0) doitRafraichirCarte = true;
+            else el.textContent = "Régénération dans " + formatDureeSecondes(reste);
+        });
+        if (doitRafraichirCarte && typeof updateMap === "function") updateMap();
+    }
 }
 function toggleYieldPanel() {
 
@@ -2888,7 +3056,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
                 "</div>" +
             "</div>" +
 
-                        "<h3 style='color:#fbbf24;font-size:1.05rem;margin:0 0 10px 0;'>📊 Projection des 10 prochains niveaux</h3>" +
+                                               "<h3 style='color:#fbbf24;font-size:1.05rem;margin:0 0 10px 0;'>📊 Projection des 10 prochains niveaux</h3>" +
             "<div style='overflow-x:auto;border:1px solid #44403c;border-radius:8px;'>" +
                 "<table style='width:100%;border-collapse:collapse;font-size:0.86rem;text-align:left;'>" +
                     "<thead>" +
@@ -2904,7 +3072,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
                             "<th style='padding:8px;'>Durée</th>" +
                         "</tr>" +
                     "</thead>" +
-                                        "<tbody>" + lignesTableau + "</tbody>" +
+                    "<tbody>" + lignesTableau + "</tbody>" +
                 "</table>" +
             "</div>" +
         "</div>";
@@ -3130,4 +3298,141 @@ function ouvrirFicheDetailRecherche(index) {
                 "</table>" +
             "</div>" +
         "</div>";
+        }
+ // =========================================================
+// SUPPORT / CONTACT ADMIN PAR E-MAIL (FORMSPREE + COPIE JEU)
+// =========================================================
+const FORMSPREE_ENDPOINT_URL = "https://formspree.io/f/xvkrgykl";
+
+function injecterBoutonSupportAdmin() {
+    if (document.getElementById("btn-support-admin-global")) return;
+    const nav = document.querySelector("nav") || document.querySelector(".sidebar") || document.body;
+    const btn = document.createElement("button");
+    btn.id = "btn-support-admin-global";
+    btn.type = "button";
+    btn.textContent = "🆘 Aide / Contact Admin";
+    btn.style.cssText = "margin-top:10px;width:100%;padding:9px 12px;background:#1e3a8a;color:#bfdbfe;border:1px solid #3b82f6;border-radius:6px;font-weight:bold;cursor:pointer;";
+    btn.onclick = ouvrirModalSupportAdmin;
+    nav.appendChild(btn);
 }
+
+function ouvrirModalSupportAdmin() {
+    if (!gameState || !gameState.joueur) return;
+    let modal = document.getElementById("support-admin-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "support-admin-modal";
+        document.body.appendChild(modal);
+    }
+
+    const j = gameState.joueur;
+    const emailParDefaut = (currentAccountEmail && currentAccountEmail.indexOf("@") !== -1) ? currentAccountEmail : "";
+
+    modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.onclick = function(e) { if (e.target === modal) modal.style.display = "none"; };
+
+    modal.innerHTML =
+        "<div style='width:100%;max-width:540px;background:#1c1917;border:2px solid #3b82f6;border-radius:12px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.95);color:#e7e5e4;'>" +
+            "<div style='display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #44403c;padding-bottom:12px;margin-bottom:16px;'>" +
+                "<h2 style='color:#60a5fa;margin:0;font-size:1.25rem;'>🆘 Contacter l'Administration</h2>" +
+                "<button type='button' onclick='document.getElementById(\"support-admin-modal\").style.display=\"none\"' style='background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;padding:5px 10px;cursor:pointer;'>✕</button>" +
+            "</div>" +
+
+            "<div style='background:#292524;border:1px solid #44403c;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:0.85rem;color:#a8a29e;'>" +
+                "Infos jointes automatiquement : <strong style='color:#e7e5e4;'>" + j.pseudo + "</strong> • Quartier principal : <strong style='color:#e7e5e4;'>" + j.pays + " - " + j.ville + " #" + j.quartier + "</strong>" +
+            "</div>" +
+
+            "<div style='display:flex;flex-direction:column;gap:10px;'>" +
+                "<label style='font-size:0.9rem;font-weight:bold;color:#fbbf24;'>Catégorie de la demande :</label>" +
+                "<select id='support-cat-select' style='padding:9px;background:#292524;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                    "<option value='🐛 Bug trouvé'>🐛 Bug trouvé dans le jeu</option>" +
+                    "<option value='🚨 Tricherie avérée / Faille'>🚨 Tricherie avérée / Exploitation de faille</option>" +
+                    "<option value='⚠️ Problème avec un autre joueur'>⚠️ Problème avec un autre joueur (insultes, harcèlement...)</option>" +
+                    "<option value='💡 Idée / Suggestion'>💡 Idée ou suggestion d'amélioration</option>" +
+                    "<option value='❓ Question / Autre'>❓ Question générale / Autre</option>" +
+                "</select>" +
+
+                "<label style='font-size:0.9rem;font-weight:bold;color:#fbbf24;'>Votre adresse e-mail (pour vous répondre) :</label>" +
+                "<input type='email' id='support-email-input' value='" + emailParDefaut + "' placeholder='votre.email@exemple.com' style='padding:9px;background:#292524;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+
+                "<label style='font-size:0.9rem;font-weight:bold;color:#fbbf24;'>Détails de votre demande :</label>" +
+                "<textarea id='support-msg-input' rows='5' placeholder='Expliquez en détail ce qui s’est passé (pseudo concerné, heure, manipulation effectuée...)' style='padding:9px;background:#292524;color:#fff;border:1px solid #57534e;border-radius:6px;resize:vertical;'></textarea>" +
+
+                "<div style='display:flex;gap:10px;margin-top:6px;'>" +
+                    "<button type='button' id='btn-send-support-mail' onclick='envoyerTicketSupportAdmin()' style='flex:1;padding:11px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>📨 Envoyer à l'Admin</button>" +
+                    "<button type='button' onclick='document.getElementById(\"support-admin-modal\").style.display=\"none\"' style='padding:11px 16px;background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;cursor:pointer;'>Annuler</button>" +
+                "</div>" +
+            "</div>" +
+        "</div>";
+}
+
+async function envoyerTicketSupportAdmin() {
+    const cat = document.getElementById("support-cat-select").value;
+    const emailJoueur = document.getElementById("support-email-input").value.trim();
+    const details = document.getElementById("support-msg-input").value.trim();
+    const btnSend = document.getElementById("btn-send-support-mail");
+
+    if (!emailJoueur || emailJoueur.indexOf("@") === -1) {
+        alert("Veuillez indiquer une adresse e-mail valide pour que l'administration puisse vous répondre.");
+        return;
+    }
+    if (details.length < 10) {
+        alert("Veuillez décrire votre demande un peu plus en détail (minimum 10 caractères).");
+        return;
+    }
+
+    const j = gameState.joueur;
+    const dateHeure = new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "medium" });
+    const quartierPrincipal = j.pays + " - " + j.ville + " - Quartier #" + j.quartier;
+
+    btnSend.disabled = true;
+    btnSend.textContent = "⏳ Envoi en cours...";
+
+    const payload = {
+        _subject: "[Survie 2100] " + cat + " — " + j.pseudo,
+        _replyto: emailJoueur,
+        Categorie: cat,
+        Pseudo_Joueur: j.pseudo,
+        Quartier_Principal: quartierPrincipal,
+        Date_et_Heure: dateHeure,
+        Email_Contact_Joueur: emailJoueur,
+        Compte_Connecte: currentAccountEmail || "Non renseigné",
+        Message_Detaille: details
+    };
+
+    try {
+        const res = await fetch(FORMSPREE_ENDPOINT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error("Erreur HTTP Formspree");
+
+        if (typeof cloudPosterCourrierDirect === "function") {
+            await cloudPosterCourrierDirect("joakim.bosmans@gmail.com", {
+                id: "ticket_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+                categorie: "joueur",
+                sousType: "message",
+                expediteur: "🆘 Ticket : " + j.pseudo,
+                expediteurEmail: currentAccountEmail || "",
+                sujet: cat + " (" + j.pseudo + ")",
+                contenu: "📅 Date/Heure : " + dateHeure + "\n📍 Quartier principal : " + quartierPrincipal + "\n📧 E-mail : " + emailJoueur + "\n\n📝 Détails :\n" + details,
+                date: dateHeure,
+                lu: false
+            });
+        }
+
+        document.getElementById("support-admin-modal").style.display = "none";
+        alert("✅ Votre demande a bien été transmise à l'administrateur ! Nous vous répondrons par e-mail dès que possible.");
+    } catch (err) {
+        alert("❌ Erreur lors de l'envoi de l'e-mail. Vérifiez votre connexion et réessayez.");
+    } finally {
+        if (btnSend) {
+            btnSend.disabled = false;
+            btnSend.textContent = "📨 Envoyer à l'Admin";
+        }
+    }
+}
+
+window.addEventListener("load", injecterBoutonSupportAdmin);
+
