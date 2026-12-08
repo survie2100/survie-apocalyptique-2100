@@ -461,6 +461,49 @@ survivantsList.push({ id: a.id, nom: a.nom, categorie: a.categorie, qty: a.qty }
 }
 });
 trajet.unites = survivantsList;
+
+if (survivantsList.length > 0) {
+    let totalInfSurv = 0;
+    let vitInfMinSurv = 9999;
+    let capTransportSurv = 0;
+    let vitVehMinSurv = 9999;
+    let nbVehSurv = 0;
+
+    survivantsList.forEach(function(s) {
+        if (s.categorie === "sol") {
+            const refU = gameState.unitesSol.find(function(x) { return x.id === s.id; });
+            if (refU) {
+                totalInfSurv += s.qty;
+                const vEff = Math.round(refU.vitesse * bonusVitInf);
+                if (vEff < vitInfMinSurv) vitInfMinSurv = vEff;
+            }
+        } else {
+            const refV = gameState.vehicules.find(function(x) { return x.id === s.id; });
+            if (refV) {
+                nbVehSurv += s.qty;
+                capTransportSurv += (refV.transportCap || 0) * s.qty;
+                const vEff = Math.round(refV.vitesse * bonusVitVeh);
+                if (vEff < vitVehMinSurv) vitVehMinSurv = vEff;
+            }
+        }
+    });
+
+    let vitesseRetourBase = 0;
+    if (nbVehSurv === 0) {
+        vitesseRetourBase = vitInfMinSurv;
+    } else if (totalInfSurv <= capTransportSurv) {
+        vitesseRetourBase = vitVehMinSurv;
+    } else {
+        vitesseRetourBase = Math.min(vitInfMinSurv, vitVehMinSurv);
+    }
+
+    const speedPctRetour = trajet.speedPct || 100;
+    const vitRetourEff = Math.max(1, Math.round(vitesseRetourBase * (speedPctRetour / 100)));
+    const distRetour = getFacteurDistance(cible);
+    const tempsRetourSec = Math.max(10, Math.round((distRetour * 1800) / vitRetourEff));
+    const momentImpact = trajet.arriveeTimestamp || Date.now();
+    trajet.retourTimestamp = momentImpact + (tempsRetourSec * 1000);
+}
 const defRestants = defForce.reduce(function(sum, x) { return sum + x.qty; }, 0);
 const atkRestants = atkForce.reduce(function(sum, x) { return sum + x.qty; }, 0);
 const pertesUnitesDef = {};
