@@ -1420,6 +1420,15 @@ function renderCampVisual() {
         layer.appendChild(imgEl);
     });
 }
+function formaterGrandNombre(val) {
+    const n = Math.floor(Number(val) || 0);
+    const abs = Math.abs(n);
+    if (abs >= 1e12) return (n / 1e12).toFixed(2).replace(".", ",") + "T";
+    if (abs >= 1e9)  return (n / 1e9).toFixed(2).replace(".", ",") + "G";
+    if (abs >= 1e6)  return (n / 1e6).toFixed(2).replace(".", ",") + "M";
+    if (abs >= 1e4)  return (n / 1e3).toFixed(1).replace(".", ",") + "k";
+    return n.toLocaleString("fr-FR");
+}
 
 function updateUI() {
     if (!document.getElementById("res-nourriture") || !document.getElementById("qg-max-lvl")) return;
@@ -1427,11 +1436,20 @@ function updateUI() {
     const stats = getStatsGlobales();
     const j = gameState.joueur;
 
-    document.getElementById("res-nourriture").textContent = Math.floor(ctx.ressources.nourriture);
-    document.getElementById("res-eau").textContent = Math.floor(ctx.ressources.eau);
-    document.getElementById("res-metaux").textContent = Math.floor(ctx.ressources.metaux);
-    document.getElementById("res-metaux-rares").textContent = Math.floor(ctx.ressources.metauxRares);
-    document.getElementById("res-carburant").textContent = Math.floor(ctx.ressources.carburant);
+        const mapResDom = {
+        "res-nourriture": ctx.ressources.nourriture,
+        "res-eau": ctx.ressources.eau,
+        "res-metaux": ctx.ressources.metaux,
+        "res-metaux-rares": ctx.ressources.metauxRares,
+        "res-carburant": ctx.ressources.carburant
+    };
+    Object.keys(mapResDom).forEach(function(domId) {
+        const el = document.getElementById(domId);
+        if (!el) return;
+        const valExacte = Math.floor(mapResDom[domId] || 0);
+        el.textContent = formaterGrandNombre(valExacte);
+        el.title = valExacte.toLocaleString("fr-FR");
+    });
 
     const mapRates = { nourriture: "rate-nourriture", eau: "rate-eau", metaux: "rate-metaux", metauxRares: "rate-metaux-rares", carburant: "rate-carburant" };
     Object.keys(mapRates).forEach(function(resKey) {
