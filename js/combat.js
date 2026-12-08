@@ -68,8 +68,9 @@ function ouvrirCombatModal(target) {
     const tourNiv = getBatMilLevel("tour_observation");
     document.getElementById("spy-info-text").textContent = "Espionnes disponibles : " + (esp ? esp.quantite : 0) + " | Tour d'observation Niv. " + tourNiv + " (+" + (tourNiv * 10) + "% réussite, " + (1 + Math.floor(tourNiv / 2)) + " espionnage(s) simultané(s)).";
 
-    const mis = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
-    document.getElementById("missile-info-text").textContent = "Missiles en silo : " + (mis ? mis.quantite : 0) + ". Chaque missile ennemi a 50% de chance d'être intercepté individuellement par un missile adverse.";
+        const misInp = document.getElementById("missile-count-input");
+    if (misInp) misInp.oninput = recalculerLogistiqueMissile;
+    recalculerLogistiqueMissile();
 
     switchCombatTab("raid");
     recalculerLogistiqueRaid();
@@ -185,6 +186,24 @@ function recalculerLogistiqueSpy() {
     document.getElementById("spy-logi-temps").textContent = "Temps Aller : " + formatDureeSecondes(tempsAllerSec) + " | Temps Aller-Retour : " + formatDureeSecondes(tempsAllerSec * 2);
     document.getElementById("spy-logi-fuel").textContent = "Carburant requis (Aller-Retour) : " + fuelReq + " Carburant";
     return { qty: qty, speedPct: speedPct, vitEffective: vitEffective, tempsAllerSec: tempsAllerSec, fuelReq: fuelReq };
+}
+function recalculerLogistiqueMissile() {
+    if (!currentTarget) return null;
+    const ctx = getZoneCombatActive();
+    const mis = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
+    const nbTires = Math.max(1, parseInt(document.getElementById("missile-count-input") ? document.getElementById("missile-count-input").value : "1", 10) || 1);
+    const dist = getFacteurDistance(currentTarget);
+    const vitBalistique = 600;
+    const tempsVolSec = Math.max(3, Math.round((dist * 1800) / vitBalistique));
+    const fuelReq = Math.ceil(nbTires * 80 * dist);
+
+    const infoEl = document.getElementById("missile-info-text");
+    if (infoEl) {
+        infoEl.textContent = "Missiles en silo : " + (mis ? mis.quantite : 0) +
+            " | Vitesse balistique fixe : " + vitBalistique + " (Temps de vol : " + formatDureeSecondes(tempsVolSec) + ")" +
+            " | Carburant requis : " + fuelReq + " Carburant (80/missile × distance) — Interception défense : 0 carburant.";
+    }
+    return { nbTires: nbTires, vitBalistique: vitBalistique, tempsVolSec: tempsVolSec, fuelReq: fuelReq };
 }
 
 function executerEspionnage() {
@@ -707,11 +726,19 @@ ajouterRapportCourrier("Espionnage raté (Fuite) : " + cible.nom, msg);
 function executerTirMissiles() {
     if (!currentTarget) return;
     if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
-    const ctx = getZoneCombatActive();
+        const ctx = getZoneCombatActive();
+    const logiMis = recalculerLogistiqueMissile();
     const misAtk = (ctx.defenses || []).find(function(d) { return d.id === "missile"; });
-    const nbTires = Math.max(1, parseInt(document.getElementById("missile-count-input").value, 10) || 1);
-    if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo sur ce quartier !"); return; }
+    const nbTires = logiMis ? logiMis.nbTires : Math.max(1, parseInt(document.getElementById("missile-count-input").value, 10) || 1);
+    const fuelReq = logiMis ? logiMis.fuelReq : Math.ceil(nbTires * 80 * getFacteurDistance(currentTarget));
 
+    if (!misAtk || misAtk.quantite < nbTires) { alert("Pas assez de Missiles en silo sur ce quartier !"); return; }
+    if ((ctx.ressources.carburant || 0) < fuelReq) {
+        alert("Pas assez de Carburant pour le lancement balistique (" + fuelReq + " Carburant requis) !");
+        return;
+    }
+
+    ctx.ressources.carburant -= fuelReq;
     misAtk.quantite -= nbTires;
     let interceptes = 0;
     let touches = 0;
@@ -892,8 +919,8 @@ function executerTirMissiles() {
     }
 
     const pctRestantAtk = touches > 0 ? (" (Forces adverses restantes : " + Math.round(Math.pow(0.85, touches) * 100) + " %)") : "";
-    const texteRapport = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
-        "Interceptés : " + interceptes + " | Impacts au but : " + touches + pctRestantAtk +
+        const texteRapport = "Frappe de " + nbTires + " missile(s) sur " + currentTarget.nom + " (" + currentTarget.ville + " #" + currentTarget.quartier + ") :\n" +
+        "Carburant consommé : -" + fuelReq + " | Interceptés : " + interceptes + " | Impacts au but : " + touches + pctRestantAtk +
 (!currentTarget.estBot ? ("\n🎖️ Points militaires PvP gagnés : +" + ptsAttaqueMissiles + " pts Attaque") : "") +
 "\n\n" + logDetails.join("\n");
 ajouterRapportCourrier("Frappe de missiles : " + currentTarget.nom, texteRapport);
