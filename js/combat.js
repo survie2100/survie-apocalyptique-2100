@@ -395,7 +395,6 @@ journalCombat.push("\n--- FORCES EN PRÉSENCE ---");
 journalCombat.push("Attaquant : " + atkForce.map(function(u) { return u.qty + "x " + u.nom; }).join(", "));
 journalCombat.push("Défenseur : " + (defForce.length > 0 ? defForce.map(function(u) { return u.qty + "x " + u.nom; }).join(", ") : "Aucune défense"));
 let tour = 0;
-let tour = 0;
 while (tour < 20 && atkForce.some(function(x) { return x.qty > 0; }) && defForce.some(function(x) { return x.qty > 0; })) {
     tour++;
     journalCombat.push("\n========== TOUR " + tour + " ==========");
