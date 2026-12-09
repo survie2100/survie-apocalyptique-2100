@@ -28,7 +28,19 @@ function getCloudHeaders(avecJson) {
 }
 
 async function verifierStatutAdminServeur() {
-    const sb = getSupabaseClient();
+    let sb = getSupabaseClient();
+    if (!sb) {
+        await new Promise(function(r) { setTimeout(r, 400); });
+        sb = getSupabaseClient();
+    }
+    if (sb && !supabaseAccessToken) {
+        try {
+            const { data } = await sb.auth.getSession();
+            if (data && data.session && data.session.access_token) {
+                supabaseAccessToken = data.session.access_token;
+            }
+        } catch (e) {}
+    }
     if (!sb || !supabaseAccessToken) {
         serveurEstAdminVerifie = false;
         return false;
@@ -39,6 +51,8 @@ async function verifierStatutAdminServeur() {
     } catch (e) {
         serveurEstAdminVerifie = false;
     }
+    const btnAdmin = document.getElementById("btn-admin-panel");
+    if (btnAdmin) btnAdmin.style.display = serveurEstAdminVerifie ? "inline-block" : "none";
     return serveurEstAdminVerifie;
 }
 
