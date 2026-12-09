@@ -574,6 +574,7 @@ function getDisponibilitePays(pays) {
     const libres = totalQuartiers - occupes;
     return { total: totalQuartiers, libres: libres, pourcentageLibre: totalQuartiers > 0 ? Math.round((libres / totalQuartiers) * 100) : 0 };
 }
+let creationState = { sexe: "H", variantIndex: 1 };
 function genererAvatarFallbackSVG(sexe, variant) {
 const peaux = ["#f1c27d", "#e0ac69", "#c68642", "#ffdbac", "#8d5524"];
 const cheveuxH = ["#3b2f2f", "#78350f", "#1c1917", "#b45309", "#57534e"];
