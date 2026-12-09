@@ -5,14 +5,14 @@
 			<meta name="viewport" content="width=device-width, initial-scale=1.0">
 				<title>Survie Apocalyptique - Europe 2100</title>
 				<link rel="stylesheet" href="css/style.css">
-					<script src="https://jsdelivr.net"></script>
-				</head>
+	</head>
 	<body>
 		<div id="app-root"></div>
 		<script>
 			(function() {
 			const v = Date.now();
 			const scripts = [
+			"https://jsdelivr.net",
 			"js/europe.js",
 			"js/data.js",
 			"js/auth.js",
@@ -23,14 +23,12 @@
 			"js/game.js",
 			"js/cloud.js"
 			];
-			function loadNext(i) {
-			if (i >= scripts.length) return;
+			scripts.forEach(function(src) {
 			const s = document.createElement("script");
-			s.src = scripts[i] + "?v=" + v;
-			s.onload = function() { loadNext(i + 1); };
+			s.src = src.indexOf("http") === 0 ? src : (src + "?v=" + v);
+			s.async = false;
 			document.body.appendChild(s);
-			}
-			loadNext(0);
+			});
 			})();
 		</script>
 	</body>
