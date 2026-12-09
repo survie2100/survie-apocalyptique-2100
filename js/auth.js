@@ -83,8 +83,9 @@ async function handleRegister() {
     if (pass.length < 6) { alert("Le mot de passe doit contenir au moins 6 caractères !"); return; }
     if (pass !== confirmPass) { alert("Les deux mots de passe ne correspondent pas !"); return; }
 
-    if (typeof supabaseClient !== "undefined" && supabaseClient) {
-        const { data, error } = await supabaseClient.auth.signUp({ email: email, password: pass });
+    const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
+    if (sb) {
+        const { data, error } = await sb.auth.signUp({ email: email, password: pass });
         if (error) {
             if (error.message && error.message.toLowerCase().indexOf("already registered") !== -1) {
                 alert("Un compte existe déjà avec cette adresse. Connectez-vous !");
@@ -117,8 +118,9 @@ async function handleLogin() {
     const accounts = getAllAccounts();
     let compte = accounts[email];
 
-    if (typeof supabaseClient !== "undefined" && supabaseClient) {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({ email: email, password: pass });
+    const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
+    if (sb) {
+        const { data, error } = await sb.auth.signInWithPassword({ email: email, password: pass });
         if (data && data.session) {
             supabaseAccessToken = data.session.access_token;
         } else {
@@ -137,7 +139,7 @@ async function handleLogin() {
                 alert("Adresse e-mail ou mot de passe incorrect !");
                 return;
             }
-            const signUpRes = await supabaseClient.auth.signUp({ email: email, password: pass });
+            const signUpRes = await sb.auth.signUp({ email: email, password: pass });
             if (signUpRes.error || !signUpRes.data || !signUpRes.data.session) {
                 alert("Adresse e-mail ou mot de passe incorrect !");
                 return;
@@ -173,8 +175,9 @@ async function handleLogin() {
 }
 
 async function handleGoogleAuth() {
-    if (typeof supabaseClient !== "undefined" && supabaseClient) {
-        const { error } = await supabaseClient.auth.signInWithOAuth({
+    const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
+    if (sb) {
+        const { error } = await sb.auth.signInWithOAuth({
             provider: "google",
             options: { redirectTo: window.location.origin + window.location.pathname }
         });
@@ -232,7 +235,7 @@ async function ouvrirSessionJoueur(email) {
     if (aUnPerso && compte.gameState) {
         const def = createDefaultGameState();
         const ancienTick = compte.gameState.lastTickTimestamp || 0;
-gameState = Object.assign(def, compte.gameState);
+        gameState = Object.assign(def, compte.gameState);
 gameState.joueur = Object.assign({}, def.joueur, compte.gameState.joueur || {});
 gameState.lastTickTimestamp = ancienTick;
 if (!Array.isArray(gameState.colonies)) gameState.colonies = new Array();
@@ -285,8 +288,9 @@ document.getElementById("creation-modal").classList.remove("hidden");
 async function handleLogout() {
 if (gameState) gameState.lastTickTimestamp = (typeof getServerNow === "function") ? getServerNow() : Date.now();
 saveCurrentPlayerState();
-if (typeof supabaseClient !== "undefined" && supabaseClient) {
-try { await supabaseClient.auth.signOut(); } catch (e) {}
+const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
+if (sb) {
+try { await sb.auth.signOut(); } catch (e) {}
 }
 supabaseAccessToken = null;
 serveurEstAdminVerifie = false;
@@ -396,9 +400,10 @@ updateMap();
 return true;
 }
 async function restaurerSessionAuChargement() {
-if (typeof supabaseClient !== "undefined" && supabaseClient) {
+const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
+if (sb) {
 try {
-const { data } = await supabaseClient.auth.getSession();
+const { data } = await sb.auth.getSession();
 if (data && data.session && data.session.user && data.session.user.email) {
 supabaseAccessToken = data.session.access_token;
 const emailAuth = data.session.user.email.trim().toLowerCase();

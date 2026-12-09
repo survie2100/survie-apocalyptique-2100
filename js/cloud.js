@@ -1,9 +1,16 @@
 // SYNCHRONISATION MULTIJOUEUR SÉCURISÉE (CARTE PAR VILLE + PROFILS PUBLICS ANONYMISÉS + BOÎTE PRIVÉE)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
-const supabaseClient = (typeof window.supabase !== "undefined")
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
+let _supabaseClientInstance = null;
+function getSupabaseClient() {
+    if (_supabaseClientInstance) return _supabaseClientInstance;
+    try {
+        if (window.supabase && typeof window.supabase.createClient === "function") {
+            _supabaseClientInstance = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+    } catch (e) {}
+    return _supabaseClientInstance;
+}
 let supabaseAccessToken = null;
 let serveurEstAdminVerifie = false;
 
@@ -21,12 +28,13 @@ function getCloudHeaders(avecJson) {
 }
 
 async function verifierStatutAdminServeur() {
-    if (!supabaseClient || !supabaseAccessToken) {
+    const sb = getSupabaseClient();
+    if (!sb || !supabaseAccessToken) {
         serveurEstAdminVerifie = false;
         return false;
     }
     try {
-        const { data, error } = await supabaseClient.from("admins").select("user_id").maybeSingle();
+        const { data, error } = await sb.from("admins").select("user_id").maybeSingle();
         serveurEstAdminVerifie = Boolean(data && !error);
     } catch (e) {
         serveurEstAdminVerifie = false;
