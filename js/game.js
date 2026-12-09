@@ -1858,8 +1858,19 @@ const facteur = Math.max(0.1, Math.pow(0.9, nivImprimerie));
 return { metaux: Math.max(10, Math.floor(rech.coutMetaux * facteur)), metauxRares: Math.floor(rech.coutMetauxRares * facteur) };
 }
 function renderRecherches() {
-const container = document.getElementById("list-recherches");
-if (!container) return;
+    const container = document.getElementById("list-recherches");
+    if (!container) return;
+    if (gameState && Array.isArray(gameState.recherches) && typeof createDefaultGameState === "function") {
+        const defRech = createDefaultGameState().recherches || [];
+        let ajoutesR = false;
+        defRech.forEach(function(rDef) {
+            if (!gameState.recherches.some(function(r) { return r.id === rDef.id; })) {
+                gameState.recherches.push(JSON.parse(JSON.stringify(rDef)));
+                ajoutesR = true;
+            }
+        });
+        if (ajoutesR && typeof saveCurrentPlayerState === "function") saveCurrentPlayerState();
+    }
 const biblioLvl = getBatCivilLevel("bibliotheque");
 const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
 container.innerHTML = "";
