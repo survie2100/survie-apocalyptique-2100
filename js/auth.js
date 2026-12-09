@@ -82,18 +82,36 @@ async function handleRegister() {
     if (!email || email.indexOf("@") === -1) { alert("Veuillez entrer une adresse e-mail valide !"); return; }
     if (pass.length < 6) { alert("Le mot de passe doit contenir au moins 6 caractères !"); return; }
     if (pass !== confirmPass) { alert("Les deux mots de passe ne correspondent pas !"); return; }
-
+    
+    if (typeof verifierEmailBanniServeur === "function" && await verifierEmailBanniServeur(email)) {
+        alert("⛔ Cette adresse e-mail a été bannie définitivement par l'administration.");
+        return;
+    }
     const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
     if (sb) {
         const { data, error } = await sb.auth.signUp({ email: email, password: pass });
-        if (error) {
+                if (error) {
             if (error.message && error.message.toLowerCase().indexOf("already registered") !== -1) {
-                alert("Un compte existe déjà avec cette adresse. Connectez-vous !");
-                switchAuthTab("login");
+                const existantCloud = await recupererCompteDepuisCloud(email);
+                if (!existantCloud || !existantCloud.personnageCree) {
+                    const loginRetry = await sb.auth.signInWithPassword({ email: email, password: pass });
+                    if (loginRetry.data && loginRetry.data.session && loginRetry.data.session.access_token) {
+                        supabaseAccessToken = loginRetry.data.session.access_token;
+                        localStorage.setItem("survie2100_jwt", supabaseAccessToken);
+                    } else {
+                        alert("Ce compte a été réinitialisé par l'administration : connectez-vous dans l'onglet Connexion avec votre ancien mot de passe pour recréer votre personnage !");
+                        switchAuthTab("login");
+                        return;
+                    }
+                } else {
+                    alert("Un compte actif existe déjà avec cette adresse. Connectez-vous !");
+                    switchAuthTab("login");
+                    return;
+                }
             } else {
                 alert("Erreur d'inscription : " + error.message);
+                return;
             }
-            return;
         }
         if (data && data.session && data.session.access_token) {
             supabaseAccessToken = data.session.access_token;
@@ -116,6 +134,10 @@ async function handleLogin() {
     const chkRem = document.getElementById("login-remember");
     if (!email || !pass) { alert("Veuillez remplir votre e-mail et votre mot de passe !"); return; }
 
+    if (typeof verifierEmailBanniServeur === "function" && await verifierEmailBanniServeur(email)) {
+        alert("⛔ Cette adresse e-mail a été bannie définitivement par l'administration.");
+        return;
+    }
     const accounts = getAllAccounts();
     let compte = accounts[email];
 
@@ -209,6 +231,11 @@ async function ouvrirSessionJoueur(email) {
     const emailNorm = (email || "").trim().toLowerCase();
     currentAccountEmail = emailNorm;
     localStorage.setItem("survie2100_active_user", emailNorm);
+        if (typeof verifierEmailBanniServeur === "function" && await verifierEmailBanniServeur(emailNorm)) {
+        alert("⛔ Ce compte a été banni définitivement par l'administration.");
+        await handleLogout();
+        return;
+    }
 
     if (typeof verifierStatutAdminServeur === "function") {
         await verifierStatutAdminServeur();
@@ -254,15 +281,26 @@ if (!gameState.filesProduction) gameState.filesProduction = { batiments: new Arr
 if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = new Array();
 const bQg = (gameState.batimentsCivils || new Array()).find(function(b) { return b.id === "qg"; });
 if (bQg) bQg.coutEnergie = 0;
-def.recherches.forEach(function(rDef) {
-const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
-if (!existante) {
-gameState.recherches.unshift(rDef);
-} else {
-existante.image = rDef.image;
-existante.effetTexte = rDef.effetTexte;
-}
-});
+        def.recherches.forEach(function(rDef) {
+            const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
+            if (!existante) {
+                gameState.recherches.unshift(rDef);
+            } else {
+                existante.image = rDef.image;
+                existante.effetTexte = rDef.effetTexte;
+            }
+        });
+
+        def.batimentsCivils.forEach(function(bDef) {
+            if (!gameState.batimentsCivils.some(function(b) { return b.id === bDef.id; })) {
+                gameState.batimentsCivils.push(JSON.parse(JSON.stringify(bDef)));
+            }
+            (gameState.colonies || new Array()).forEach(function(col) {
+                if (Array.isArray(col.batimentsCivils) && !col.batimentsCivils.some(function(b) { return b.id === bDef.id; })) {
+                    col.batimentsCivils.push(JSON.parse(JSON.stringify(bDef)));
+                }
+            });
+        });
 if (typeof rattraperTempsHorsLigne === "function") {
 rattraperTempsHorsLigne();
 }

@@ -75,6 +75,21 @@ async function verifierStatutAdminServeur() {
     return serveurEstAdminVerifie;
 }
 
+async function verifierEmailBanniServeur(email) {
+    if (!cloudEstConfigure() || !email) return false;
+    const mailNorm = email.trim().toLowerCase();
+    try {
+        const res = await fetch(SUPABASE_URL + "/rest/v1/banned_emails?email=eq." + encodeURIComponent(mailNorm) + "&select=email&limit=1", {
+            headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+        });
+        if (res.ok) {
+            const rows = await res.json();
+            return Array.isArray(rows) && rows.length > 0;
+        }
+    } catch (e) {}
+    return false;
+}
+
 let cloudSyncEnCours = false;
 let cloudDernierPush = new Object();
 let cloudMessagesTraites = new Object();

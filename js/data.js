@@ -24,7 +24,10 @@ const emplacementsCamp = {
     abattoir: { top: 61, left: 36, width: 8.5 },
     marche: { top: 61, left: 46, width: 8.5 },
     bibliotheque: { top: 61, left: 55, width: 7.5 },
-    bunker: { top: 61, left: 64, width: 8 }
+    bunker: { top: 61, left: 64, width: 8 },
+    stockage_vivres: { top: 47, left: 32, width: 7.5 },
+    stockage_metaux: { top: 47, left: 68, width: 8 },
+    stockage_carburant: { top: 53, left: 77, width: 7.5 },
 };
 
 const pointsCombatUnites = {
@@ -82,13 +85,16 @@ function createDefaultGameState() {
             { id: "grue", nom: "La grue", image: "assets/images/bat_grue.png", niveau: 0, blague: "Une vieille grue abandonnée dans une casse de voitures.", effetTexte: "-25% temps de construction des bâtiments civils / niv", typeEffet: "vitesseCivil", valeurEffet: 25, multCout: 1.8, coutMetaux: 350, coutMetauxRares: 50, coutTerrain: 2, coutEnergie: 10, coutCivils: 4 },
             { id: "cabane_gamin", nom: "Cabane de gamin", image: "assets/images/bat_cabane.png", niveau: 0, blague: "Vieille cabane perchée bricolée par des gosses.", effetTexte: "+10 Capacité civile / niv", typeEffet: "capCivile", valeurEffet: 10, multCout: 1.5, coutMetaux: 70, coutMetauxRares: 0, coutTerrain: 1, coutEnergie: 0, coutCivils: 0 },
             { id: "hotel_barricade", nom: "Hôtel barricadé", image: "assets/images/bat_hotel.png", niveau: 0, blague: "Grand hôtel barricadé de planches et de tôle rouillée.", effetTexte: "+60 Capacité civile / niv", typeEffet: "capCivile", valeurEffet: 60, multCout: 1.6, coutMetaux: 550, coutMetauxRares: 70, coutTerrain: 4, coutEnergie: 18, coutCivils: 0 },
-                        { id: "champ_tomate", nom: "Champ de tomates", image: "assets/images/bat_tomates.png", niveau: 0, blague: "Tomates radioactives labourées par des vers à deux têtes.", effetTexte: "Production progressive de Nourriture (base 15/h × 1,1^Niv)", typeEffet: "prod_nourriture", valeurEffet: 15, multCout: 1.55, coutMetaux: 80, coutMetauxRares: 10, coutTerrain: 2, coutEnergie: 2, coutCivils: 2 },
+            { id: "champ_tomate", nom: "Champ de tomates", image: "assets/images/bat_tomates.png", niveau: 0, blague: "Tomates radioactives labourées par des vers à deux têtes.", effetTexte: "Production progressive de Nourriture (base 15/h × 1,1^Niv)", typeEffet: "prod_nourriture", valeurEffet: 15, multCout: 1.55, coutMetaux: 80, coutMetauxRares: 10, coutTerrain: 2, coutEnergie: 2, coutCivils: 2 },
             { id: "abattoir", nom: "Abattoir du boucher", image: "assets/images/bat_abattoir.png", niveau: 0, blague: "Abattoir douteux avec des poules entassées.", effetTexte: "Production progressive de Nourriture (base 65/h × 1,1^Niv)", typeEffet: "prod_nourriture", valeurEffet: 65, multCout: 1.6, coutMetaux: 500, coutMetauxRares: 55, coutTerrain: 4, coutEnergie: 16, coutCivils: 6 },
             { id: "puits", nom: "Puits rafistolé", image: "assets/images/bat_puits.png", niveau: 0, blague: "Vieux puits en plein désert avec un seau troué.", effetTexte: "Production progressive d'Eau (base 15/h × 1,1^Niv)", typeEffet: "prod_eau", valeurEffet: 15, multCout: 1.55, coutMetaux: 80, coutMetauxRares: 10, coutTerrain: 1, coutEnergie: 2, coutCivils: 2 },
             { id: "station_epuration", nom: "Station d'épuration", image: "assets/images/bat_epuration.png", niveau: 0, blague: "Eau verte fluo avec des poissons à trois yeux.", effetTexte: "Production progressive d'Eau (base 65/h × 1,1^Niv)", typeEffet: "prod_eau", valeurEffet: 65, multCout: 1.6, coutMetaux: 500, coutMetauxRares: 55, coutTerrain: 4, coutEnergie: 16, coutCivils: 6 },
             { id: "centre_tri", nom: "Centre de tri", image: "assets/images/bat_tri.png", niveau: 0, blague: "Décharge géante remplie de frigos rouillés.", effetTexte: "Production progressive de Métaux (base 35/h × 1,1^Niv)", typeEffet: "prod_metaux", valeurEffet: 35, multCout: 1.55, coutMetaux: 110, coutMetauxRares: 15, coutTerrain: 3, coutEnergie: 6, coutCivils: 3 },
             { id: "mine_condamnee", nom: "Mine condamnée", image: "assets/images/bat_mine.png", niveau: 0, blague: "Panneaux danger, dynamite et squelette militaire.", effetTexte: "Production progressive de Métaux rares (base 15/h × 1,1^Niv)", typeEffet: "prod_metauxRares", valeurEffet: 15, multCout: 1.6, coutMetaux: 240, coutMetauxRares: 30, coutTerrain: 3, coutEnergie: 14, coutCivils: 5 },
             { id: "pompe_essence", nom: "Pompe à essence", image: "assets/images/bat_pompe.png", niveau: 0, blague: "Vieille station-service envahie par les ronces.", effetTexte: "Production progressive de Carburant (base 20/h × 1,1^Niv)", typeEffet: "prod_carburant", valeurEffet: 20, multCout: 1.6, coutMetaux: 320, coutMetauxRares: 45, coutTerrain: 2, coutEnergie: 14, coutCivils: 4 },
+            { id: "stockage_vivres", nom: "Garde-manger & Citernes", image: "assets/images/bat_stock_vivres.png", niveau: 0, blague: "Conserves cabossées et citernes rouillées cadenassées contre les gourmands.", effetTexte: "Plafond Nourriture & Eau : 1 000 de base (+60 % / niv)", typeEffet: "stock_vivres", valeurEffet: 1000, multCout: 1.65, coutMetaux: 120, coutMetauxRares: 15, coutTerrain: 2, coutEnergie: 2, coutCivils: 1 },
+            { id: "stockage_metaux", nom: "Entrepôt de ferraille & Coffres", image: "assets/images/bat_stock_metaux.png", niveau: 0, blague: "Conteneurs blindés et coffre-fort de banque récupéré dans les ruines.", effetTexte: "Plafond Métaux & Métaux rares : 2 500 de base (+60 % / niv)", typeEffet: "stock_metaux", valeurEffet: 2500, multCout: 1.65, coutMetaux: 180, coutMetauxRares: 20, coutTerrain: 3, coutEnergie: 4, coutCivils: 2 },
+            { id: "stockage_carburant", nom: "Réservoirs blindés", image: "assets/images/bat_stock_carburant.png", niveau: 0, blague: "Cuves d'essence soudées avec panneau « Défense absolue de fumer ».", effetTexte: "Plafond Carburant : 500 de base (+60 % / niv)", typeEffet: "stock_carburant", valeurEffet: 500, multCout: 1.65, coutMetaux: 260, coutMetauxRares: 35, coutTerrain: 2, coutEnergie: 6, coutCivils: 2 },
             { id: "panneaux_solaires", nom: "Panneaux solaires", image: "assets/images/bat_solaire.png", niveau: 0, blague: "Panneau gadget assemblé comme un Lego.", effetTexte: "+30 Énergie fixe par niv", typeEffet: "energieProd", valeurEffet: 30, multCout: 1.5, coutMetaux: 90, coutMetauxRares: 10, coutTerrain: 1, coutEnergie: 0, coutCivils: 1 },
             { id: "centrale_nucleaire", nom: "Centrale nucléaire", image: "assets/images/bat_nucleaire.png", niveau: 0, blague: "Centrale à l'abandon prête à exploser.", effetTexte: "+250 Énergie fixe par niv", typeEffet: "energieProd", valeurEffet: 250, multCout: 1.75, coutMetaux: 1400, coutMetauxRares: 220, coutTerrain: 6, coutEnergie: 0, coutCivils: 15 },
             { id: "bibliotheque", nom: "Bibliothèque municipale", image: "assets/images/bat_biblio.png", niveau: 0, blague: "Vieux fou barbu tendant un livre vers le ciel.", effetTexte: "Active le réseau de recherches (Niv. 1 min) & -10% temps / niv", typeEffet: "recherche", valeurEffet: 10, multCout: 1.75, coutMetaux: 280, coutMetauxRares: 50, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
@@ -112,6 +118,7 @@ recherches: [
 { id: "rech_petrole", nom: "Pompe à pétrole", image: "assets/images/rech_petrole.png", niveau: 0, effetTexte: "+10% production de Carburant / niv", typeEffet: "bonus_carburant", valeur: 10, coutMetaux: 300, coutMetauxRares: 35 },
 { id: "rech_baliser", nom: "Baliser", image: "assets/images/rech_baliser.png", niveau: 0, effetTexte: "+10% capacité de Terrain / niv", typeEffet: "bonus_terrain", valeur: 10, coutMetaux: 280, coutMetauxRares: 30 },
 { id: "rech_imprimerie", nom: "Imprimerie", image: "assets/images/rech_imprimerie.png", niveau: 0, effetTexte: "-10% coût des recherches / niv", typeEffet: "reduc_recherche", valeur: 10, coutMetaux: 350, coutMetauxRares: 40 },
+{ id: "rech_logistique", nom: "Optimisation logistique", image: "assets/images/rech_logistique.png", niveau: 0, effetTexte: "-10% coût des bâtiments de stockage / niv", typeEffet: "reduc_stockage", valeur: 10, coutMetaux: 320, coutMetauxRares: 40 },
 { id: "rech_chaine", nom: "Qualité chaîne de production", image: "assets/images/rech_chaine.png", niveau: 0, effetTexte: "-10% coût unités terrestres et véhicules / niv", typeEffet: "reduc_armee", valeur: 10, coutMetaux: 480, coutMetauxRares: 60 },
 { id: "rech_engage", nom: "On s'engage !", image: "assets/images/rech_engage.png", niveau: 0, effetTexte: "-10% temps fabrication unités terrestres / niv", typeEffet: "temps_infanterie", valeur: 20, coutMetaux: 240, coutMetauxRares: 25 },
 { id: "rech_travail", nom: "Travail pour tous", image: "assets/images/rech_travail.png", niveau: 0, effetTexte: "-10% temps fabrication véhicules / niv", typeEffet: "temps_vehicule", valeur: 10, coutMetaux: 320, coutMetauxRares: 35 },
@@ -147,6 +154,17 @@ defenses: [
 };
 }
 const arbrePrerequis = {
+stockage_vivres: [{ type: "civil", id: "qg", nom: "Quartier général", niv: 1 }],
+stockage_metaux: [{ type: "civil", id: "qg", nom: "Quartier général", niv: 1 }],
+stockage_carburant: [
+{ type: "civil", id: "qg", nom: "Quartier général", niv: 2 },
+{ type: "civil", id: "pompe_essence", nom: "Pompe à essence", niv: 1 }
+],
+rech_logistique: [
+{ type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 2 },
+{ type: "civil", id: "qg", nom: "Quartier général", niv: 3 }
+],
+
 grue: [{ type: "civil", id: "qg", nom: "Quartier général", niv: 2 }],
 bibliotheque: [
 { type: "civil", id: "qg", nom: "Quartier général", niv: 2 },

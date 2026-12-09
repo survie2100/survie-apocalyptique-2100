@@ -1311,6 +1311,41 @@ function getStatsGlobales() {
     return { qgLvl: qgLvl, terrainUsed: terrainUsed, terrainMax: terrainMax, energieUsed: energieUsed, energieMax: energieMax, civilsUsed: civilsUsed, civilsMax: civilsMax, capMilitaireUsed: capMilitaireUsed, capMilitaireMax: capMilitaireMax };
 }
 
+function getCapacitesStockageZone(zone) {
+    const z = zone || getActiveQuartierContext();
+    if (!z || !Array.isArray(z.batimentsCivils)) {
+        return { nourriture: 1000, eau: 1000, metaux: 2500, metauxRares: 2500, carburant: 500 };
+    }
+    const bViv = z.batimentsCivils.find(function(b) { return b.id === "stockage_vivres"; });
+    const bMet = z.batimentsCivils.find(function(b) { return b.id === "stockage_metaux"; });
+    const bCarb = z.batimentsCivils.find(function(b) { return b.id === "stockage_carburant"; });
+
+    const capViv = Math.round(1000 * Math.pow(1.6, bViv ? (bViv.niveau || 0) : 0));
+    const capMet = Math.round(2500 * Math.pow(1.6, bMet ? (bMet.niveau || 0) : 0));
+    const capCarb = Math.round(500 * Math.pow(1.6, bCarb ? (bCarb.niveau || 0) : 0));
+
+    return {
+        nourriture: capViv,
+        eau: capViv,
+        metaux: capMet,
+        metauxRares: capMet,
+        carburant: capCarb
+    };
+}
+
+function getCoutBatimentEffectif(bat) {
+    if (!bat) return { metaux: 0, metauxRares: 0, eau: 0 };
+    const estStockage = (bat.id === "stockage_vivres" || bat.id === "stockage_metaux" || bat.id === "stockage_carburant");
+    const nivLogi = estStockage ? getRechLevel("rech_logistique") : 0;
+    const facteur = Math.max(0.1, Math.pow(0.9, nivLogi));
+    const coutEauBase = getCoutEauBatiment(bat);
+    return {
+        metaux: Math.max(10, Math.floor((bat.coutMetaux || 0) * facteur)),
+        metauxRares: Math.floor((bat.coutMetauxRares || 0) * facteur),
+        eau: coutEauBase > 0 ? Math.max(5, Math.floor(coutEauBase * facteur)) : 0
+    };
+}
+
 function rattraperTempsHorsLigne() {
     if (!currentAccountEmail || !gameState) return;
     const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
@@ -1319,6 +1354,7 @@ function rattraperTempsHorsLigne() {
     if (secEcoulees > 2) {
         function crediterProductionAbsence(zone, secondes) {
             if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
+            const caps = getCapacitesStockageZone(zone);
             Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
                 const baseH = zone.productionBaseHoraire[resKey];
                 let batH = 0;
@@ -1327,7 +1363,10 @@ function rattraperTempsHorsLigne() {
                 });
                 const bonusPct = getBonusRechRessource(resKey);
                 const totalH = (baseH + batH) * (1 + bonusPct / 100);
-                zone.ressources[resKey] += (totalH / 3600) * secondes;
+                const maxRes = caps[resKey] || 1000;
+                if (zone.ressources[resKey] < maxRes) {
+                    zone.ressources[resKey] = Math.min(maxRes, zone.ressources[resKey] + (totalH / 3600) * secondes);
+                }
             });
         }
         crediterProductionAbsence(gameState, secEcoulees);
@@ -1348,6 +1387,7 @@ setInterval(function() {
     if (dtSec > 0) {
         function produireDelta(zone, sec) {
             if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
+            const caps = getCapacitesStockageZone(zone);
             Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
                 const baseH = zone.productionBaseHoraire[resKey];
                 let batH = 0;
@@ -1356,7 +1396,10 @@ setInterval(function() {
                 });
                 const bonusPct = getBonusRechRessource(resKey);
                 const totalH = (baseH + batH) * (1 + bonusPct / 100);
-                zone.ressources[resKey] += (totalH / 3600) * sec;
+                const maxRes = caps[resKey] || 1000;
+                if (zone.ressources[resKey] < maxRes) {
+                    zone.ressources[resKey] = Math.min(maxRes, zone.ressources[resKey] + (totalH / 3600) * sec);
+                }
             });
         }
         produireDelta(gameState, dtSec);
@@ -1369,21 +1412,6 @@ setInterval(function() {
     autoSaveCounter++;
     if (autoSaveCounter >= 5) { autoSaveCounter = 0; saveCurrentPlayerState(); }
 }, 1000);
-
-window.addEventListener("beforeunload", function() {
-    if (currentAccountEmail && gameState) {
-        gameState.lastTickTimestamp = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-        saveCurrentPlayerState();
-    }
-});
-
-document.addEventListener("visibilitychange", function() {
-    if (document.visibilityState === "visible" && currentAccountEmail && gameState) {
-        rattraperTempsHorsLigne();
-        saveCurrentPlayerState();
-        updateUI();
-    }
-});
 
 
 function renderCampVisual() {
@@ -1442,12 +1470,16 @@ function updateUI() {
         "res-metaux-rares": ctx.ressources.metauxRares,
         "res-carburant": ctx.ressources.carburant
     };
+        const capsActives = getCapacitesStockageZone(ctx);
     Object.keys(mapResDom).forEach(function(domId) {
         const el = document.getElementById(domId);
         if (!el) return;
+        const mapKey = { "res-nourriture": "nourriture", "res-eau": "eau", "res-metaux": "metaux", "res-metaux-rares": "metauxRares", "res-carburant": "carburant" }[domId];
         const valExacte = Math.floor(mapResDom[domId] || 0);
-        el.textContent = formaterGrandNombre(valExacte);
-        el.title = valExacte.toLocaleString("fr-FR");
+        const capMax = capsActives[mapKey] || 1000;
+        el.textContent = formaterGrandNombre(valExacte) + " / " + formaterGrandNombre(capMax);
+        el.title = valExacte.toLocaleString("fr-FR") + " / " + capMax.toLocaleString("fr-FR") + " max";
+        el.style.color = (valExacte >= capMax) ? "#f87171" : "";
     });
 
     const mapRates = { nourriture: "rate-nourriture", eau: "rate-eau", metaux: "rate-metaux", metauxRares: "rate-metaux-rares", carburant: "rate-carburant" };
@@ -1639,127 +1671,162 @@ recalculerMarche();
 alert("Échange effectué : -" + calc.qty + " " + nomsRessourcesMarche[calc.resSell] + " / +" + calc.net + " " + nomsRessourcesMarche[calc.resBuy] + " !");
 }
 function renderListeBatiments(liste, containerId, categorie) {
-const container = document.getElementById(containerId);
-if (!container) return;
-const ctx = getActiveQuartierContext();
-const stats = getStatsGlobales();
-const fp = ctx.filesProduction || { batiments: [] };
-const filePleine = fp.batiments.length >= getMaxFileBatiments();
-container.innerHTML = "";
-liste.forEach(function(bat, index) {
-const isQG = bat.id === "qg";
-const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
-const pre = verifierPrerequis(bat.id);
-const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
-const verrouille = !pre.ok || bloqueParQG;
-const dureeSec = getDureeBatimentSec(bat, categorie);
-const listeCouts = ["Métaux: " + bat.coutMetaux];
-const coutEau = getCoutEauBatiment(bat);
-if (coutEau > 0) listeCouts.push("Eau: " + coutEau);
-if (bat.coutMetauxRares > 0) listeCouts.push("Métaux rares: " + bat.coutMetauxRares);
-if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
-if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
-if (bat.coutCivils > 0) listeCouts.push("Civils: " + bat.coutCivils);
-listeCouts.push("Durée: " + formatDureeSecondes(dureeSec));
-const card = document.createElement("div");
-card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = bat.image;
-img.alt = bat.nom;
-img.className = "card-img";
-img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
-const desc = document.createElement("p"); desc.className = "card-desc"; desc.textContent = "« " + bat.blague + " »";
-let texteEffetAffiche = bat.effetTexte;
-if (bat.id === "qg") {
-    texteEffetAffiche = "Débloque le Niv. max des bâtiments & +10 terrains/niv";
-} else if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
-    const nomsRes = { prod_nourriture: "Nourriture", prod_eau: "Eau", prod_metaux: "Métaux", prod_metauxRares: "Métaux rares", prod_carburant: "Carburant" };
-    const nomR = nomsRes[bat.typeEffet] || "Ressource";
-    const prodAct = bat.niveau > 0 ? Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau)) : 0;
-    const prodSuiv = Math.round(bat.valeurEffet * (bat.niveau + 1) * Math.pow(1.1, bat.niveau + 1));
-    texteEffetAffiche = (bat.niveau > 0 ? ("Actuel : +" + prodAct + " " + nomR + "/h | ") : "") + "Niv. " + (bat.niveau + 1) + " : +" + prodSuiv + " " + nomR + "/h (progressif)";
-}
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = texteEffetAffiche;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(desc); topDiv.appendChild(effect);
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const ctx = getActiveQuartierContext();
+    const stats = getStatsGlobales();
+    const fp = ctx.filesProduction || { batiments: new Array() };
+    const filePleine = fp.batiments.length >= getMaxFileBatiments();
+    container.innerHTML = "";
+    liste.forEach(function(bat, index) {
+        const isQG = bat.id === "qg";
+        const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
+        const pre = verifierPrerequis(bat.id);
+        const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
+        const verrouille = !pre.ok || bloqueParQG;
+
+        const cBat = getCoutBatimentEffectif(bat);
+        const dureeSec = getDureeBatimentSec(Object.assign({}, bat, { coutMetaux: cBat.metaux, coutMetauxRares: cBat.metauxRares }), categorie);
+
+        const listeCouts = ["Métaux: " + cBat.metaux];
+        if (cBat.eau > 0) listeCouts.push("Eau: " + cBat.eau);
+        if (cBat.metauxRares > 0) listeCouts.push("Métaux rares: " + cBat.metauxRares);
+        if (bat.coutTerrain > 0) listeCouts.push("Terrain: " + bat.coutTerrain);
+        if (bat.coutEnergie > 0) listeCouts.push("Énergie: " + bat.coutEnergie);
+        if (bat.coutCivils > 0) listeCouts.push("Civils: " + bat.coutCivils);
+        listeCouts.push("Durée: " + formatDureeSecondes(dureeSec));
+
+        const card = document.createElement("div");
+        card.className = "card";
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = bat.image;
+        img.alt = bat.nom;
+        img.className = "card-img";
+        img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if (verrouille && bat.niveau === 0) img.classList.add("img-locked");
+
+        const title = document.createElement("h3");
+        title.textContent = bat.nom + " (Niv. " + bat.niveau + ")";
+        const desc = document.createElement("p");
+        desc.className = "card-desc";
+        desc.textContent = "« " + bat.blague + " »";
+
+        let texteEffetAffiche = bat.effetTexte;
+        if (bat.id === "qg") {
+            texteEffetAffiche = "Débloque le Niv. max des bâtiments & +10 terrains/niv";
+        } else if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
+            const nomsRes = { prod_nourriture: "Nourriture", prod_eau: "Eau", prod_metaux: "Métaux", prod_metauxRares: "Métaux rares", prod_carburant: "Carburant" };
+            const nomR = nomsRes[bat.typeEffet] || "Ressource";
+            const prodAct = bat.niveau > 0 ? Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau)) : 0;
+            const prodSuiv = Math.round(bat.valeurEffet * (bat.niveau + 1) * Math.pow(1.1, bat.niveau + 1));
+            texteEffetAffiche = (bat.niveau > 0 ? ("Actuel : +" + prodAct + " " + nomR + "/h | ") : "") + "Niv. " + (bat.niveau + 1) + " : +" + prodSuiv + " " + nomR + "/h (progressif)";
+        } else if (bat.typeEffet && bat.typeEffet.indexOf("stock_") === 0) {
+            const capAct = Math.round(bat.valeurEffet * Math.pow(1.6, bat.niveau));
+            const capSuiv = Math.round(bat.valeurEffet * Math.pow(1.6, bat.niveau + 1));
+            texteEffetAffiche = "Plafond actuel : " + capAct.toLocaleString("fr-FR") + " | Niv. " + (bat.niveau + 1) + " : " + capSuiv.toLocaleString("fr-FR") + " (+60 %)";
+        }
+
+        const effect = document.createElement("p");
+        effect.className = "card-effect";
+        effect.textContent = texteEffetAffiche;
+        topDiv.appendChild(img);
+        topDiv.appendChild(title);
+        topDiv.appendChild(desc);
+        topDiv.appendChild(effect);
+
         img.style.cursor = "pointer";
         img.title = "Cliquez pour voir la fiche détaillée et les 10 prochains niveaux";
         img.onclick = function() { ouvrirFicheDetailBatiment(categorie, index); };
         title.style.cursor = "pointer";
         title.onclick = function() { ouvrirFicheDetailBatiment(categorie, index); };
-const enChantier = (fp.batiments || []).find(function(x) { return x.categorie === categorie && x.id === bat.id; });
-if (enChantier) {
-const timerTag = document.createElement("div");
-timerTag.className = "bat-live-timer";
-timerTag.setAttribute("data-cat", categorie);
-timerTag.setAttribute("data-id", bat.id);
-timerTag.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
-topDiv.appendChild(timerTag);
-}
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs"; costsDiv.textContent = "Coût prochain niveau : " + listeCouts.join(" | ");
-const btn = document.createElement("button");
-if (!pre.ok) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", ");
-} else if (bloqueParQG) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert QG Niv. " + (nivPlanifie + 1);
-} else if (filePleine) {
-btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "File chantier pleine (" + fp.batiments.length + "/" + getMaxFileBatiments() + ")";
-} else {
-btn.textContent = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Améliorer (Niv. " + (nivPlanifie + 1) + ")";
-btn.onclick = function() { upgradeBatiment(categorie, index); };
-}
-bottomDiv.appendChild(costsDiv);
-bottomDiv.appendChild(btn);
-if (bat.niveau > 0) {
-const btnDemolish = document.createElement("button");
-btnDemolish.type = "button";
-btnDemolish.textContent = "Démolir (-1 Niv. — Aucune ressource rendue)";
-btnDemolish.style.cssText = "margin-top:6px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;";
-btnDemolish.onclick = function() { demolirBatiment(categorie, index); };
-bottomDiv.appendChild(btnDemolish);
-}
-card.appendChild(topDiv);
-card.appendChild(bottomDiv);
-container.appendChild(card);
-});
+
+        const enChantier = (fp.batiments || new Array()).find(function(x) { return x.categorie === categorie && x.id === bat.id; });
+        if (enChantier) {
+            const timerTag = document.createElement("div");
+            timerTag.className = "bat-live-timer";
+            timerTag.setAttribute("data-cat", categorie);
+            timerTag.setAttribute("data-id", bat.id);
+            timerTag.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
+            topDiv.appendChild(timerTag);
+        }
+
+        const bottomDiv = document.createElement("div");
+        const costsDiv = document.createElement("div");
+        costsDiv.className = "card-costs";
+        costsDiv.textContent = "Coût prochain niveau : " + listeCouts.join(" | ");
+
+        const btn = document.createElement("button");
+        if (!pre.ok) {
+            btn.className = "btn-locked";
+            btn.disabled = true;
+            btn.textContent = "Requiert : " + pre.manquants.join(", ");
+        } else if (bloqueParQG) {
+            btn.className = "btn-locked";
+            btn.disabled = true;
+            btn.textContent = "Requiert QG Niv. " + (nivPlanifie + 1);
+        } else if (filePleine) {
+            btn.className = "btn-locked";
+            btn.disabled = true;
+            btn.textContent = "File chantier pleine (" + fp.batiments.length + "/" + getMaxFileBatiments() + ")";
+        } else {
+            btn.textContent = nivPlanifie === 0 ? "Construire (Niv. 1)" : "Améliorer (Niv. " + (nivPlanifie + 1) + ")";
+            btn.onclick = function() { upgradeBatiment(categorie, index); };
+        }
+        bottomDiv.appendChild(costsDiv);
+        bottomDiv.appendChild(btn);
+
+        if (bat.niveau > 0) {
+            const btnDemolish = document.createElement("button");
+            btnDemolish.type = "button";
+            btnDemolish.textContent = "Démolir (-1 Niv. — Aucune ressource rendue)";
+            btnDemolish.style.cssText = "margin-top:6px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;";
+            btnDemolish.onclick = function() { demolirBatiment(categorie, index); };
+            bottomDiv.appendChild(btnDemolish);
+        }
+
+        card.appendChild(topDiv);
+        card.appendChild(bottomDiv);
+        container.appendChild(card);
+    });
 }
 function upgradeBatiment(categorie, index) {
-const ctx = getActiveQuartierContext();
-const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilitaires;
-const bat = liste[index];
-const stats = getStatsGlobales();
-const pre = verifierPrerequis(bat.id);
-if (!ctx.filesProduction) ctx.filesProduction = { batiments: [], armee: null, defense: null };
-const fp = ctx.filesProduction;
-if (fp.batiments.length >= getMaxFileBatiments()) { alert("File de construction pleine !"); return; }
-const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
-if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); return; }
-if (bat.id !== "qg" && nivPlanifie >= stats.qgLvl) { alert("Améliorez d'abord votre QG !"); return; }
-if (ctx.ressources.metaux < bat.coutMetaux) { alert("Pas assez de Métaux !"); return; }
-if (ctx.ressources.metauxRares < bat.coutMetauxRares) { alert("Pas assez de Métaux rares !"); return; }
-const coutEau = getCoutEauBatiment(bat);
-if (ctx.ressources.eau < coutEau) { alert("Pas assez d'Eau (" + coutEau + " requise) !"); return; }
-if (stats.terrainUsed + bat.coutTerrain > stats.terrainMax) { alert("Plus assez de terrain !"); return; }
-if (stats.energieUsed + bat.coutEnergie > stats.energieMax) { alert("Pas assez d'énergie !"); return; }
-if (stats.civilsUsed + bat.coutCivils > stats.civilsMax) { alert("Pas assez de réfugiés !"); return; }
-ctx.ressources.metaux -= bat.coutMetaux;
-ctx.ressources.metauxRares -= bat.coutMetauxRares;
-ctx.ressources.eau -= coutEau;
-const now = Date.now();
-const dureeSec = getDureeBatimentSec(bat, categorie);
-const estPremier = fp.batiments.length === 0;
-fp.batiments.push({
-    categorie: categorie, id: bat.id, nom: bat.nom, cibleNiv: nivPlanifie + 1,
-    coutMetaux: bat.coutMetaux, coutMetauxRares: bat.coutMetauxRares, coutEau: coutEau,
-    coutTerrain: bat.coutTerrain || 0, coutEnergie: bat.coutEnergie || 0, coutCivils: bat.coutCivils || 0,
-    dureeSec: dureeSec, debutTimestamp: estPremier ? now : 0, finTimestamp: estPremier ? (now + dureeSec * 1000) : 0
-});
-saveCurrentPlayerState();
-renderTout();
+    const ctx = getActiveQuartierContext();
+    const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilitaires;
+    const bat = liste[index];
+    const stats = getStatsGlobales();
+    const pre = verifierPrerequis(bat.id);
+    if (!ctx.filesProduction) ctx.filesProduction = { batiments: new Array(), armee: null, defense: null };
+    const fp = ctx.filesProduction;
+    if (fp.batiments.length >= getMaxFileBatiments()) { alert("File de construction pleine !"); return; }
+    const nivPlanifie = getNiveauPlanifieBatiment(categorie, bat.id);
+    if (!pre.ok) { alert("Prérequis manquants : " + pre.manquants.join(", ")); return; }
+    if (bat.id !== "qg" && nivPlanifie >= stats.qgLvl) { alert("Améliorez d'abord votre QG !"); return; }
+
+    const cBat = getCoutBatimentEffectif(bat);
+    if (ctx.ressources.metaux < cBat.metaux) { alert("Pas assez de Métaux !"); return; }
+    if (ctx.ressources.metauxRares < cBat.metauxRares) { alert("Pas assez de Métaux rares !"); return; }
+    if (ctx.ressources.eau < cBat.eau) { alert("Pas assez d'Eau (" + cBat.eau + " requise) !"); return; }
+    if (stats.terrainUsed + bat.coutTerrain > stats.terrainMax) { alert("Plus assez de terrain !"); return; }
+    if (stats.energieUsed + bat.coutEnergie > stats.energieMax) { alert("Pas assez d'énergie !"); return; }
+    if (stats.civilsUsed + bat.coutCivils > stats.civilsMax) { alert("Pas assez de réfugiés !"); return; }
+
+    ctx.ressources.metaux -= cBat.metaux;
+    ctx.ressources.metauxRares -= cBat.metauxRares;
+    ctx.ressources.eau -= cBat.eau;
+
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    const dureeSec = getDureeBatimentSec(Object.assign({}, bat, { coutMetaux: cBat.metaux, coutMetauxRares: cBat.metauxRares }), categorie);
+    const estPremier = fp.batiments.length === 0;
+    fp.batiments.push({
+        categorie: categorie, id: bat.id, nom: bat.nom, cibleNiv: nivPlanifie + 1,
+        coutMetaux: cBat.metaux, coutMetauxRares: cBat.metauxRares, coutEau: cBat.eau,
+        coutTerrain: bat.coutTerrain || 0, coutEnergie: bat.coutEnergie || 0, coutCivils: bat.coutCivils || 0,
+        dureeSec: dureeSec, debutTimestamp: estPremier ? now : 0, finTimestamp: estPremier ? (now + dureeSec * 1000) : 0
+    });
+    saveCurrentPlayerState();
+    renderTout();
 }
 function demolirBatiment(categorie, index) {
 const ctx = getActiveQuartierContext();
@@ -2711,6 +2778,16 @@ async function ouvrirPanelAdmin() {
                     "<h2 style='color:#f59e0b;margin:0;font-size:1.3rem;'>🛠️ Panel Admin — Survie 2100</h2>" +
                     "<p style='color:#a8a29e;font-size:0.85rem;margin:4px 0 0 0;'>Gestion des survivants, ravitaillements et annonces globales</p>" +
                 "</div>" +
+                            "<div style='background:#292524;border:1px solid #ef4444;border-radius:8px;padding:14px;margin-bottom:16px;'>" +
+                "<h3 style='color:#f87171;font-size:0.95rem;margin:0 0 10px 0;'>⚠️ Modération : Suppression de compte & Bannissement définitif</h3>" +
+                "<div style='display:grid;grid-template-columns:1fr;gap:8px;'>" +
+                    "<select id='admin-mod-target' style='width:100%;padding:8px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'><option value=''>Chargement des survivants...</option></select>" +
+                    "<div style='display:grid;grid-template-columns:1fr 1fr;gap:8px;'>" +
+                        "<button type='button' onclick='adminSupprimerOuBannirJoueur(false)' style='padding:9px;background:#b45309;color:#fff;border:none;border-radius:6px;font-weight:bold;cursor:pointer;'>🗑️ Supprimer le compte (Peut recréer)</button>" +
+                        "<button type='button' onclick='adminSupprimerOuBannirJoueur(true)' style='padding:9px;background:#991b1b;color:#fff;border:1px solid #fca5a5;border-radius:6px;font-weight:bold;cursor:pointer;'>🔨 BANNIR (Supprime + Bloque e-mail)</button>" +
+                    "</div>" +
+                "</div>" +
+            "</div>" +
                 "<button type='button' onclick='fermerAdminPanel()' style='background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;padding:6px 12px;cursor:pointer;'>✕</button>" +
             "</div>" +
 
@@ -2766,7 +2843,7 @@ async function ouvrirPanelAdmin() {
             "<button type='button' onclick='fermerAdminPanel()' style='width:100%;padding:10px;background:#44403c;color:#fff;border:1px solid #78716c;border-radius:6px;font-weight:bold;cursor:pointer;'>Fermer le Panel Admin</button>" +
         "</div>";
 
-    modal.classList.remove("hidden");
+        modal.classList.remove("hidden");
 
     const joueurs = await chargerListeJoueursAdmin();
     window._adminJoueursCache = joueurs;
@@ -2783,9 +2860,11 @@ async function ouvrirPanelAdmin() {
     const selGift = document.getElementById("admin-gift-target");
     const selMsg = document.getElementById("admin-msg-target");
     const selMove = document.getElementById("admin-move-target");
+    const selMod = document.getElementById("admin-mod-target");
     if (selGift) selGift.innerHTML = optsAvecTous;
     if (selMsg) selMsg.innerHTML = optsAvecTous;
     if (selMove) selMove.innerHTML = optsSansTous;
+    if (selMod) selMod.innerHTML = optsSansTous;
 }
 
 async function adminEnvoyerCadeauRessources() {
@@ -2877,6 +2956,97 @@ await chargerOccupantsVilleCloud(pays, ville);
 }
 alert("✅ " + cible.pseudo + " déplacé vers " + pays + " - " + ville + " #" + quartier + " !");
 }
+async function adminSupprimerOuBannirJoueur(avecBan) {
+    if (!estCompteAdminPerso()) return;
+    const sel = document.getElementById("admin-mod-target");
+    if (!sel || !sel.value) { alert("Aucun joueur sélectionné."); return; }
+    const email = sel.value.trim().toLowerCase();
+    if (email === (currentAccountEmail || "").trim().toLowerCase()) {
+        alert("Impossible de supprimer ou bannir votre propre compte administrateur !");
+        return;
+    }
+
+    const joueurs = window._adminJoueursCache || new Array();
+    const cible = joueurs.find(function(j) { return j.email === email; });
+    const nomAffiche = cible ? (cible.pseudo + " (" + email + ")") : email;
+
+    const msgConfirm = avecBan
+        ? ("🔨 BANNISSEMENT DÉFINITIF : Supprimer intégralement le compte de « " + nomAffiche + " » ET bloquer définitivement son adresse e-mail ?")
+        : ("🗑️ SUPPRESSION DE COMPTE : Supprimer intégralement le compte de « " + nomAffiche + " » ? (Le joueur pourra recréer un nouveau compte avec cette adresse e-mail s'il le souhaite)");
+    if (!confirm(msgConfirm)) return;
+
+    try {
+        // 1. Si BAN : inscrire l'e-mail dans public.banned_emails côté serveur
+        if (avecBan && typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
+            await fetch(SUPABASE_URL + "/rest/v1/banned_emails?on_conflict=email", {
+                method: "POST",
+                headers: getCloudHeaders(true),
+                body: JSON.stringify({ email: email, reason: "Banni par administration" })
+            });
+        }
+
+        // 2. Retirer le joueur de la carte (QG + Colonies)
+        const pubId = (typeof getPublicIdPourEmail === "function") ? getPublicIdPourEmail(email) : "";
+        if (cible && cible.acc && cible.acc.gameState) {
+            const st = cible.acc.gameState;
+            const zonesCible = [{ pays: st.joueur.pays, ville: st.joueur.ville }].concat(st.colonies || new Array());
+            const villesUniques = new Object();
+            zonesCible.forEach(function(z) {
+                if (z && z.pays && z.ville) villesUniques["carte_" + z.pays + "_" + z.ville] = true;
+            });
+            const clesVilles = Object.keys(villesUniques);
+            for (let i = 0; i < clesVilles.length; i++) {
+                const cleV = clesVilles[i];
+                const rGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
+                    headers: getCloudHeaders(false)
+                });
+                if (rGet.ok) {
+                    const rows = await rGet.json();
+                    const first = rows.at(0);
+                    if (first && first.valeur && typeof first.valeur === "object") {
+                        const mapV = first.valeur;
+                        Object.keys(mapV).forEach(function(qKey) {
+                            if (mapV[qKey] && (mapV[qKey].email === email || (pubId && mapV[qKey].publicId === pubId))) {
+                                delete mapV[qKey];
+                            }
+                        });
+                        cloudCarteVilleCache[cleV] = mapV;
+                        delete cloudDernierPush[cleV];
+                        await cloudPushRow(cleV, mapV);
+                    }
+                }
+            }
+        }
+
+        // 3. Supprimer toutes ses lignes dans survie_kv (joueur_, boite_, attaques_vers_, profil_)
+        const clesASupprimer = ["joueur_" + email, "boite_" + email, "attaques_vers_" + email];
+        if (pubId) clesASupprimer.push("profil_" + pubId);
+
+        for (let k = 0; k < clesASupprimer.length; k++) {
+            await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(clesASupprimer[k]), {
+                method: "DELETE",
+                headers: getCloudHeaders(false)
+            });
+            delete cloudDernierPush[clesASupprimer[k]];
+        }
+
+        // 4. Nettoyer le cache local et rafraîchir
+        const allAcc = getAllAccounts();
+        delete allAcc[email];
+        if (pubId) delete allAcc["public_" + pubId];
+        saveAllAccounts(allAcc);
+
+        if (typeof updateMap === "function") updateMap();
+        if (typeof renderClassementSection === "function") renderClassementSection();
+
+        alert(avecBan
+            ? ("🔨 Compte supprimé et adresse « " + email + " » bannie définitivement !")
+            : ("🗑️ Compte de « " + nomAffiche + " » supprimé ! L'utilisateur peut recréer un compte s'il le souhaite."));
+        ouvrirPanelAdmin();
+    } catch (err) {
+        alert("❌ Erreur lors de l'opération : " + err.message);
+    }
+}
 function fermerAdminPanel() {
     const modal = document.getElementById("admin-modal");
     if (modal) {
@@ -2946,6 +3116,10 @@ function getValeurEffetBatimentAuNiveau(bat, niv) {
     if (bat.typeEffet === "capMilitaire") {
         return "+" + (bat.valeurEffet * niv).toLocaleString("fr-FR") + " Cap. militaire";
     }
+    if (bat.typeEffet && bat.typeEffet.indexOf("stock_") === 0) {
+        const capNiv = Math.round(bat.valeurEffet * Math.pow(1.6, niv));
+        return capNiv.toLocaleString("fr-FR") + " max";
+    }
     if (bat.id === "qg") {
         return "Niv. max bâtiments : " + niv + " | Terrain +" + (niv * 10);
     }
@@ -3001,13 +3175,19 @@ function ouvrirFicheDetailBatiment(categorie, index) {
     const bloqueParQG = !isQG && (nivPlanifie >= stats.qgLvl);
     const fp = ctx.filesProduction || { batiments: new Array() };
     const filePleine = fp.batiments.length >= getMaxFileBatiments();
-    const dureeActuelle = getDureeBatimentSec(bat, categorie);
 
-        // Génération des 10 prochains niveaux
+    const estStockage = (bat.id === "stockage_vivres" || bat.id === "stockage_metaux" || bat.id === "stockage_carburant");
+    const nivLogi = estStockage ? getRechLevel("rech_logistique") : 0;
+    const facteurLogi = Math.max(0.1, Math.pow(0.9, nivLogi));
+
+    const cAct = getCoutBatimentEffectif(bat);
+    const dureeActuelle = getDureeBatimentSec(Object.assign({}, bat, { coutMetaux: cAct.metaux, coutMetauxRares: cAct.metauxRares }), categorie);
+
+    // Génération des 10 prochains niveaux
     const mult = bat.multCout || 1.6;
-    let simMetaux = bat.coutMetaux;
-    let simRares = bat.coutMetauxRares || 0;
-    let simEau = getCoutEauBatiment(bat);
+    let simMetauxBase = bat.coutMetaux;
+    let simRaresBase = bat.coutMetauxRares || 0;
+    let simEauBase = getCoutEauBatiment(bat);
     let lignesTableau = "";
 
     for (let step = 1; step <= 10; step++) {
@@ -3015,24 +3195,29 @@ function ouvrirFicheDetailBatiment(categorie, index) {
         const estActuel = (step === 1);
         const bgRow = estActuel ? "background:#451a03;font-weight:bold;" : (step % 2 === 0 ? "background:#1c1917;" : "background:#292524;");
         const rentabiliteTxt = getValeurEffetBatimentAuNiveau(bat, nivCible);
-        const batSim = Object.assign({}, bat, { coutMetaux: simMetaux, coutMetauxRares: simRares });
+
+        const mEff = Math.max(10, Math.floor(simMetauxBase * facteurLogi));
+        const rEff = Math.floor(simRaresBase * facteurLogi);
+        const eEff = simEauBase > 0 ? Math.max(5, Math.floor(simEauBase * facteurLogi)) : 0;
+
+        const batSim = Object.assign({}, bat, { coutMetaux: mEff, coutMetauxRares: rEff });
         const dureeStep = getDureeBatimentSec(batSim, categorie);
 
         lignesTableau += "<tr style='" + bgRow + "'>" +
             "<td style='padding:7px 8px;color:#fbbf24;'>Niv. " + nivCible + (estActuel ? " (Prochain)" : "") + "</td>" +
             "<td style='padding:7px 8px;color:#4ade80;'>" + rentabiliteTxt + "</td>" +
-            "<td style='padding:7px 8px;'>" + simMetaux.toLocaleString("fr-FR") + "</td>" +
-            "<td style='padding:7px 8px;'>" + (simRares > 0 ? simRares.toLocaleString("fr-FR") : "—") + "</td>" +
-            "<td style='padding:7px 8px;'>" + (simEau > 0 ? simEau.toLocaleString("fr-FR") : "—") + "</td>" +
+            "<td style='padding:7px 8px;'>" + mEff.toLocaleString("fr-FR") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (rEff > 0 ? rEff.toLocaleString("fr-FR") : "—") + "</td>" +
+            "<td style='padding:7px 8px;'>" + (eEff > 0 ? eEff.toLocaleString("fr-FR") : "—") + "</td>" +
             "<td style='padding:7px 8px;'>" + (bat.coutTerrain > 0 ? bat.coutTerrain : "—") + "</td>" +
             "<td style='padding:7px 8px;'>" + (bat.coutEnergie > 0 ? bat.coutEnergie : "—") + "</td>" +
             "<td style='padding:7px 8px;'>" + (bat.coutCivils > 0 ? bat.coutCivils : "—") + "</td>" +
             "<td style='padding:7px 8px;color:#a8a29e;'>" + formatDureeSecondes(dureeStep) + "</td>" +
         "</tr>";
 
-        simMetaux = Math.floor(simMetaux * mult);
-        if (simRares > 0) simRares = Math.ceil(simRares * (mult - 0.1));
-        if (simEau > 0) simEau = Math.floor(simEau * mult);
+        simMetauxBase = Math.floor(simMetauxBase * mult);
+        if (simRaresBase > 0) simRaresBase = Math.ceil(simRaresBase * (mult - 0.1));
+        if (simEauBase > 0) simEauBase = Math.floor(simEauBase * mult);
     }
 
     let boutonActionHtml = "";
@@ -3060,7 +3245,7 @@ function ouvrirFicheDetailBatiment(categorie, index) {
             "<div style='display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start;margin-bottom:20px;'>" +
                 "<div style='background:#292524;border:1px solid #57534e;border-radius:10px;padding:10px;text-align:center;'>" +
                     "<img src='" + bat.image + "' alt='" + bat.nom + "' style='width:205px;height:205px;object-fit:cover;border-radius:8px;display:block;margin:0 auto;' onerror='this.style.display=\"none\"'>" +
-                    "<div style='margin-top:8px;font-size:0.85rem;color:#fbbf24;font-weight:bold;'>Rendement actuel : " + getValeurEffetBatimentAuNiveau(bat, bat.niveau) + "</div>" +
+                    "<div style='margin-top:8px;font-size:0.85rem;color:#fbbf24;font-weight:bold;'>Actuel : " + getValeurEffetBatimentAuNiveau(bat, bat.niveau) + "</div>" +
                 "</div>" +
 
                 "<div style='display:flex;flex-direction:column;gap:10px;'>" +
@@ -3069,8 +3254,9 @@ function ouvrirFicheDetailBatiment(categorie, index) {
                         "<div style='color:#4ade80;font-weight:bold;margin-bottom:6px;'>Effet : " + bat.effetTexte + "</div>" +
                         "<div style='font-size:0.9rem;color:#e7e5e4;line-height:1.5;'>" +
                             "<strong>Coût prochain niveau (Niv. " + (bat.niveau + 1) + ") :</strong><br>" +
-                            "• Métaux : <strong>" + bat.coutMetaux.toLocaleString("fr-FR") + "</strong>" +
-                            (bat.coutMetauxRares > 0 ? (" | Métaux rares : <strong>" + bat.coutMetauxRares.toLocaleString("fr-FR") + "</strong>") : "") + "<br>" +
+                            "• Métaux : <strong>" + cAct.metaux.toLocaleString("fr-FR") + "</strong>" +
+                            (cAct.metauxRares > 0 ? (" | Métaux rares : <strong>" + cAct.metauxRares.toLocaleString("fr-FR") + "</strong>") : "") +
+                            (cAct.eau > 0 ? (" | Eau : <strong>" + cAct.eau.toLocaleString("fr-FR") + "</strong>") : "") + "<br>" +
                             "• Emprise : Terrain <strong>" + (bat.coutTerrain || 0) + "</strong> | Énergie <strong>" + (bat.coutEnergie || 0) + "</strong> | Civils <strong>" + (bat.coutCivils || 0) + "</strong><br>" +
                             "• Durée de construction : <strong>" + formatDureeSecondes(dureeActuelle) + "</strong>" +
                         "</div>" +
@@ -3082,13 +3268,13 @@ function ouvrirFicheDetailBatiment(categorie, index) {
                 "</div>" +
             "</div>" +
 
-                                               "<h3 style='color:#fbbf24;font-size:1.05rem;margin:0 0 10px 0;'>📊 Projection des 10 prochains niveaux</h3>" +
+            "<h3 style='color:#fbbf24;font-size:1.05rem;margin:0 0 10px 0;'>📊 Projection des 10 prochains niveaux</h3>" +
             "<div style='overflow-x:auto;border:1px solid #44403c;border-radius:8px;'>" +
                 "<table style='width:100%;border-collapse:collapse;font-size:0.86rem;text-align:left;'>" +
                     "<thead>" +
                         "<tr style='background:#292524;color:#fbbf24;border-bottom:1px solid #57534e;'>" +
                             "<th style='padding:8px;'>Niveau</th>" +
-                            "<th style='padding:8px;'>Rendement / Bonus</th>" +
+                            "<th style='padding:8px;'>Rendement / Capacité</th>" +
                             "<th style='padding:8px;'>Métaux</th>" +
                             "<th style='padding:8px;'>Métaux rares</th>" +
                             "<th style='padding:8px;'>Eau</th>" +
