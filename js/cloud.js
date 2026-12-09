@@ -11,10 +11,23 @@ function getSupabaseClient() {
     } catch (e) {}
     return _supabaseClientInstance;
 }
-let supabaseAccessToken = null;
+
+function recupererTokenSupabaseStocke() {
+    try {
+        const raw = localStorage.getItem("sb-ikfkefvikalwqmhssxmh-auth-token");
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.access_token) return parsed.access_token;
+        }
+    } catch (e) {}
+    return localStorage.getItem("survie2100_jwt") || null;
+}
+
+let supabaseAccessToken = recupererTokenSupabaseStocke();
 let serveurEstAdminVerifie = false;
 
 function getCloudHeaders(avecJson) {
+    if (!supabaseAccessToken) supabaseAccessToken = recupererTokenSupabaseStocke();
     const token = supabaseAccessToken || SUPABASE_ANON_KEY;
     const h = {
         "apikey": SUPABASE_ANON_KEY,
@@ -28,26 +41,32 @@ function getCloudHeaders(avecJson) {
 }
 
 async function verifierStatutAdminServeur() {
-    let sb = getSupabaseClient();
-    if (!sb) {
-        await new Promise(function(r) { setTimeout(r, 400); });
-        sb = getSupabaseClient();
+    if (!supabaseAccessToken) {
+        const sb = getSupabaseClient();
+        if (sb) {
+            try {
+                const { data } = await sb.auth.getSession();
+                if (data && data.session && data.session.access_token) {
+                    supabaseAccessToken = data.session.access_token;
+                    localStorage.setItem("survie2100_jwt", supabaseAccessToken);
+                }
+            } catch (e) {}
+        }
     }
-    if (sb && !supabaseAccessToken) {
-        try {
-            const { data } = await sb.auth.getSession();
-            if (data && data.session && data.session.access_token) {
-                supabaseAccessToken = data.session.access_token;
-            }
-        } catch (e) {}
-    }
-    if (!sb || !supabaseAccessToken) {
+    if (!supabaseAccessToken) {
         serveurEstAdminVerifie = false;
         return false;
     }
     try {
-        const { data, error } = await sb.from("admins").select("user_id").maybeSingle();
-        serveurEstAdminVerifie = Boolean(data && !error);
+        const res = await fetch(SUPABASE_URL + "/rest/v1/admins?select=user_id&limit=1", {
+            headers: getCloudHeaders(false)
+        });
+        if (res.ok) {
+            const rows = await res.json();
+            serveurEstAdminVerifie = Array.isArray(rows) && rows.length > 0;
+        } else {
+            serveurEstAdminVerifie = false;
+        }
     } catch (e) {
         serveurEstAdminVerifie = false;
     }

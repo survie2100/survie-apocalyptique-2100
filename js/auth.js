@@ -95,8 +95,9 @@ async function handleRegister() {
             }
             return;
         }
-        if (data && data.session) {
+        if (data && data.session && data.session.access_token) {
             supabaseAccessToken = data.session.access_token;
+            localStorage.setItem("survie2100_jwt", supabaseAccessToken);
         }
     }
 
@@ -120,9 +121,10 @@ async function handleLogin() {
 
     const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
     if (sb) {
-        const { data, error } = await sb.auth.signInWithPassword({ email: email, password: pass });
-        if (data && data.session) {
+        const { data } = await sb.auth.signInWithPassword({ email: email, password: pass });
+        if (data && data.session && data.session.access_token) {
             supabaseAccessToken = data.session.access_token;
+            localStorage.setItem("survie2100_jwt", supabaseAccessToken);
         } else {
             // Migration transparente des anciens testeurs créés avant Supabase Auth
             if (!compte) {
@@ -140,11 +142,12 @@ async function handleLogin() {
                 return;
             }
             const signUpRes = await sb.auth.signUp({ email: email, password: pass });
-            if (signUpRes.error || !signUpRes.data || !signUpRes.data.session) {
+            if (signUpRes.error || !signUpRes.data || !signUpRes.data.session || !signUpRes.data.session.access_token) {
                 alert("Adresse e-mail ou mot de passe incorrect !");
                 return;
             }
             supabaseAccessToken = signUpRes.data.session.access_token;
+            localStorage.setItem("survie2100_jwt", supabaseAccessToken);
             delete compte.password;
             delete compte.passwordHash;
             compte.provider = "supabase";
@@ -229,13 +232,12 @@ async function ouvrirSessionJoueur(email) {
 
     const aUnPerso = Boolean(
         compte.personnageCree ||
-        (compte.gameState && compte.gameState.joueur && compte.gameState.joueur.pseudo && compte.gameState.joueur.pseudo !== "Survivant_01")
-    );
-
-    if (aUnPerso && compte.gameState) {
-        const def = createDefaultGameState();
-        const ancienTick = compte.gameState.lastTickTimestamp || 0;
-        gameState = Object.assign(def, compte.gameState);
+(compte.gameState && compte.gameState.joueur && compte.gameState.joueur.pseudo && compte.gameState.joueur.pseudo !== "Survivant_01")
+);
+if (aUnPerso && compte.gameState) {
+const def = createDefaultGameState();
+const ancienTick = compte.gameState.lastTickTimestamp || 0;
+gameState = Object.assign(def, compte.gameState);
 gameState.joueur = Object.assign({}, def.joueur, compte.gameState.joueur || {});
 gameState.lastTickTimestamp = ancienTick;
 if (!Array.isArray(gameState.colonies)) gameState.colonies = new Array();
@@ -295,6 +297,7 @@ try { await sb.auth.signOut(); } catch (e) {}
 supabaseAccessToken = null;
 serveurEstAdminVerifie = false;
 currentAccountEmail = null;
+localStorage.removeItem("survie2100_jwt");
 localStorage.removeItem("survie2100_active_user");
 document.getElementById("creation-modal").classList.add("hidden");
 document.getElementById("auth-modal").classList.remove("hidden");
@@ -406,6 +409,7 @@ try {
 const { data } = await sb.auth.getSession();
 if (data && data.session && data.session.user && data.session.user.email) {
 supabaseAccessToken = data.session.access_token;
+localStorage.setItem("survie2100_jwt", supabaseAccessToken);
 const emailAuth = data.session.user.email.trim().toLowerCase();
 const accounts = getAllAccounts();
 if (!accounts[emailAuth]) {
