@@ -1362,6 +1362,72 @@ function getCoutBatimentEffectif(bat) {
         eau: coutEauBase > 0 ? Math.max(5, Math.floor(coutEauBase * facteur)) : 0
     };
 }
+function getCapaciteGarnisonAllieeZone(zone) {
+    const z = zone || getActiveQuartierContext();
+    if (!z || !Array.isArray(z.batimentsMilitaires)) return 0;
+    const bGarn = z.batimentsMilitaires.find(function(b) { return b.id === "garnison_alliee"; });
+    if (!bGarn || (bGarn.niveau || 0) <= 0) return 0;
+    return Math.round(50 * Math.pow(1.2, bGarn.niveau - 1));
+}
+
+function getCapaciteAccueilAmiZone(zone) {
+    const z = zone || getActiveQuartierContext();
+    if (!z || !Array.isArray(z.batimentsMilitaires)) return 0;
+    const bAmi = z.batimentsMilitaires.find(function(b) { return b.id === "accueil_ami"; });
+    if (!bAmi || (bAmi.niveau || 0) <= 0) return 0;
+    const nivDip = getRechLevel("rech_diplomatie_armee");
+    return Math.round(25 * Math.pow(1.2, bAmi.niveau - 1) * Math.pow(1.2, nivDip));
+}
+
+function getConsommationRenfortsHoraire(zone) {
+    const z = zone || getActiveQuartierContext();
+    const listeBande = (z && Array.isArray(z.garnisonAlliee)) ? z.garnisonAlliee : new Array();
+    const accueilAmi = (z && z.accueilAmi && Array.isArray(z.accueilAmi.unites)) ? z.accueilAmi : null;
+    if (listeBande.length === 0 && !accueilAmi) return { eau: 0, carburant: 0, placesBande: 0, placesAmi: 0 };
+
+    const nivIntendance = getRechLevel("rech_intendance_alliee");
+    const facteurRed = Math.max(0.1, Math.pow(0.9, nivIntendance));
+    const def = createDefaultGameState();
+
+    function calculerCoutListe(unitesArr, multSurcout) {
+        let eau = 0, carb = 0, places = 0;
+        (unitesArr || new Array()).forEach(function(u) {
+            const q = Number(u.qty) || 0;
+            if (q <= 0) return;
+            const refSol = def.unitesSol.find(function(x) { return x.id === u.id; });
+            if (refSol) {
+                places += (refSol.capMilitaire || 1) * q;
+                eau += ((refSol.attaque || 10) / 10) * q * multSurcout;
+            } else {
+                const refVeh = def.vehicules.find(function(x) { return x.id === u.id; });
+                if (refVeh) {
+                    places += (refVeh.capMilitaire || 4) * q;
+                    carb += ((refVeh.consoCarburant || 20) * 0.4) * q * multSurcout;
+                }
+            }
+        });
+        return { eau: eau, carb: carb, places: places };
+    }
+
+    let eauTot = 0, carbTot = 0, placesBande = 0;
+    listeBande.forEach(function(r) {
+        const res = calculerCoutListe(r.unites, 1.0);
+        eauTot += res.eau; carbTot += res.carb; placesBande += res.places;
+    });
+
+    let placesAmi = 0;
+    if (accueilAmi) {
+        const resAmi = calculerCoutListe(accueilAmi.unites, 1.25);
+        eauTot += resAmi.eau; carbTot += resAmi.carb; placesAmi = resAmi.places;
+    }
+
+    return {
+        eau: Math.round(eauTot * facteurRed * 10) / 10,
+        carburant: Math.round(carbTot * facteurRed * 10) / 10,
+        placesBande: placesBande,
+        placesAmi: placesAmi
+    };
+}
 
 function rattraperTempsHorsLigne() {
     if (!currentAccountEmail || !gameState) return;
@@ -1691,10 +1757,11 @@ function renderListeBatiments(liste, containerId, categorie) {
     const container = document.getElementById(containerId);
     if (!container) return;
     const ctx = getActiveQuartierContext();
-    if (categorie === "civil" && ctx && typeof createDefaultGameState === "function") {
-        const defCiv = createDefaultGameState().batimentsCivils || [];
+        if (ctx && typeof createDefaultGameState === "function") {
+        const defObj = createDefaultGameState();
+        const defListe = (categorie === "civil") ? (defObj.batimentsCivils || []) : (defObj.batimentsMilitaires || []);
         let ajoutes = false;
-        defCiv.forEach(function(bDef) {
+        defListe.forEach(function(bDef) {
             if (!liste.some(function(b) { return b.id === bDef.id; })) {
                 liste.push(JSON.parse(JSON.stringify(bDef)));
                 ajoutes = true;
