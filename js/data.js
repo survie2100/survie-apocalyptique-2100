@@ -25,9 +25,9 @@ const emplacementsCamp = {
     marche: { top: 61, left: 46, width: 8.5 },
     bibliotheque: { top: 61, left: 55, width: 7.5 },
     bunker: { top: 61, left: 64, width: 8 },
-    stockage_vivres: { top: 47, left: 32, width: 7.5 },
-    stockage_metaux: { top: 47, left: 68, width: 8 },
-    stockage_carburant: { top: 53, left: 77, width: 7.5 },
+        stockage_vivres: { top: 49, left: 21, width: 6.5 },
+    stockage_metaux: { top: 48, left: 79, width: 7 },
+    stockage_carburant: { top: 57, left: 78, width: 6.5 },
 };
 
 const pointsCombatUnites = {
