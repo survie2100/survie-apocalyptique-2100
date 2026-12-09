@@ -11,12 +11,16 @@ function switchRankingTab(tab) {
 function getActiveQuartierContext() {
     if (!gameState) return null;
     if (!Array.isArray(gameState.colonies)) gameState.colonies = [];
+    if (!Array.isArray(gameState.garnisonAlliee)) gameState.garnisonAlliee = [];
+    if (gameState.accueilAmi === undefined) gameState.accueilAmi = null;
 
     if (activeColonyId && activeColonyId !== "main") {
         const col = gameState.colonies.find(function(c) { return c.id === activeColonyId; });
         if (col) {
             if (!col.filesProduction) col.filesProduction = { batiments: [], armee: null, defense: null };
             if (!Array.isArray(col.filesProduction.batiments)) col.filesProduction.batiments = [];
+            if (!Array.isArray(col.garnisonAlliee)) col.garnisonAlliee = [];
+            if (col.accueilAmi === undefined) col.accueilAmi = null;
             return {
                 estPrincipal: false,
                 id: col.id,
@@ -31,6 +35,8 @@ function getActiveQuartierContext() {
                 unitesSol: col.unitesSol,
                 vehicules: col.vehicules,
                 defenses: col.defenses,
+                garnisonAlliee: col.garnisonAlliee,
+                accueilAmi: col.accueilAmi,
                 filesProduction: col.filesProduction
             };
         } else {
@@ -56,6 +62,8 @@ function getActiveQuartierContext() {
         unitesSol: gameState.unitesSol,
         vehicules: gameState.vehicules,
         defenses: gameState.defenses,
+        garnisonAlliee: gameState.garnisonAlliee,
+        accueilAmi: gameState.accueilAmi,
         filesProduction: gameState.filesProduction
     };
 }

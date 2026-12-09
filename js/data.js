@@ -25,9 +25,11 @@ const emplacementsCamp = {
     marche: { top: 61, left: 46, width: 8.5 },
     bibliotheque: { top: 61, left: 55, width: 7.5 },
     bunker: { top: 61, left: 64, width: 8 },
-        stockage_vivres: { top: 49, left: 21, width: 6.5 },
+    stockage_vivres: { top: 49, left: 21, width: 6.5 },
     stockage_metaux: { top: 48, left: 79, width: 7 },
     stockage_carburant: { top: 57, left: 78, width: 6.5 },
+    garnison_alliee: { top: 36, left: 48, width: 8 },
+    accueil_ami: { top: 37, left: 66, width: 7.5 },
 };
 
 const pointsCombatUnites = {
@@ -59,6 +61,9 @@ function createDefaultGameState() {
         lastTickTimestamp: Date.now(),
         protectionFinTimestamp: Date.now() + (3 * 24 * 3600 * 1000),
         colonies: [],
+        garnisonAlliee: [],
+        accueilAmi: null,
+        renfortsEnvoyes: [],
         deplacementsEnCours: [],
         filesProduction: {
             batiments: [],
@@ -106,7 +111,9 @@ function createDefaultGameState() {
             { id: "tour_observation", nom: "Tour d'observation", image: "assets/images/bat_tour_obs.png", niveau: 0, blague: "Une vieille tour en haut d'une église en ruine.", effetTexte: "+10% réussite espionnage, +20% résistance, +1 espionnage simultané tous les 2 niv", typeEffet: "espionnage", valeurEffet: 10, multCout: 1.7, coutMetaux: 320, coutMetauxRares: 50, coutTerrain: 2, coutEnergie: 8, coutCivils: 2 },
             { id: "centre_entrainement", nom: "Centre d'entraînement", image: "assets/images/bat_entrainement.png", niveau: 0, blague: "Combat en cage boueux sous les cris des survivants.", effetTexte: "-10% temps de construction des unités terrestres / niv", typeEffet: "vitesseInfanterie", valeurEffet: 10, multCout: 1.7, coutMetaux: 380, coutMetauxRares: 45, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
 { id: "muraille", nom: "Muraille", image: "assets/images/bat_muraille.png", niveau: 0, blague: "Muraille faite de carcasses de voitures empilées et de barbelés.", effetTexte: "Débloque muraille du camp & +20% défense totale / niv", typeEffet: "bonusDefCamp", valeurEffet: 20, multCout: 1.75, coutMetaux: 650, coutMetauxRares: 75, coutTerrain: 4, coutEnergie: 8, coutCivils: 4 },
-{ id: "bunker", nom: "Bunker", image: "assets/images/bat_bunker.png", niveau: 0, blague: "Un vieux bunker en béton rempli de mousse.", effetTexte: "Débloque l'onglet Défenses & -10% temps défenses / niv", typeEffet: "vitesseDefense", valeurEffet: 10, multCout: 1.75, coutMetaux: 750, coutMetauxRares: 110, coutTerrain: 3, coutEnergie: 14, coutCivils: 4 }
+{ id: "bunker", nom: "Bunker", image: "assets/images/bat_bunker.png", niveau: 0, blague: "Un vieux bunker en béton rempli de mousse.", effetTexte: "Débloque l'onglet Défenses & -10% temps défenses / niv", typeEffet: "vitesseDefense", valeurEffet: 10, multCout: 1.75, coutMetaux: 750, coutMetauxRares: 110, coutTerrain: 3, coutEnergie: 14, coutCivils: 4 },
+            { id: "garnison_alliee", nom: "Garnison de Coalition", image: "assets/images/bat_garnison_alliee.png", niveau: 0, blague: "Dortoirs et parking blindé où les potes de la Bande garent leurs chars (et vident votre frigo).", effetTexte: "Renforts de Bande (multi-membres) : 50 places au Niv. 1 (+20 % / niv)", typeEffet: "garnisonAlliee", valeurEffet: 50, multCout: 1.75, coutMetaux: 600, coutMetauxRares: 80, coutTerrain: 4, coutEnergie: 12, coutCivils: 4 },
+            { id: "accueil_ami", nom: "Camp d'Accueil d'Ami", image: "assets/images/bat_accueil_ami.png", niveau: 0, blague: "Baraquement VIP pour 1 ami hors-bande : il amène ses flingues, mais il boit 25 % d'eau en plus !", effetTexte: "Renforts de 1 Ami (hors Bande) : 25 places au Niv. 1 (+20 % / niv, entretien +25 %)", typeEffet: "accueilAmi", valeurEffet: 25, multCout: 1.75, coutMetaux: 500, coutMetauxRares: 65, coutTerrain: 3, coutEnergie: 10, coutCivils: 3 }
 ],
 recherches: [
 { id: "rech_planification", nom: "Planification de chantier", image: "assets/images/rech_planification.png", niveau: 0, effetTexte: "+1 file de construction de bâtiments tous les niveaux pairs", typeEffet: "file_construction", valeur: 1, coutMetaux: 300, coutMetauxRares: 40 },
@@ -119,6 +126,8 @@ recherches: [
 { id: "rech_baliser", nom: "Baliser", image: "assets/images/rech_baliser.png", niveau: 0, effetTexte: "+10% capacité de Terrain / niv", typeEffet: "bonus_terrain", valeur: 10, coutMetaux: 280, coutMetauxRares: 30 },
 { id: "rech_imprimerie", nom: "Imprimerie", image: "assets/images/rech_imprimerie.png", niveau: 0, effetTexte: "-10% coût des recherches / niv", typeEffet: "reduc_recherche", valeur: 10, coutMetaux: 350, coutMetauxRares: 40 },
 { id: "rech_logistique", nom: "Optimisation logistique", image: "assets/images/rech_logistique.png", niveau: 0, effetTexte: "-10% coût des bâtiments de stockage / niv", typeEffet: "reduc_stockage", valeur: 10, coutMetaux: 320, coutMetauxRares: 40 },
+{ id: "rech_intendance_alliee", nom: "Intendance de Coalition", image: "assets/images/rech_intendance_alliee.png", niveau: 0, effetTexte: "-10% consommation Eau & Carburant des troupes en renfort (Bande & Ami) / niv", typeEffet: "reduc_entretien_allie", valeur: 10, coutMetaux: 400, coutMetauxRares: 50 },
+{ id: "rech_diplomatie_armee", nom: "Accords de Garnison Privée", image: "assets/images/rech_diplomatie_armee.png", niveau: 0, effetTexte: "+20% capacité d'accueil du Camp d'Accueil d'Ami / niv", typeEffet: "cap_accueil_ami", valeur: 20, coutMetaux: 360, coutMetauxRares: 45 },
 { id: "rech_chaine", nom: "Qualité chaîne de production", image: "assets/images/rech_chaine.png", niveau: 0, effetTexte: "-10% coût unités terrestres et véhicules / niv", typeEffet: "reduc_armee", valeur: 10, coutMetaux: 480, coutMetauxRares: 60 },
 { id: "rech_engage", nom: "On s'engage !", image: "assets/images/rech_engage.png", niveau: 0, effetTexte: "-10% temps fabrication unités terrestres / niv", typeEffet: "temps_infanterie", valeur: 20, coutMetaux: 240, coutMetauxRares: 25 },
 { id: "rech_travail", nom: "Travail pour tous", image: "assets/images/rech_travail.png", niveau: 0, effetTexte: "-10% temps fabrication véhicules / niv", typeEffet: "temps_vehicule", valeur: 10, coutMetaux: 320, coutMetauxRares: 35 },
@@ -164,7 +173,24 @@ rech_logistique: [
 { type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 2 },
 { type: "civil", id: "qg", nom: "Quartier général", niv: 3 }
 ],
-
+garnison_alliee: [
+{ type: "civil", id: "qg", nom: "Quartier général", niv: 4 },
+{ type: "mil", id: "caserne", nom: "Caserne", niv: 3 },
+{ type: "mil", id: "tour_observation", nom: "Tour d'observation", niv: 2 }
+],
+accueil_ami: [
+{ type: "civil", id: "qg", nom: "Quartier général", niv: 3 },
+{ type: "mil", id: "caserne", nom: "Caserne", niv: 2 },
+{ type: "mil", id: "tour_observation", nom: "Tour d'observation", niv: 1 }
+],
+rech_intendance_alliee: [
+{ type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 3 },
+{ type: "mil", id: "garnison_alliee", nom: "Garnison de Coalition", niv: 1 }
+],
+rech_diplomatie_armee: [
+{ type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 2 },
+{ type: "mil", id: "accueil_ami", nom: "Camp d'Accueil d'Ami", niv: 1 }
+],
 grue: [{ type: "civil", id: "qg", nom: "Quartier général", niv: 2 }],
 bibliotheque: [
 { type: "civil", id: "qg", nom: "Quartier général", niv: 2 },
@@ -352,20 +378,22 @@ missile: [
 ]
 };
 function createDefaultColonyState(pays, ville, quartier, nomColonie) {
-const base = createDefaultGameState();
-return {
-id: "col_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-nom: nomColonie || ("Colonie de " + ville + " #" + quartier),
-pays: pays,
-ville: ville,
-quartier: quartier,
-ressources: { nourriture: 100, eau: 100, metaux: 500, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
-productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
-batimentsCivils: base.batimentsCivils,
-batimentsMilitaires: base.batimentsMilitaires,
-unitesSol: base.unitesSol,
-vehicules: base.vehicules,
-defenses: base.defenses,
-filesProduction: { batiments: [], armee: null, defense: null }
-};
+    const base = createDefaultGameState();
+    return {
+        id: "col_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        nom: nomColonie || ("Colonie de " + ville + " #" + quartier),
+        pays: pays,
+        ville: ville,
+        quartier: quartier,
+        ressources: { nourriture: 100, eau: 100, metaux: 500, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
+        productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
+        batimentsCivils: base.batimentsCivils,
+        batimentsMilitaires: base.batimentsMilitaires,
+        unitesSol: base.unitesSol,
+        vehicules: base.vehicules,
+        defenses: base.defenses,
+        garnisonAlliee: [],
+        accueilAmi: null,
+        filesProduction: { batiments: [], armee: null, defense: null }
+    };
 }

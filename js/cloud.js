@@ -509,6 +509,35 @@ return;
                                 if (gameState.amis.indexOf(aNorm) === -1) gameState.amis.push(aNorm);
                                 gameState.demandesAmisEnvoyees = (gameState.demandesAmisEnvoyees || new Array()).filter(function(e) { return e !== aNorm; });
                             }
+                            if (mDist.sousType === "renfort_arrivee" && mDist.renfortData) {
+    const rd = mDist.renfortData;
+    let zoneCible = gameState;
+    if (Number(rd.quartier) !== Number(gameState.joueur.quartier) && Array.isArray(gameState.colonies)) {
+        const colC = gameState.colonies.find(function(c) { return c.pays === rd.pays && c.ville === rd.ville && Number(c.quartier) === Number(rd.quartier); });
+        if (colC) zoneCible = colC;
+    }
+    if (rd.modeRenfort === "bande") {
+        if (!Array.isArray(zoneCible.garnisonAlliee)) zoneCible.garnisonAlliee = new Array();
+        zoneCible.garnisonAlliee.push(rd);
+    } else if (rd.modeRenfort === "ami") {
+        if (!zoneCible.accueilAmi || zoneCible.accueilAmi.amiEmail === rd.expediteurEmail) {
+            if (!zoneCible.accueilAmi) {
+                zoneCible.accueilAmi = { amiEmail: rd.expediteurEmail, amiPseudo: rd.pseudo, origineZoneId: rd.origineZoneId, unites: rd.unites };
+            } else {
+                zoneCible.accueilAmi.unites = zoneCible.accueilAmi.unites.concat(rd.unites || new Array());
+            }
+        }
+    }
+}
+if (mDist.sousType === "renfort_retour" && Array.isArray(mDist.unitesRetour)) {
+    const zRet = (mDist.origineZoneId && mDist.origineZoneId !== "main" && Array.isArray(gameState.colonies))
+        ? (gameState.colonies.find(function(c) { return c.id === mDist.origineZoneId; }) || gameState)
+        : gameState;
+    mDist.unitesRetour.forEach(function(u) {
+        const orig = (zRet.unitesSol || new Array()).find(function(x) { return x.id === u.id; }) || (zRet.vehicules || new Array()).find(function(x) { return x.id === u.id; });
+        if (orig) orig.quantite += (u.qty || 0);
+    });
+}
 if (mDist.sousType === "impact_combat") appliquerImpactCombatSubi(mDist);
 if (mDist.sousType === "admin_gift" && mDist.giftData && gameState && gameState.ressources) {
 const rk = mDist.giftData.resKey;

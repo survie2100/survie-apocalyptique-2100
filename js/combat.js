@@ -388,6 +388,16 @@ murailleNiv = bMur ? bMur.niveau : 0;
 if (u.quantite > 0 && u.id !== "espion") defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, qtyInitiale: u.quantite, atk: u.attaque, def: u.defence, vit: u.vitesse, cadence: u.cadence, refObj: u });
 });
 (zoneDef.vehicules || []).forEach(function(v) {
+const renfortsDef = [].concat(zoneDef.garnisonAlliee || [], zoneDef.accueilAmi ? [zoneDef.accueilAmi] : []);
+renfortsDef.forEach(function(rObj) {
+    (rObj.unites || []).forEach(function(u) {
+        if ((u.qty || 0) <= 0) return;
+        const ref = gameState.unitesSol.find(function(x) { return x.id === u.id; }) || gameState.vehicules.find(function(x) { return x.id === u.id; });
+        if (ref) {
+            defForce.push({ id: ref.id, nom: ref.nom + " (Renfort)", type: ref.transportCap ? "veh" : "inf", qty: u.qty, qtyInitiale: u.qty, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence, renfortUnitRef: u });
+        }
+    });
+});
 if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, qtyInitiale: v.quantite, atk: v.attaque, def: v.defence, vit: v.vitesse, cadence: v.cadence, refObj: v });
 });
 (zoneDef.defenses || []).forEach(function(d) {

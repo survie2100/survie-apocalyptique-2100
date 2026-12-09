@@ -274,6 +274,23 @@ function updateMap() {
                     btnAmi.onclick = function() { envoyerDemandeAmiJoueur(occJ.email, occJ.pseudo); };
                 }
                 tdAct.appendChild(btnAmi);
+                                const estMembreBande = Boolean(gameState.bande && occJ.bande && gameState.bande.id === occJ.bande.id);
+                if (estMembreBande || estDejaAmi) {
+                    const btnRenf = document.createElement("button");
+                    btnRenf.textContent = estMembreBande ? "🛡️ Renforts Bande" : "🤝 Renforts Ami";
+                    btnRenf.style.cssText = "background:#0369a1;color:#fff;border:1px solid #38bdf8;";
+                    btnRenf.onclick = function() {
+                        ouvrirModalRenfortsAllies({
+                            email: occJ.email,
+                            nom: occJ.pseudo,
+                            pays: pays,
+                            ville: ville,
+                            quartier: q,
+                            modeRenfort: estMembreBande ? "bande" : "ami"
+                        });
+                    };
+                    tdAct.appendChild(btnRenf);
+                }
             }
                 } else if (occBot) {
             if (occBot.respawnTimestamp && Date.now() >= occBot.respawnTimestamp) {
@@ -1940,79 +1957,145 @@ saveCurrentPlayerState();
 renderTout();
 }
 function traiterDeplacementsTempsReel() {
-if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = [];
-const now = Date.now();
-let modifie = false;
-const restants = [];
-gameState.deplacementsEnCours.forEach(function(tr) {
-if (!tr.resoluAller && now >= tr.arriveeTimestamp) {
-tr.resoluAller = true;
-modifie = true;
-if (tr.type === "attaque") {
-if (typeof resoudreImpactRaid === "function") resoudreImpactRaid(tr);
-if (!tr.unites || tr.unites.length === 0) return;
-tr.phase = "Retour";
-} else if (tr.type === "espionnage") {
-if (typeof resoudreImpactEspionnage === "function") resoudreImpactEspionnage(tr);
-if ((tr.espionsQty || 0) <= 0) return;
-tr.phase = "Retour";
-} else if (tr.type === "reclamer") {
-if (estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier)) {
-const numCol = (gameState.colonies || []).length + 1;
-gameState.colonies.push(createDefaultColonyState(tr.cible.pays, tr.cible.ville, tr.cible.quartier, "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"));
-ajouterRapportCourrier("🚩 Nouveau quartier fondé !", "Votre Convoi exceptionnel a fondé une colonie à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").");
-return;
-} else {
-tr.phase = "Retour (Zone occupée)";
-tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
-ajouterRapportCourrier("⚠️ Colonisation annulée", "La zone était déjà occupée à l'arrivée. Le convoi fait demi-tour.");
-}
-} else if (tr.type === "demenager") {
-gameState.joueur.pays = tr.cible.pays;
-gameState.joueur.ville = tr.cible.ville;
-gameState.joueur.quartier = tr.cible.quartier;
-gameState.demenagement.dernierDemenagementTimestamp = now;
-gameState.demenagement.finPenaliteTimestamp = now + (10 * 3600 * 1000);
-ajouterRapportCourrier("Déménagement terminé", "Installé à " + tr.cible.pays + " - " + tr.cible.ville + " #" + tr.cible.quartier + ".");
-return;
-}
-}
-if (tr.resoluAller && now >= tr.retourTimestamp) {
-modifie = true;
-const zoneRetour = (tr.origineZoneId && tr.origineZoneId !== "main")
-? ((gameState.colonies || []).find(function(c) { return c.id === tr.origineZoneId; }) || gameState)
-: gameState;
-if (tr.type === "attaque") {
-(tr.unites || []).forEach(function(u) {
-const orig = zoneRetour.unitesSol.find(function(x) { return x.id === u.id; }) || zoneRetour.vehicules.find(function(x) { return x.id === u.id; });
-if (orig) orig.quantite += u.qty;
-});
-if (tr.butin) {
-zoneRetour.ressources.nourriture += (tr.butin.nourriture || 0);
-zoneRetour.ressources.eau += (tr.butin.eau || 0);
-zoneRetour.ressources.metaux += (tr.butin.metaux || 0);
-zoneRetour.ressources.metauxRares += (tr.butin.metauxRares || 0);
-zoneRetour.ressources.carburant += (tr.butin.carburant || 0);
-}
-ajouterRapportCourrier("Retour de convoi", "Vos troupes sont rentrées à " + tr.origine + ".");
-} else if (tr.type === "espionnage") {
-const esp = zoneRetour.unitesSol.find(function(x) { return x.id === "espion"; });
-if (esp && tr.espionsQty > 0) esp.quantite += tr.espionsQty;
-ajouterRapportCourrier("Retour de l'Espionne", "Votre Espionne est rentrée à " + tr.origine + ".");
-} else if (tr.type === "reclamer") {
-const convoi = zoneRetour.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
-if (convoi) convoi.quantite += 1;
-}
-return;
-}
-restants.push(tr);
-});
-gameState.deplacementsEnCours = restants;
-if (modifie) {
-saveCurrentPlayerState();
-renderTout();
-}
-renderDeplacementsTable();
+    if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = new Array();
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    let modifie = false;
+    const restants = new Array();
+
+    gameState.deplacementsEnCours.forEach(function(tr) {
+        if (!tr.resoluAller && now >= tr.arriveeTimestamp) {
+            tr.resoluAller = true;
+            modifie = true;
+
+            if (tr.type === "attaque") {
+                if (typeof resoudreImpactRaid === "function") resoudreImpactRaid(tr);
+                if (!tr.unites || tr.unites.length === 0) return;
+                tr.phase = "Retour";
+            } else if (tr.type === "espionnage") {
+                if (typeof resoudreImpactEspionnage === "function") resoudreImpactEspionnage(tr);
+                if ((tr.espionsQty || 0) <= 0) return;
+                tr.phase = "Retour";
+            } else if (tr.type === "reclamer") {
+                if (estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier)) {
+                    const numCol = (gameState.colonies || new Array()).length + 1;
+                    gameState.colonies.push(createDefaultColonyState(tr.cible.pays, tr.cible.ville, tr.cible.quartier, "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"));
+                    ajouterRapportCourrier("🚩 Nouveau quartier fondé !", "Votre Convoi exceptionnel a fondé une colonie à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").");
+                    return;
+                } else {
+                    tr.phase = "Retour (Zone occupée)";
+                    tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
+                    ajouterRapportCourrier("⚠️ Colonisation annulée", "La zone était déjà occupée à l'arrivée. Le convoi fait demi-tour.");
+                }
+            } else if (tr.type === "demenager") {
+                gameState.joueur.pays = tr.cible.pays;
+                gameState.joueur.ville = tr.cible.ville;
+                gameState.joueur.quartier = tr.cible.quartier;
+                gameState.demenagement.dernierDemenagementTimestamp = now;
+                gameState.demenagement.finPenaliteTimestamp = now + (10 * 3600 * 1000);
+                ajouterRapportCourrier("Déménagement terminé", "Installé à " + tr.cible.pays + " - " + tr.cible.ville + " #" + tr.cible.quartier + ".");
+                return;
+            } else if (tr.type === "convoi_interne") {
+                const zoneDest = (tr.destZoneId && tr.destZoneId !== "main")
+                    ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.destZoneId; }) || gameState)
+                    : gameState;
+                if (tr.butin && zoneDest && zoneDest.ressources) {
+                    const capsDest = getCapacitesStockageZone(zoneDest);
+                    Object.keys(tr.butin).forEach(function(k) {
+                        const maxD = capsDest[k] || 1000;
+                        zoneDest.ressources[k] = Math.min(maxD, (zoneDest.ressources[k] || 0) + (tr.butin[k] || 0));
+                    });
+                }
+                if (tr.modeConvoi === "stationner") {
+                    (tr.unites || new Array()).forEach(function(u) {
+                        const destU = (zoneDest.unitesSol || new Array()).find(function(x) { return x.id === u.id; }) || (zoneDest.vehicules || new Array()).find(function(x) { return x.id === u.id; });
+                        if (destU) destU.quantite += u.qty;
+                    });
+                    ajouterRapportCourrier("🏕️ Redéploiement terminé", "Votre convoi a déchargé ses ressources et stationné ses troupes à " + tr.destination + ".");
+                    return;
+                } else {
+                    tr.phase = "Retour";
+                }
+            } else if (tr.type === "renfort_allie") {
+                const monMail = (currentAccountEmail || "").trim().toLowerCase();
+                if (!Array.isArray(gameState.renfortsEnvoyes)) gameState.renfortsEnvoyes = new Array();
+                const renfortId = "renf_" + now + "_" + Math.floor(Math.random() * 1000);
+                gameState.renfortsEnvoyes.push({
+                    id: renfortId,
+                    cibleEmail: tr.cible.email,
+                    ciblePseudo: tr.cible.nom,
+                    pays: tr.cible.pays,
+                    ville: tr.cible.ville,
+                    quartier: tr.cible.quartier,
+                    modeRenfort: tr.modeRenfort,
+                    origineZoneId: tr.origineZoneId || "main",
+                    unites: tr.unites
+                });
+                if (typeof cloudPosterCourrierDirect === "function" && tr.cible.email) {
+                    cloudPosterCourrierDirect(tr.cible.email, {
+                        id: "renf_in_" + renfortId,
+                        categorie: "rapport",
+                        sousType: "renfort_arrivee",
+                        renfortData: {
+                            id: renfortId,
+                            expediteurEmail: monMail,
+                            pseudo: gameState.joueur.pseudo,
+                            modeRenfort: tr.modeRenfort,
+                            pays: tr.cible.pays,
+                            ville: tr.cible.ville,
+                            quartier: tr.cible.quartier,
+                            origineZoneId: tr.origineZoneId || "main",
+                            unites: tr.unites
+                        },
+                        expediteur: gameState.joueur.pseudo,
+                        sujet: "🛡️ Renforts arrivés : " + gameState.joueur.pseudo,
+                        contenu: gameState.joueur.pseudo + " a stationné des renforts sur votre quartier " + tr.cible.ville + " #" + tr.cible.quartier + " : " + (tr.unites || new Array()).map(function(u) { return u.qty + "x " + u.nom; }).join(", "),
+                        date: new Date().toLocaleString("fr-FR"),
+                        lu: false
+                    });
+                }
+                ajouterRapportCourrier("🛡️ Renforts déployés chez " + tr.cible.nom, "Vos troupes sont arrivées en garnison chez " + tr.cible.nom + " (" + tr.cible.ville + " #" + tr.cible.quartier + ").");
+                return;
+            }
+        }
+
+        if (tr.resoluAller && now >= tr.retourTimestamp) {
+            modifie = true;
+            const zoneRetour = (tr.origineZoneId && tr.origineZoneId !== "main")
+                ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.origineZoneId; }) || gameState)
+                : gameState;
+            if (tr.type === "attaque" || tr.type === "convoi_interne") {
+                (tr.unites || new Array()).forEach(function(u) {
+                    const orig = zoneRetour.unitesSol.find(function(x) { return x.id === u.id; }) || zoneRetour.vehicules.find(function(x) { return x.id === u.id; });
+                    if (orig) orig.quantite += u.qty;
+                });
+                if (tr.type === "attaque" && tr.butin) {
+                    const capsRet = getCapacitesStockageZone(zoneRetour);
+                    zoneRetour.ressources.nourriture = Math.min(capsRet.nourriture, zoneRetour.ressources.nourriture + (tr.butin.nourriture || 0));
+                    zoneRetour.ressources.eau = Math.min(capsRet.eau, zoneRetour.ressources.eau + (tr.butin.eau || 0));
+                    zoneRetour.ressources.metaux = Math.min(capsRet.metaux, zoneRetour.ressources.metaux + (tr.butin.metaux || 0));
+                    zoneRetour.ressources.metauxRares = Math.min(capsRet.metauxRares, zoneRetour.ressources.metauxRares + (tr.butin.metauxRares || 0));
+                    zoneRetour.ressources.carburant = Math.min(capsRet.carburant, zoneRetour.ressources.carburant + (tr.butin.carburant || 0));
+                }
+                ajouterRapportCourrier("Retour de convoi", "Vos troupes sont rentrées à " + tr.origine + ".");
+            } else if (tr.type === "espionnage") {
+                const esp = zoneRetour.unitesSol.find(function(x) { return x.id === "espion"; });
+                if (esp && tr.espionsQty > 0) esp.quantite += tr.espionsQty;
+                ajouterRapportCourrier("Retour de l'Espionne", "Votre Espionne est rentrée à " + tr.origine + ".");
+            } else if (tr.type === "reclamer") {
+                const convoi = zoneRetour.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+                if (convoi) convoi.quantite += 1;
+            }
+            return;
+        }
+        restants.push(tr);
+    });
+
+    gameState.deplacementsEnCours = restants;
+    if (modifie) {
+        saveCurrentPlayerState();
+        renderTout();
+    }
+    renderDeplacementsTable();
 }
 function renderDeplacementsTable() {
     const tbody = document.getElementById("active-travels-body");
@@ -2748,13 +2831,361 @@ function renderPosteCommandement() {
     const root = document.getElementById("commandement-dynamic-root");
     if (!root || !gameState) return;
     const zones = getAllPlayerZones();
+    const ctx = getActiveQuartierContext();
+
+    // 1. Section Convois logistiques entre vos propres quartiers (QG <-> Colonies)
+    let htmlConvois = "<div class='logistics-summary' style='margin-bottom:16px;'>" +
+        "<h3 style='color:#fbbf24;margin:0 0 8px 0;'>🚚 Convois logistiques inter-quartiers (QG ↔ Colonies)</h3>";
+
     if (zones.length < 2) {
-        root.innerHTML = "<div class='logistics-summary'><p style='color:#fbbf24;font-weight:bold;'>Vous ne possédez actuellement qu'un seul quartier.</p><p style='color:#a8a29e;margin-top:4px;'>Fondez une colonie via la Carte d'Europe avec un Convoi exceptionnel pour débloquer les transferts logistiques entre quartiers.</p></div>";
-        return;
+        htmlConvois += "<p style='color:#a8a29e;'>Vous ne possédez actuellement qu'un seul quartier. Fondez une colonie via la Carte d'Europe avec un Convoi exceptionnel pour envoyer des ressources et redéployer des troupes entre vos quartiers.</p>";
+    } else {
+        const optsZones = zones.map(function(z) {
+            return "<option value='" + z.id + "'>" + z.nom + " (" + z.ville + " #" + z.quartier + ")</option>";
+        }).join("");
+
+        const unitsRows = (ctx.unitesSol || []).concat(ctx.vehicules || []).map(function(u) {
+            const cat = (u.transportCap !== undefined) ? "veh" : "sol";
+            return "<div style='display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #292524;'>" +
+                "<span>" + u.nom + " <small style='color:#a8a29e;'>(Dispo : " + u.quantite + " | Fret : " + (u.fret || 0) + ")</small></span>" +
+                "<input type='number' id='cmd-unit-" + cat + "-" + u.id + "' min='0' max='" + u.quantite + "' value='0' oninput='recalculerConvoiInterQuartiers()' style='width:80px;padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+            "</div>";
+        }).join("");
+
+        htmlConvois +=
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;'>" +
+                "<div><label style='font-size:0.85rem;color:#fbbf24;'>Quartier de départ :</label>" +
+                "<select id='cmd-orig-zone' onchange='changerQuartierActif(this.value)' style='width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                zones.map(function(z) {
+                    return "<option value='" + z.id + "'" + (z.id === ctx.id ? " selected" : "") + ">" + z.nom + "</option>";
+                }).join("") +
+                "</select></div>" +
+                "<div><label style='font-size:0.85rem;color:#fbbf24;'>Quartier de destination :</label>" +
+                "<select id='cmd-dest-zone' onchange='recalculerConvoiInterQuartiers()' style='width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                zones.filter(function(z) { return z.id !== ctx.id; }).map(function(z) {
+                    return "<option value='" + z.id + "'>" + z.nom + "</option>";
+                }).join("") +
+                "</select></div>" +
+            "</div>" +
+
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px;'>" +
+                "<div style='background:#141210;border:1px solid #44403c;border-radius:6px;padding:10px;'>" +
+                    "<strong style='color:#4ade80;font-size:0.9rem;'>1. Troupes & Véhicules du convoi</strong>" +
+                    "<div style='margin-top:6px;max-height:220px;overflow-y:auto;'>" + unitsRows + "</div>" +
+                "</div>" +
+                "<div style='background:#141210;border:1px solid #44403c;border-radius:6px;padding:10px;'>" +
+                    "<strong style='color:#38bdf8;font-size:0.9rem;'>2. Ressources à transporter</strong>" +
+                    "<div style='display:flex;flex-direction:column;gap:6px;margin-top:6px;'>" +
+                        "<label style='font-size:0.83rem;'>Nourriture (Dispo : " + Math.floor(ctx.ressources.nourriture) + ") : <input type='number' id='cmd-res-nourriture' min='0' max='" + Math.floor(ctx.ressources.nourriture) + "' value='0' oninput='recalculerConvoiInterQuartiers()' style='width:100px;float:right;padding:3px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></label>" +
+                        "<label style='font-size:0.83rem;'>Eau (Dispo : " + Math.floor(ctx.ressources.eau) + ") : <input type='number' id='cmd-res-eau' min='0' max='" + Math.floor(ctx.ressources.eau) + "' value='0' oninput='recalculerConvoiInterQuartiers()' style='width:100px;float:right;padding:3px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></label>" +
+                        "<label style='font-size:0.83rem;'>Métaux (Dispo : " + Math.floor(ctx.ressources.metaux) + ") : <input type='number' id='cmd-res-metaux' min='0' max='" + Math.floor(ctx.ressources.metaux) + "' value='0' oninput='recalculerConvoiInterQuartiers()' style='width:100px;float:right;padding:3px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></label>" +
+                        "<label style='font-size:0.83rem;'>Métaux rares (Dispo : " + Math.floor(ctx.ressources.metauxRares) + ") : <input type='number' id='cmd-res-metauxRares' min='0' max='" + Math.floor(ctx.ressources.metauxRares) + "' value='0' oninput='recalculerConvoiInterQuartiers()' style='width:100px;float:right;padding:3px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></label>" +
+                        "<label style='font-size:0.83rem;'>Carburant (Dispo : " + Math.floor(ctx.ressources.carburant) + ") : <input type='number' id='cmd-res-carburant' min='0' max='" + Math.floor(ctx.ressources.carburant) + "' value='0' oninput='recalculerConvoiInterQuartiers()' style='width:100px;float:right;padding:3px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'></label>" +
+                    "</div>" +
+                "</div>" +
+            "</div>" +
+
+            "<div style='display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;'>" +
+                "<div><label style='font-size:0.85rem;'>Mode de mission :</label>" +
+                "<select id='cmd-mission-mode' style='width:100%;padding:7px;background:#1c1917;color:#fbbf24;border:1px solid #57534e;border-radius:6px;'>" +
+                    "<option value='livraison'>🚚 Livraison de ressources (les troupes rentrent après déchargement)</option>" +
+                    "<option value='stationner'>🏕️ Redéploiement définitif (les troupes restent stationnées sur place)</option>" +
+                "</select></div>" +
+                "<div><label style='font-size:0.85rem;'>Vitesse du convoi :</label>" +
+                "<select id='cmd-speed-pct' onchange='recalculerConvoiInterQuartiers()' style='width:100%;padding:7px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:6px;'>" +
+                    "<option value='100'>100 % (Rapide)</option><option value='80'>80 %</option><option value='60'>60 %</option><option value='40'>40 %</option><option value='20'>20 %</option><option value='10'>10 % (Économique)</option>" +
+                "</select></div>" +
+            "</div>" +
+
+            "<div id='cmd-logi-preview' style='background:#141210;border:1px solid #57534e;border-radius:6px;padding:10px;margin-bottom:10px;font-size:0.88rem;color:#e7e5e4;'></div>" +
+            "<button type='button' class='start-game-btn' onclick='executerConvoiInterQuartiers()'>📡 Lancer le convoi logistique</button>";
     }
-    root.innerHTML = "<div class='logistics-summary'><p style='color:#4ade80;font-weight:bold;'>" + zones.length + " quartiers connectés au réseau radio.</p><p style='color:#e7e5e4;margin-top:4px;'>Utilisez le sélecteur « Quartier actif » en haut de l'écran pour basculer instantanément entre votre QG Principal et vos Colonies.</p></div>";
+    htmlConvois += "</div>";
+
+    // 2. Section Garnisons de Coalition (Bande) & Camp d'Accueil d'Ami (Hors-Bande)
+    const capBande = getCapaciteGarnisonAllieeZone(ctx);
+    const capAmi = getCapaciteAccueilAmiZone(ctx);
+    const conso = getConsommationRenfortsHoraire(ctx);
+
+    let htmlGarnisons = "<div class='logistics-summary'>" +
+        "<h3 style='color:#38bdf8;margin:0 0 8px 0;'>🛡️ Garnisons de Renforts (Bande & Ami) — Quartier actif</h3>" +
+        "<p style='font-size:0.88rem;color:#e7e5e4;margin-bottom:8px;'>" +
+            "• <strong>Garnison de Coalition (Bande) :</strong> " + conso.placesBande + " / " + capBande + " places utilisées<br>" +
+            "• <strong>Camp d'Accueil d'Ami (1 Ami hors-bande max, entretien +25 %) :</strong> " + conso.placesAmi + " / " + capAmi + " places utilisées" +
+            (ctx.accueilAmi ? (" — Occupé par : <strong style='color:#fbbf24;'>" + ctx.accueilAmi.amiPseudo + "</strong>") : " — Libre") + "<br>" +
+            "• <strong>Coût d'entretien continu déduit de votre production :</strong> <span style='color:" + ((conso.eau > 0 || conso.carburant > 0) ? "#f87171;font-weight:bold;" : "#4ade80;") + "'>-" + conso.eau + " Eau/h | -" + conso.carburant + " Carburant/h</span>" +
+        "</p>";
+
+    const renfortsBande = ctx.garnisonAlliee || new Array();
+    if (renfortsBande.length === 0 && !ctx.accueilAmi) {
+        htmlGarnisons += "<p style='color:#a8a29e;font-size:0.86rem;'>Aucune troupe alliée ou amie stationnée sur ce quartier pour le moment.</p>";
+    } else {
+        renfortsBande.forEach(function(r, idx) {
+            const descU = (r.unites || new Array()).map(function(u) { return u.qty + "x " + u.nom; }).join(", ");
+            htmlGarnisons += "<div style='display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#141210;border:1px solid #38bdf8;border-radius:6px;margin-bottom:6px;'>" +
+                "<span>🛡️ <strong>" + r.pseudo + "</strong> [Bande] : " + descU + "</span>" +
+                "<button type='button' onclick='renvoyerRenfortStationne(\"bande\", " + idx + ")' style='padding:4px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;'>Renvoyer</button>" +
+            "</div>";
+        });
+        if (ctx.accueilAmi) {
+            const descA = (ctx.accueilAmi.unites || new Array()).map(function(u) { return u.qty + "x " + u.nom; }).join(", ");
+            htmlGarnisons += "" +
+"🤝 " + ctx.accueilAmi.amiPseudo + " [Ami +25% entretien] : " + descA + "" +
+"Renvoyer" +
+"";
+}
+}
+htmlGarnisons += "";
+root.innerHTML = htmlConvois + htmlGarnisons;
+if (zones.length >= 2) recalculerConvoiInterQuartiers();
+}
+function recalculerConvoiInterQuartiers() {
+const prevEl = document.getElementById("cmd-logi-preview");
+const destSel = document.getElementById("cmd-dest-zone");
+if (!prevEl || !destSel) return null;
+const ctx = getActiveQuartierContext();
+const zones = getAllPlayerZones();
+const dest = zones.find(function(z) { return z.id === destSel.value; });
+if (!ctx || !dest) return null;
+let totalInf = 0, nbVeh = 0, capTrans = 0, fretTotal = 0, consoBase = 0, vitMin = 9999;
+const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
+const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
+(ctx.unitesSol || []).forEach(function(u) {
+const inp = document.getElementById("cmd-unit-sol-" + u.id);
+const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+if (q > 0) {
+totalInf += q;
+fretTotal += (u.fret || 0) * q;
+const v = Math.round(u.vitesse * bonusVitInf);
+if (v < vitMin) vitMin = v;
+}
+});
+(ctx.vehicules || []).forEach(function(v) {
+const inp = document.getElementById("cmd-unit-veh-" + v.id);
+const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+if (q > 0) {
+nbVeh += q;
+capTrans += (v.transportCap || 0) * q;
+fretTotal += (v.fret || 0) * q;
+consoBase += (v.consoCarburant || 0) * q;
+const vit = Math.round(v.vitesse * bonusVitVeh);
+if (vit < vitMin) vitMin = vit;
+}
+});
+const resKeys = ["nourriture", "eau", "metaux", "metauxRares", "carburant"];
+const cargaison = {};
+let poidsRes = 0;
+resKeys.forEach(function(k) {
+const inp = document.getElementById("cmd-res-" + k);
+const q = Math.max(0, Math.min(Math.floor(ctx.ressources[k] || 0), parseInt(inp ? inp.value : "0", 10) || 0));
+cargaison[k] = q;
+poidsRes += q;
+});
+const speedPct = parseInt(document.getElementById("cmd-speed-pct").value, 10) || 100;
+const dist = getFacteurDistance(dest);
+const vitEff = (totalInf === 0 && nbVeh === 0) ? 0 : Math.max(1, Math.round(vitMin * (speedPct / 100)));
+const tempsSec = vitEff > 0 ? Math.max(10, Math.round((dist * 1600) / vitEff)) : 0;
+const fuelReq = Math.ceil(consoBase * dist * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
+prevEl.innerHTML =
+"Fret utilisé : " + poidsRes.toLocaleString("fr-FR") + " / " + fretTotal.toLocaleString("fr-FR") + " | " +
+"Trajet Aller : " + (tempsSec > 0 ? formatDureeSecondes(tempsSec) : "—") + " | " +
+"Carburant requis : " + fuelReq + "";
+return { dest: dest, totalInf: totalInf, nbVeh: nbVeh, fretTotal: fretTotal, poidsRes: poidsRes, cargaison: cargaison, speedPct: speedPct, tempsSec: tempsSec, fuelReq: fuelReq };
+}
+function executerConvoiInterQuartiers() {
+const calc = recalculerConvoiInterQuartiers();
+if (!calc) return;
+const ctx = getActiveQuartierContext();
+if (calc.totalInf === 0 && calc.nbVeh === 0) { alert("Sélectionnez au moins une unité ou un véhicule pour escorter le convoi !"); return; }
+if (calc.poidsRes > calc.fretTotal) { alert("Capacité de fret insuffisante (" + calc.poidsRes + " / " + calc.fretTotal + ") ! Ajoutez des Camions mitrailleuse."); return; }
+if (ctx.ressources.carburant < calc.fuelReq + calc.cargaison.carburant) { alert("Pas assez de Carburant sur ce quartier !"); return; }
+const mode = document.getElementById("cmd-mission-mode").value;
+ctx.ressources.carburant -= calc.fuelReq;
+Object.keys(calc.cargaison).forEach(function(k) { ctx.ressources[k] -= calc.cargaison[k]; });
+const unitesConvoi = [];
+(ctx.unitesSol || []).forEach(function(u) {
+const inp = document.getElementById("cmd-unit-sol-" + u.id);
+const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+if (q > 0) { u.quantite -= q; unitesConvoi.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q }); }
+});
+(ctx.vehicules || []).forEach(function(v) {
+const inp = document.getElementById("cmd-unit-veh-" + v.id);
+const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+if (q > 0) { v.quantite -= q; unitesConvoi.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q }); }
+});
+const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+gameState.deplacementsEnCours.push({
+id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+type: "convoi_interne",
+modeConvoi: mode,
+labelMission: (mode === "stationner") ? "Redéploiement interne" : "Convoi logistique",
+phase: "Aller",
+origineZoneId: ctx.id,
+destZoneId: calc.dest.id,
+origine: ctx.nom,
+destination: calc.dest.nom,
+cible: { pays: calc.dest.pays, ville: calc.dest.ville, quartier: calc.dest.quartier },
+speedPct: calc.speedPct,
+fuel: calc.fuelReq,
+dureeAllerMs: calc.tempsSec * 1000,
+debutTimestamp: now,
+arriveeTimestamp: now + (calc.tempsSec * 1000),
+retourTimestamp: now + (calc.tempsSec * 2000),
+unites: unitesConvoi,
+butin: calc.cargaison,
+resoluAller: false
+});
+saveCurrentPlayerState();
+renderTout();
+alert("🚚 Convoi logistique envoyé vers " + calc.dest.nom + " !");
+}
+function renvoyerRenfortStationne(typeRenfort, idx) {
+const ctx = getActiveQuartierContext();
+if (!ctx) return;
+if (typeRenfort === "bande" && Array.isArray(ctx.garnisonAlliee) && ctx.garnisonAlliee[idx]) {
+const r = ctx.garnisonAlliee.splice(idx, 1)[0];
+if (r && r.expediteurEmail && typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(r.expediteurEmail, {
+id: "renf_ret_" + Date.now(),
+categorie: "rapport",
+sousType: "renfort_retour",
+unitesRetour: r.unites,
+origineZoneId: r.origineZoneId || "main",
+expediteur: gameState.joueur.pseudo,
+sujet: "🛡️ Renforts renvoyés par " + gameState.joueur.pseudo,
+contenu: gameState.joueur.pseudo + " a renvoyé vos troupes stationnées chez lui : " + (r.unites || []).map(function(u) { return u.qty + "x " + u.nom; }).join(", "),
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+});
+}
+} else if (typeRenfort === "ami" && ctx.accueilAmi) {
+const r = ctx.accueilAmi;
+if (ctx.estPrincipal) gameState.accueilAmi = null;
+else {
+const col = (gameState.colonies || []).find(function(c) { return c.id === ctx.id; });
+if (col) col.accueilAmi = null;
+}
+if (r && r.amiEmail && typeof cloudPosterCourrierDirect === "function") {
+cloudPosterCourrierDirect(r.amiEmail, {
+id: "renf_ret_" + Date.now(),
+categorie: "rapport",
+sousType: "renfort_retour",
+unitesRetour: r.unites,
+origineZoneId: r.origineZoneId || "main",
+expediteur: gameState.joueur.pseudo,
+sujet: "🤝 Renforts renvoyés par " + gameState.joueur.pseudo,
+contenu: gameState.joueur.pseudo + " a renvoyé vos troupes stationnées dans son Camp d'Accueil : " + (r.unites || []).map(function(u) { return u.qty + "x " + u.nom; }).join(", "),
+date: new Date().toLocaleString("fr-FR"),
+lu: false
+});
+}
+}
+saveCurrentPlayerState();
+renderTout();
+}
+let pendingRenfortCible = null;
+function ouvrirModalRenfortsAllies(cible) {
+    pendingRenfortCible = cible;
+    const ctx = getActiveQuartierContext();
+    let modal = document.getElementById("renfort-allie-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "renfort-allie-modal";
+        document.body.appendChild(modal);
+    }
+
+    const rowsU = (ctx.unitesSol || new Array()).filter(function(u) { return u.id !== "espion"; }).concat(ctx.vehicules || new Array()).map(function(u) {
+        const cat = (u.transportCap !== undefined) ? "veh" : "sol";
+        return "<div style='display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #292524;'>" +
+            "<span>" + u.nom + " <small style='color:#a8a29e;'>(Dispo : " + u.quantite + " | " + (u.capMilitaire || 1) + " place(s))</small></span>" +
+            "<input type='number' id='renf-inp-" + cat + "-" + u.id + "' min='0' max='" + u.quantite + "' value='0' style='width:80px;padding:4px;background:#1c1917;color:#fff;border:1px solid #57534e;border-radius:4px;'>" +
+        "</div>";
+    }).join("");
+
+    const labelMode = (cible.modeRenfort === "bande")
+        ? "Garnison de Coalition (Membre de votre Bande)"
+        : "Camp d'Accueil d'Ami (Ami hors-bande — 1 seul ami accueilli à la fois, entretien +25 %)";
+
+    modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.onclick = function(e) { if (e.target === modal) modal.style.display = "none"; };
+
+    modal.innerHTML =
+        "<div style='width:100%;max-width:540px;background:#1c1917;border:2px solid #38bdf8;border-radius:12px;padding:20px;color:#e7e5e4;'>" +
+            "<h2 style='color:#38bdf8;margin:0 0 6px 0;'>🛡️ Envoyer des renforts à " + cible.nom + "</h2>" +
+            "<p style='color:#fbbf24;font-size:0.86rem;margin:0 0 12px 0;'>" + labelMode + " — Destination : " + cible.ville + " #" + cible.quartier + "</p>" +
+            "<div style='max-height:260px;overflow-y:auto;background:#141210;padding:10px;border-radius:6px;border:1px solid #44403c;margin-bottom:12px;'>" + rowsU + "</div>" +
+            "<div style='display:flex;gap:10px;'>" +
+                "<button type='button' onclick='executerEnvoiRenfortsAllies()' class='start-game-btn' style='margin:0;'>🚀 Envoyer les renforts</button>" +
+                "<button type='button' onclick='document.getElementById(\"renfort-allie-modal\").style.display=\"none\"' class='random-btn'>Annuler</button>" +
+            "</div>" +
+        "</div>";
 }
 
+function executerEnvoiRenfortsAllies() {
+    if (!pendingRenfortCible) return;
+    const ctx = getActiveQuartierContext();
+    const unites = new Array();
+    let totalPlaces = 0, consoBase = 0, vitMin = 9999;
+
+    (ctx.unitesSol || new Array()).forEach(function(u) {
+        if (u.id === "espion") return;
+        const inp = document.getElementById("renf-inp-sol-" + u.id);
+        const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            unites.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q });
+            totalPlaces += (u.capMilitaire || 1) * q;
+            if (u.vitesse < vitMin) vitMin = u.vitesse;
+        }
+    });
+    (ctx.vehicules || new Array()).forEach(function(v) {
+        const inp = document.getElementById("renf-inp-veh-" + v.id);
+        const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            unites.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q });
+            totalPlaces += (v.capMilitaire || 4) * q;
+            consoBase += (v.consoCarburant || 0) * q;
+            if (v.vitesse < vitMin) vitMin = v.vitesse;
+        }
+    });
+
+    if (unites.length === 0) { alert("Sélectionnez au moins une unité ou un véhicule !"); return; }
+    const dist = getFacteurDistance(pendingRenfortCible);
+    const fuelReq = Math.ceil(consoBase * dist);
+    if (ctx.ressources.carburant < fuelReq) { alert("Pas assez de Carburant (" + fuelReq + " requis) !"); return; }
+
+    ctx.ressources.carburant -= fuelReq;
+    unites.forEach(function(item) {
+        const ref = (ctx.unitesSol || new Array()).find(function(x) { return x.id === item.id; }) || (ctx.vehicules || new Array()).find(function(x) { return x.id === item.id; });
+        if (ref) ref.quantite -= item.qty;
+    });
+
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    const tempsSec = Math.max(10, Math.round((dist * 1800) / Math.max(1, vitMin)));
+    gameState.deplacementsEnCours.push({
+        id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+        type: "renfort_allie",
+        modeRenfort: pendingRenfortCible.modeRenfort,
+        labelMission: "Renforts alliés (" + totalPlaces + " pl.)",
+        phase: "Aller",
+        origineZoneId: ctx.id,
+        origine: ctx.nom,
+        destination: pendingRenfortCible.ville + " #" + pendingRenfortCible.quartier + " (" + pendingRenfortCible.nom + ")",
+        cible: JSON.parse(JSON.stringify(pendingRenfortCible)),
+        speedPct: 100,
+        fuel: fuelReq,
+        dureeAllerMs: tempsSec * 1000,
+        debutTimestamp: now,
+        arriveeTimestamp: now + tempsSec * 1000,
+        retourTimestamp: now + tempsSec * 2000,
+        unites: unites,
+        resoluAller: false
+    });
+
+    document.getElementById("renfort-allie-modal").style.display = "none";
+    saveCurrentPlayerState();
+    renderTout();
+    alert("🛡️ Renforts en route vers " + pendingRenfortCible.nom + " !");
+}
 async function chargerListeJoueursAdmin() {
     const liste = new Array();
     if (typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
