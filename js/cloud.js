@@ -9,6 +9,22 @@ let cloudAttaquesEntrantes = new Array();
 let cloudCarteVilleCache = new Object();
 let realtimeSocket = null;
 let realtimeHeartbeat = null;
+let serverTimeOffsetMs = 0;
+
+function getServerNow() {
+    return Date.now() + serverTimeOffsetMs;
+}
+
+function majHorlogeServeurDepuisHeader(res) {
+    if (!res || !res.headers) return;
+    const dateHdr = res.headers.get("Date");
+    if (dateHdr) {
+        const srvMs = Date.parse(dateHdr);
+        if (!isNaN(srvMs)) {
+            serverTimeOffsetMs = srvMs - Date.now();
+        }
+    }
+}
 
 function cloudEstConfigure() {
     return SUPABASE_URL.indexOf("https://") === 0 && SUPABASE_ANON_KEY.length > 20;
@@ -261,12 +277,13 @@ cloudSyncEnCours = true;
 try {
 const monEmail = getActiveEmailCloud();
 const urlFiltre = SUPABASE_URL + "/rest/v1/survie_kv?or=(cle.like.profil_*,cle.eq.survie2100_bandes,cle.eq.survie2100_alliance_chats" +
-(monEmail ? (",cle.eq.boite_" + encodeURIComponent(monEmail) + ",cle.eq.attaques_vers_" + encodeURIComponent(monEmail)) : "") +
+(monEmail ? (",cle.eq.joueur_" + encodeURIComponent(monEmail) + ",cle.eq.boite_" + encodeURIComponent(monEmail) + ",cle.eq.attaques_vers_" + encodeURIComponent(monEmail)) : "") +
 ")&select=cle,valeur";
 const res = await fetch(urlFiltre, {
 headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
 });
 if (!res.ok) return;
+majHorlogeServeurDepuisHeader(res);
 const rows = await res.json();
 const localAccountsStr = localStorage.getItem("survie2100_accounts");
 const accountsObj = localAccountsStr ? JSON.parse(localAccountsStr) : new Object();
@@ -278,6 +295,26 @@ let aChange = false;
             }
         });
 rows.forEach(function(row) {
+    if (monEmail && row.cle === "joueur_" + monEmail && row.valeur && row.valeur.gameState) {
+    const distAcc = row.valeur;
+    const locAcc = accountsObj[monEmail];
+    const distTick = (distAcc.gameState && distAcc.gameState.lastTickTimestamp) || 0;
+    const locTick = (locAcc && locAcc.gameState && locAcc.gameState.lastTickTimestamp) || 0;
+
+    if (distTick > locTick + 4000) {
+        // Le joueur a avancé sur un autre PC : on adopte la sauvegarde cloud plus récente !
+        if (locAcc && locAcc.passwordHash && !distAcc.passwordHash) {
+            distAcc.passwordHash = locAcc.passwordHash;
+        }
+        accountsObj[monEmail] = distAcc;
+        if (typeof gameState !== "undefined" && gameState) {
+            gameState = distAcc.gameState;
+            if (typeof rattraperTempsHorsLigne === "function") rattraperTempsHorsLigne();
+        }
+        aChange = true;
+    }
+    return;
+}
 if (row.cle.indexOf("profil_") === 0) {
     const pubId = row.cle.substring(7);
     const prof = row.valeur;

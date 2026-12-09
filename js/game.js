@@ -1315,7 +1315,7 @@ function getStatsGlobales() {
 
 function rattraperTempsHorsLigne() {
     if (!currentAccountEmail || !gameState) return;
-    const now = Date.now();
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
     const dernierTick = gameState.lastTickTimestamp || now;
     const secEcoulees = Math.floor((now - dernierTick) / 1000);
     if (secEcoulees > 2) {
@@ -1342,7 +1342,7 @@ function rattraperTempsHorsLigne() {
 
 setInterval(function() {
     if (!currentAccountEmail || !gameState) return;
-    const now = Date.now();
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
     const prev = gameState.lastTickTimestamp || now;
     const dtSec = Math.max(0, (now - prev) / 1000);
     gameState.lastTickTimestamp = now;
@@ -1374,7 +1374,7 @@ setInterval(function() {
 
 window.addEventListener("beforeunload", function() {
     if (currentAccountEmail && gameState) {
-        gameState.lastTickTimestamp = Date.now();
+        gameState.lastTickTimestamp = (typeof getServerNow === "function") ? getServerNow() : Date.now();
         saveCurrentPlayerState();
     }
 });
