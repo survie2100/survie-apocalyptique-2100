@@ -1674,6 +1674,17 @@ function renderListeBatiments(liste, containerId, categorie) {
     const container = document.getElementById(containerId);
     if (!container) return;
     const ctx = getActiveQuartierContext();
+    if (categorie === "civil" && ctx && typeof createDefaultGameState === "function") {
+        const defCiv = createDefaultGameState().batimentsCivils || [];
+        let ajoutes = false;
+        defCiv.forEach(function(bDef) {
+            if (!liste.some(function(b) { return b.id === bDef.id; })) {
+                liste.push(JSON.parse(JSON.stringify(bDef)));
+                ajoutes = true;
+            }
+        });
+        if (ajoutes && typeof saveCurrentPlayerState === "function") saveCurrentPlayerState();
+    }
     const stats = getStatsGlobales();
     const fp = ctx.filesProduction || { batiments: new Array() };
     const filePleine = fp.batiments.length >= getMaxFileBatiments();
