@@ -1,6 +1,38 @@
 // SYNCHRONISATION MULTIJOUEUR SÉCURISÉE (CARTE PAR VILLE + PROFILS PUBLICS ANONYMISÉS + BOÎTE PRIVÉE)
 const SUPABASE_URL = "https://ikfkefvikalwqmhssxmh." + "supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__LsTqfIIAF0TqcSswRCPOg_Oz4CZL_1";
+const supabaseClient = (typeof window.supabase !== "undefined")
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+let supabaseAccessToken = null;
+let serveurEstAdminVerifie = false;
+
+function getCloudHeaders(avecJson) {
+    const token = supabaseAccessToken || SUPABASE_ANON_KEY;
+    const h = {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + token
+    };
+    if (avecJson) {
+        h["Content-Type"] = "application/json";
+        h["Prefer"] = "resolution=merge-duplicates";
+    }
+    return h;
+}
+
+async function verifierStatutAdminServeur() {
+    if (!supabaseClient || !supabaseAccessToken) {
+        serveurEstAdminVerifie = false;
+        return false;
+    }
+    try {
+        const { data, error } = await supabaseClient.from("admins").select("user_id").maybeSingle();
+        serveurEstAdminVerifie = Boolean(data && !error);
+    } catch (e) {
+        serveurEstAdminVerifie = false;
+    }
+    return serveurEstAdminVerifie;
+}
 
 let cloudSyncEnCours = false;
 let cloudDernierPush = new Object();
@@ -65,9 +97,8 @@ function purgerDonneesPriveesPourCloud(accObj) {
     if (!accObj) return null;
     const copie = JSON.parse(JSON.stringify(accObj));
     delete copie.password;
-    if (copie.gameState) {
+        if (copie.gameState) {
         delete copie.gameState.courrier;
-        delete copie.gameState.courrierSupprimesIds;
     }
     return copie;
 }
@@ -126,7 +157,7 @@ async function publierPositionsJoueurSurCarte(accObj, email) {
         const cleV = clesVilles[i];
         try {
             const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
-                headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+                headers: getCloudHeaders(false)
             });
             let mapVille = new Object();
             if (res.ok) {
@@ -155,7 +186,7 @@ async function chargerOccupantsVilleCloud(pays, ville) {
     const cleV = "carte_" + pays + "_" + ville;
     try {
         const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
-            headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+            headers: getCloudHeaders(false)
         });
         if (res.ok) {
             const rows = await res.json();
@@ -175,7 +206,7 @@ async function cloudPosterCourrierDirect(destEmail, messageObj) {
     const cle = "boite_" + destEmail.trim().toLowerCase();
     try {
         const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
-            headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+            headers: getCloudHeaders(false)
         });
         let liste = new Array();
         if (resGet.ok) {
@@ -188,12 +219,7 @@ async function cloudPosterCourrierDirect(destEmail, messageObj) {
 
         await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
             method: "POST",
-            headers: {
-                "apikey": SUPABASE_ANON_KEY,
-                "Authorization": "Bearer " + SUPABASE_ANON_KEY,
-                "Content-Type": "application/json",
-                "Prefer": "resolution=merge-duplicates"
-            },
+            headers: getCloudHeaders(true),
             body: JSON.stringify({ cle: cle, valeur: liste, updated_at: new Date().toISOString() })
         });
     } catch (e) {}
@@ -203,7 +229,7 @@ function notifierAttaqueEntranteCloud(cibleEmail, attaqueData) {
     if (!cloudEstConfigure() || !cibleEmail) return;
     const cle = "attaques_vers_" + cibleEmail.trim().toLowerCase();
     fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
-        headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+        headers: getCloudHeaders(false)
     }).then(function(r) { return r.ok ? r.json() : new Array(); }).then(function(rows) {
         const firstRow = rows.at(0);
         let liste = (firstRow && Array.isArray(firstRow.valeur)) ? firstRow.valeur : new Array();
@@ -280,7 +306,7 @@ const urlFiltre = SUPABASE_URL + "/rest/v1/survie_kv?or=(cle.like.profil_*,cle.e
 (monEmail ? (",cle.eq.joueur_" + encodeURIComponent(monEmail) + ",cle.eq.boite_" + encodeURIComponent(monEmail) + ",cle.eq.attaques_vers_" + encodeURIComponent(monEmail)) : "") +
 ")&select=cle,valeur";
 const res = await fetch(urlFiltre, {
-headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+headers: getCloudHeaders(false)
 });
 if (!res.ok) return;
 majHorlogeServeurDepuisHeader(res);
@@ -531,12 +557,7 @@ if (cloudDernierPush[cle] === str) return;
 try {
 const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
 method: "POST",
-headers: {
-"apikey": SUPABASE_ANON_KEY,
-"Authorization": "Bearer " + SUPABASE_ANON_KEY,
-"Content-Type": "application/json",
-"Prefer": "resolution=merge-duplicates"
-},
+headers: getCloudHeaders(true),
 body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
 });
 if (res.ok) cloudDernierPush[cle] = str;

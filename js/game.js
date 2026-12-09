@@ -2,9 +2,7 @@
 let campZoomLevel = 1.0;
 
 function estCompteAdminPerso() {
-    if (!currentAccountEmail) return false;
-    const mail = currentAccountEmail.trim().toLowerCase();
-    return mail === "joakim.bosmans@gmail.com";
+    return typeof serveurEstAdminVerifie !== "undefined" && serveurEstAdminVerifie === true;
 }
 
 function getAllPlayerZones() {
@@ -2283,18 +2281,23 @@ renderCourrier();
 updateUI();
 }
 function supprimerMessageCourrier(mailId) {
-if (!gameState) return;
-if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = new Array();
-const idStr = String(mailId);
-if (gameState.courrierSupprimesIds.indexOf(idStr) === -1) {
-gameState.courrierSupprimesIds.push(idStr);
-}
-gameState.courrier = (gameState.courrier || new Array()).filter(function(m) {
-return String(m.id) !== idStr;
-});
-saveCurrentPlayerState();
-renderCourrier();
-updateUI();
+    if (!gameState) return;
+    if (!Array.isArray(gameState.courrierSupprimesIds)) gameState.courrierSupprimesIds = new Array();
+    const idStr = String(mailId);
+    if (gameState.courrierSupprimesIds.indexOf(idStr) === -1) {
+        gameState.courrierSupprimesIds.push(idStr);
+    }
+    gameState.courrier = (gameState.courrier || new Array()).filter(function(m) {
+        return String(m.id) !== idStr;
+    });
+    saveCurrentPlayerState();
+    const monMail = (currentAccountEmail || "").trim().toLowerCase();
+    if (monMail && typeof cloudPushRow === "function") {
+        delete cloudDernierPush["boite_" + monMail];
+        cloudPushRow("boite_" + monMail, gameState.courrier);
+    }
+    renderCourrier();
+    updateUI();
 }
 function envoyerDemandeAmiJoueur(cibleEmail, ciblePseudo) {
     const mailClean = (cibleEmail || "").trim().toLowerCase();
@@ -2667,8 +2670,11 @@ async function chargerListeJoueursAdmin() {
     const liste = new Array();
     if (typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
         try {
+                        const hdrs = (typeof getCloudHeaders === "function")
+                ? getCloudHeaders(false)
+                : { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY };
             const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=like.joueur_*&select=cle,valeur", {
-                headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+                headers: hdrs
             });
             if (res.ok) {
                 const rows = await res.json();
