@@ -253,7 +253,7 @@ el("h2", { id: "combat-modal-title", text: "Expédition Militaire" }),
 el("p", { id: "combat-modal-target", className: "modal-subtitle" }),
 el("div", { className: "auth-tabs" }, [
 el("button", { type: "button", id: "ctab-raid", className: "auth-tab active", text: "Attaque / Pillage", onclick: function() { switchCombatTab("raid"); } }),
-el("button", { type: "button", id: "ctab-spy", className: "auth-tab", text: "Espionnage (1 Espionne)", onclick: function() { switchCombatTab("spy"); } }),
+el("button", { type: "button", id: "ctab-spy", className: "auth-tab", text: "Espionnage", onclick: function() { switchCombatTab("spy"); } }),
 el("button", { type: "button", id: "ctab-missile", className: "auth-tab", text: "Tir de Missiles", onclick: function() { switchCombatTab("missile"); } })
 ]),
 el("div", { id: "cpanel-raid" }, [
@@ -277,21 +277,23 @@ el("span", { id: "logi-fuel" })
 el("button", { type: "button", className: "start-game-btn", text: "Envoyer les troupes (Aller-Retour)", onclick: function() { executerRaid(); } })
 ]),
 el("div", { id: "cpanel-spy", className: "hidden" }, [
-el("p", { id: "spy-info-text", className: "modal-subtitle" }),
-el("div", { className: "form-group" }, [
-el("label", { text: "Mission fixe : 1 Espionne envoyée en infiltration" })
-]),
-el("div", { className: "form-group" }, [
-el("label", { text: "Vitesse d'infiltration :" }),
-el("select", { id: "spy-speed-pct", onchange: function() { recalculerLogistiqueSpy(); } }, [
-opt("100", "100 % (Rapide)"), opt("80", "80 %"), opt("60", "60 %"), opt("40", "40 %"), opt("20", "20 %"), opt("10", "10 % (Discret)")
-])
-]),
-el("div", { className: "logistics-summary" }, [
-el("span", { id: "spy-logi-temps" }),
-el("span", { id: "spy-logi-fuel" })
-]),
-el("button", { type: "button", className: "start-game-btn", text: "Envoyer l'Espionne", onclick: function() { executerEspionnage(); } })
+    el("p", { id: "spy-info-text", className: "modal-subtitle" }),
+    el("div", { className: "form-group" }, [
+        el("label", { text: "Nombre d'Espionnes à envoyer (+5 % de réussite par espionne, max 99 %) :" }),
+        el("input", { type: "number", id: "spy-count-input", min: "1", value: "1", oninput: function() { recalculerLogistiqueSpy(); } })
+    ]),
+    el("div", { className: "form-group" }, [
+        el("label", { text: "Vitesse d'infiltration :" }),
+        el("select", { id: "spy-speed-pct", onchange: function() { recalculerLogistiqueSpy(); } }, [
+            opt("100", "100 % (Rapide)"), opt("80", "80 %"), opt("60", "60 %"), opt("40", "40 %"), opt("20", "20 %"), opt("10", "10 % (Discret)")
+        ])
+    ]),
+    el("div", { className: "logistics-summary" }, [
+        el("span", { id: "spy-logi-chance" }),
+        el("span", { id: "spy-logi-temps" }),
+        el("span", { id: "spy-logi-fuel" })
+    ]),
+    el("button", { type: "button", className: "start-game-btn", text: "Envoyer le commando d'Espionnes", onclick: function() { executerEspionnage(); } })
 ]),
 el("div", { id: "cpanel-missile", className: "hidden" }, [
 el("p", { id: "missile-info-text", className: "modal-subtitle" }),

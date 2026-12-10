@@ -1196,7 +1196,8 @@ vitBase = 40;
 consoBase = getCoutDemenagement(pendingCivilMove.pays, pendingCivilMove.ville);
 }
 const vitEffective = Math.max(1, Math.round(vitBase * bonusVitVeh * (speedPct / 100)));
-const tempsAllerSec = Math.max(12, Math.round((dist * 2200) / vitEffective));
+const distTemps = getDistanceTrajetUnites(pendingCivilMove);
+const tempsAllerSec = Math.max(12, Math.round(distTemps / vitEffective));
 const fuelReq = Math.ceil(consoBase * (pendingCivilMove.type === "reclamer" ? dist : 1) * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
 document.getElementById("move-logi-vitesse").textContent = "Vitesse effective : " + vitEffective + " (" + speedPct + " %)";
 document.getElementById("move-logi-temps").textContent = "Temps de trajet (Aller simple) : " + formatDureeSecondes(tempsAllerSec);
@@ -2061,15 +2062,13 @@ function traiterDeplacementsTempsReel() {
                 gameState.demenagement.finPenaliteTimestamp = now + (10 * 3600 * 1000);
                 ajouterRapportCourrier("Déménagement terminé", "Installé à " + tr.cible.pays + " - " + tr.cible.ville + " #" + tr.cible.quartier + ".");
                 return;
-            } else if (tr.type === "convoi_interne") {
+                        } else if (tr.type === "convoi_interne") {
                 const zoneDest = (tr.destZoneId && tr.destZoneId !== "main")
                     ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.destZoneId; }) || gameState)
                     : gameState;
                 if (tr.butin && zoneDest && zoneDest.ressources) {
-                    const capsDest = getCapacitesStockageZone(zoneDest);
                     Object.keys(tr.butin).forEach(function(k) {
-                        const maxD = capsDest[k] || 1000;
-                        zoneDest.ressources[k] = Math.min(maxD, (zoneDest.ressources[k] || 0) + (tr.butin[k] || 0));
+                        zoneDest.ressources[k] = (zoneDest.ressources[k] || 0) + (tr.butin[k] || 0);
                     });
                 }
                 if (tr.modeConvoi === "stationner") {
@@ -3050,8 +3049,9 @@ poidsRes += q;
 });
 const speedPct = parseInt(document.getElementById("cmd-speed-pct").value, 10) || 100;
 const dist = getFacteurDistance(dest);
+const distTemps = getDistanceTrajetUnites(dest);
 const vitEff = (totalInf === 0 && nbVeh === 0) ? 0 : Math.max(1, Math.round(vitMin * (speedPct / 100)));
-const tempsSec = vitEff > 0 ? Math.max(10, Math.round((dist * 1600) / vitEff)) : 0;
+const tempsSec = vitEff > 0 ? Math.max(10, Math.round(distTemps / vitEff)) : 0;
 const fuelReq = Math.ceil(consoBase * dist * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
 prevEl.innerHTML =
 "Fret utilisé : " + poidsRes.toLocaleString("fr-FR") + " / " + fretTotal.toLocaleString("fr-FR") + " | " +
@@ -3226,8 +3226,9 @@ function executerEnvoiRenfortsAllies() {
         if (ref) ref.quantite -= item.qty;
     });
 
-    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-    const tempsSec = Math.max(10, Math.round((dist * 1800) / Math.max(1, vitMin)));
+        const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    const distTemps = getDistanceTrajetUnites(pendingRenfortCible);
+    const tempsSec = Math.max(10, Math.round(distTemps / Math.max(1, vitMin)));
     gameState.deplacementsEnCours.push({
         id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
         type: "renfort_allie",
