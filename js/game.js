@@ -3436,52 +3436,116 @@ function renderPosteCommandement() {
 root.innerHTML = htmlIntel + htmlQuartiers + htmlWanted + htmlGraph + htmlConvois + htmlGarnisons;
 if (zones.length >= 2) recalculerConvoiInterQuartiers();
 }
+function recalculerConvoiInterQuartiers() {
+    const prevEl = document.getElementById("cmd-logi-preview");
+    const destSel = document.getElementById("cmd-dest-zone");
+    if (!prevEl || !destSel) return null;
+    const ctx = getActiveQuartierContext();
+    const zones = getAllPlayerZones();
+    const dest = zones.find(function(z) { return z.id === destSel.value; });
+    if (!ctx || !dest) return null;
+
+    let totalInf = 0, nbVeh = 0, capTrans = 0, fretTotal = 0, consoBase = 0, vitMin = 9999;
+    const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
+    const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
+
+    (ctx.unitesSol || []).forEach(function(u) {
+        const inp = document.getElementById("cmd-unit-sol-" + u.id);
+        const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            totalInf += q;
+            fretTotal += (u.fret || 0) * q;
+            const v = Math.round(u.vitesse * bonusVitInf);
+            if (v < vitMin) vitMin = v;
+        }
+    });
+    (ctx.vehicules || []).forEach(function(v) {
+        const inp = document.getElementById("cmd-unit-veh-" + v.id);
+        const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            nbVeh += q;
+            capTrans += (v.transportCap || 0) * q;
+            fretTotal += (v.fret || 0) * q;
+            consoBase += (v.consoCarburant || 0) * q;
+            const vit = Math.round(v.vitesse * bonusVitVeh);
+            if (vit < vitMin) vitMin = vit;
+        }
+    });
+
+    const resKeys = ["nourriture", "eau", "metaux", "metauxRares", "carburant"];
+    const cargaison = {};
+    let poidsRes = 0;
+    resKeys.forEach(function(k) {
+        const inp = document.getElementById("cmd-res-" + k);
+        const q = Math.max(0, Math.min(Math.floor(ctx.ressources[k] || 0), parseInt(inp ? inp.value : "0", 10) || 0));
+        cargaison[k] = q;
+        poidsRes += q;
+    });
+
+    const speedPct = parseInt(document.getElementById("cmd-speed-pct").value, 10) || 100;
+    const dist = getFacteurDistance(dest);
+    const distTemps = getDistanceTrajetUnites(dest);
+    const vitEff = (totalInf === 0 && nbVeh === 0) ? 0 : Math.max(1, Math.round(vitMin * (speedPct / 100)));
+    const tempsSec = vitEff > 0 ? Math.max(10, Math.round(distTemps / vitEff)) : 0;
+    const fuelReq = Math.ceil(consoBase * dist * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
+
+    prevEl.innerHTML =
+        "Fret utilisé : <strong style='color:" + (poidsRes > fretTotal ? "#f87171" : "#4ade80") + ";'>" + poidsRes.toLocaleString("fr-FR") + " / " + fretTotal.toLocaleString("fr-FR") + "</strong> | " +
+        "Trajet Aller : <strong>" + (tempsSec > 0 ? formatDureeSecondes(tempsSec) : "—") + "</strong> | " +
+        "Carburant requis : <strong>" + fuelReq + "</strong>";
+
+    return { dest: dest, totalInf: totalInf, nbVeh: nbVeh, fretTotal: fretTotal, poidsRes: poidsRes, cargaison: cargaison, speedPct: speedPct, tempsSec: tempsSec, fuelReq: fuelReq };
+}
 function executerConvoiInterQuartiers() {
-const calc = recalculerConvoiInterQuartiers();
-if (!calc) return;
-const ctx = getActiveQuartierContext();
-if (calc.totalInf === 0 && calc.nbVeh === 0) { alert("Sélectionnez au moins une unité ou un véhicule pour escorter le convoi !"); return; }
-if (calc.poidsRes > calc.fretTotal) { alert("Capacité de fret insuffisante (" + calc.poidsRes + " / " + calc.fretTotal + ") ! Ajoutez des Camions mitrailleuse."); return; }
-if (ctx.ressources.carburant < calc.fuelReq + calc.cargaison.carburant) { alert("Pas assez de Carburant sur ce quartier !"); return; }
-const mode = document.getElementById("cmd-mission-mode").value;
-ctx.ressources.carburant -= calc.fuelReq;
-Object.keys(calc.cargaison).forEach(function(k) { ctx.ressources[k] -= calc.cargaison[k]; });
-const unitesConvoi = [];
-(ctx.unitesSol || []).forEach(function(u) {
-const inp = document.getElementById("cmd-unit-sol-" + u.id);
-const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
-if (q > 0) { u.quantite -= q; unitesConvoi.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q }); }
-});
-(ctx.vehicules || []).forEach(function(v) {
-const inp = document.getElementById("cmd-unit-veh-" + v.id);
-const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
-if (q > 0) { v.quantite -= q; unitesConvoi.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q }); }
-});
-const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-gameState.deplacementsEnCours.push({
-id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
-type: "convoi_interne",
-modeConvoi: mode,
-labelMission: (mode === "stationner") ? "Redéploiement interne" : "Convoi logistique",
-phase: "Aller",
-origineZoneId: ctx.id,
-destZoneId: calc.dest.id,
-origine: ctx.nom,
-destination: calc.dest.nom,
-cible: { pays: calc.dest.pays, ville: calc.dest.ville, quartier: calc.dest.quartier },
-speedPct: calc.speedPct,
-fuel: calc.fuelReq,
-dureeAllerMs: calc.tempsSec * 1000,
-debutTimestamp: now,
-arriveeTimestamp: now + (calc.tempsSec * 1000),
-retourTimestamp: now + (calc.tempsSec * 2000),
-unites: unitesConvoi,
-butin: calc.cargaison,
-resoluAller: false
-});
-saveCurrentPlayerState();
-renderTout();
-alert("🚚 Convoi logistique envoyé vers " + calc.dest.nom + " !");
+    const calc = recalculerConvoiInterQuartiers();
+    if (!calc) return;
+    const ctx = getActiveQuartierContext();
+    if (calc.totalInf === 0 && calc.nbVeh === 0) { alert("Sélectionnez au moins une unité ou un véhicule pour escorter le convoi !"); return; }
+    if (calc.poidsRes > calc.fretTotal) { alert("Capacité de fret insuffisante (" + calc.poidsRes + " / " + calc.fretTotal + ") ! Ajoutez des Camions mitrailleuse."); return; }
+    if (ctx.ressources.carburant < calc.fuelReq + calc.cargaison.carburant) { alert("Pas assez de Carburant sur ce quartier !"); return; }
+
+    const mode = document.getElementById("cmd-mission-mode").value;
+    ctx.ressources.carburant -= calc.fuelReq;
+    Object.keys(calc.cargaison).forEach(function(k) { ctx.ressources[k] -= calc.cargaison[k]; });
+
+    const unitesConvoi = [];
+    (ctx.unitesSol || []).forEach(function(u) {
+        const inp = document.getElementById("cmd-unit-sol-" + u.id);
+        const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) { u.quantite -= q; unitesConvoi.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q }); }
+    });
+    (ctx.vehicules || []).forEach(function(v) {
+        const inp = document.getElementById("cmd-unit-veh-" + v.id);
+        const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) { v.quantite -= q; unitesConvoi.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q }); }
+    });
+
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    gameState.deplacementsEnCours.push({
+        id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+        type: "convoi_interne",
+        modeConvoi: mode,
+        labelMission: (mode === "stationner") ? "Redéploiement interne" : "Convoi logistique",
+        phase: "Aller",
+        origineZoneId: ctx.id,
+        destZoneId: calc.dest.id,
+        origine: ctx.nom,
+        destination: calc.dest.nom,
+        cible: { pays: calc.dest.pays, ville: calc.dest.ville, quartier: calc.dest.quartier },
+        speedPct: calc.speedPct,
+        fuel: calc.fuelReq,
+        dureeAllerMs: calc.tempsSec * 1000,
+        debutTimestamp: now,
+        arriveeTimestamp: now + (calc.tempsSec * 1000),
+        retourTimestamp: now + (calc.tempsSec * 2000),
+        unites: unitesConvoi,
+        butin: calc.cargaison,
+        resoluAller: false
+    });
+
+    saveCurrentPlayerState();
+    renderTout();
+    alert("🚚 Convoi logistique envoyé vers " + calc.dest.nom + " !");
 }
 function renvoyerRenfortStationne(typeRenfort, idx) {
 const ctx = getActiveQuartierContext();
