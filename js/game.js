@@ -3250,7 +3250,7 @@ function renderPosteCommandement() {
         ? Object.keys(inventaireParUnite).map(function(k) { return "<strong>" + inventaireParUnite[k] + "x</strong> " + k; }).join(" • ")
         : "<span style='color:#a8a29e;'>Aucune troupe ou défense construite pour le moment.</span>";
 
-    const htmlIntel =
+        const htmlIntel =
         "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:16px;'>" +
             "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#38bdf8;'>" +
                 "<h3 style='color:#38bdf8;margin:0 0 8px 0;font-size:1rem;'>🕵️‍♀️ Renseignement & Espionnage</h3>" +
@@ -3272,14 +3272,13 @@ function renderPosteCommandement() {
             "</div>" +
 
             "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#ef4444;'>" +
-"⚔️ Forces Militaires Globales" +
-"" +
-"• Infanterie : " + totalInfToutesZones + " | Véhicules : " + totalVehToutesZones + " | Défenses : " + totalDefToutesZones + "
-" +
-"" + listeInventaireTxt + "" +
-"" +
-"" +
-"";
+                "<h3 style='color:#f87171;margin:0 0 8px 0;font-size:1rem;'>⚔️ Forces Militaires Globales</h3>" +
+                "<div style='font-size:0.88rem;line-height:1.55;'>" +
+                    "• Infanterie : <strong>" + totalInfToutesZones + "</strong> | Véhicules : <strong>" + totalVehToutesZones + "</strong> | Défenses : <strong>" + totalDefToutesZones + "</strong><br>" +
+                    "<div style='margin-top:6px;font-size:0.83rem;color:#e7e5e4;'>" + listeInventaireTxt + "</div>" +
+                "</div>" +
+            "</div>" +
+        "</div>";
     // 2. Vue d'ensemble détaillée de tous vos quartiers
     const lignesQuartiers = zones.map(function(z) {
         const caps = getCapacitesStockageZone(z);
