@@ -111,12 +111,12 @@
         );
     }
 
-    const landingPage = el("div", { id: "auth-modal", className: "" }, [
+        const landingPage = el("div", { id: "auth-modal", className: "" }, [
         el("div", { id: "landing-page" }, [
             el("div", { className: "landing-topbar" }, [
                 el("div", { className: "landing-brand" }, [
                     el("h1", { text: "SURVIE APOCALYPTIQUE : EUROPE 2100" }),
-                    el("span", { className: "beta-stamp", text: "VERSION BÊTA" })
+                    el("span", { className: "beta-stamp", text: "BÊTA OUVERTE — 75 % VERS LA V1.0" })
                 ]),
                 el("div", { className: "landing-auth-box" }, authBoxChildren)
             ]),
@@ -127,10 +127,10 @@
                         el("h2", { text: "Reconstruisez la civilisation sur les ruines de l'Europe" }),
                         el("p", { text: "An 2100. Après l'effondrement mondial, prenez le commandement d'un quartier de survivants dans l'un des 44 pays d'Europe. Jeu de stratégie et de gestion en temps réel 100 % gratuit sur navigateur PC, sans aucun téléchargement." }),
                         el("ul", { className: "landing-features-list" }, [
-                            el("li", { text: "🏗️ 21 bâtiments civils & militaires évolutifs visuellement sur votre terrain" }),
-                            el("li", { text: "🔬 18 technologies scientifiques et production en temps réel" }),
-                            el("li", { text: "⚔️ Armée terrestre, véhicules blindés, espionnage et combats tactiques" }),
-                            el("li", { text: "🚩 Colonisation de nouveaux quartiers via Convoi exceptionnel & classement général" }),
+                            el("li", { text: "🏗️ 26 bâtiments civils & militaires évolutifs visuellement (dont entrepôts & garnisons)" }),
+                            el("li", { text: "🔬 22 technologies scientifiques et production en temps réel" }),
+                            el("li", { text: "⚔️ Armée terrestre, véhicules blindés, commandos d'espionnes et combats tactiques" }),
+                            el("li", { text: "🚩 Convois logistiques, colonisation de quartiers, liste WANTED & classement général" }),
                             el("li", { text: "🛡️ Création de Bandes avec blason personnalisé, alliances, guerres et 3 jours de protection débutant" })
                         ]),
                         el("div", { className: "landing-links-row" }, [
@@ -162,44 +162,47 @@
 
                 el("div", { className: "landing-grid-2" }, [
                     el("div", { className: "landing-card" }, [
-                        el("h3", { text: "🗺️ Feuille de route (Roadmap Bêta)" }),
-                        el("div", { className: "roadmap-item" }, [
-                            el("span", { className: "roadmap-badge-done", text: "✅ PHASE 1 — DISPONIBLE DANS CETTE BÊTA" }),
-                            el("p", { text: "Campement visuel avec zoom, 21 bâtiments, 18 recherches, marché et troc entre joueurs, courrier, amis, espionnage, alertes d'attaques entrantes en temps réel, combats PvP/PvE détaillés, multi-quartiers, classement général et gestion complète des Bandes." })
+                        el("h3", { text: "🗺️ Feuille de route — Avancement V1.0 : 75 %" }),
+                        el("div", { style: "background:#1c1917;border:1px solid #f59e0b;border-radius:8px;overflow:hidden;margin-bottom:12px;" }, [
+                            el("div", { style: "width:75%;background:linear-gradient(90deg,#d97706,#4ade80);color:#141210;font-weight:bold;font-size:0.82rem;text-align:center;padding:3px 0;", text: "75 % VERS LA VERSION 1.0" })
                         ]),
                         el("div", { className: "roadmap-item" }, [
-                            el("span", { className: "roadmap-badge-wip", text: "🚧 PHASE 2 — EN COURS DE DÉVELOPPEMENT" }),
-                            el("p", { text: "Repaire collectif de Bande évolutif (équipements communs, ateliers, infirmerie et défenses de clan) et équilibrage selon vos retours de test." })
+                            el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — CONVOIS, COLONIES & NOUVEAUTÉS BÊTA" }),
+                            el("p", { text: "Campement visuel zoomable, 26 bâtiments (entrepôts blindés, garnisons de Bande & d'Ami), 22 recherches, convois logistiques inter-quartiers, colonies, commandos d'espionnes, Poste de commandement (Liste WANTED, graphique 7J), combats PvP/PvE, marché, amis, classement et sécurité serveur." })
                         ]),
                         el("div", { className: "roadmap-item" }, [
-el("span", { className: "roadmap-badge-next", text: "🏆 PHASE 3 — À VENIR (VERSION 1.0)" }),
-el("p", { text: "Mise en place d'un système de saisons compétitives une fois le jeu passé en version 1.0." })
-])
-]),
-el("div", { className: "landing-card donation-box" }, [
-el("div", {}, [
-el("h3", { text: "☕ Soutenir le développement du projet" }),
-el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
-el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
-]),
-el("a", {
-href: LIEN_DONATION_PROJET,
-target: "_blank",
-rel: "noopener noreferrer",
-className: "donation-btn",
-text: "❤️ Faire un don libre pour soutenir le projet"
-}),
-el("p", { style: "font-size:0.78rem;color:#78716c;margin:0;", text: "Contribution volontaire sans contrepartie en jeu. Paiements sécurisés gérés directement par PayPal." })
-])
-]),
-el("div", { className: "landing-footer" }, [
-el("p", { text: "Contact & Retours Bêta : casualgamerbelge@gmail.com" }),
-el("p", { text: "Survie Apocalyptique : Europe 2100 (Version Bêta) — Jeu indépendant développé en Belgique." }),
-el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée uniquement pour l'authentification à votre compte de jeu et n'est jamais revendue ni transmise à des tiers." })
-])
-])
-])
-]);
+                            el("span", { className: "roadmap-badge-wip", text: "🚧 ÉTAPE 2 (EN COURS) — BÂTIMENTS DE BANDE" }),
+                            el("p", { text: "Repaire collectif de Bande évolutif : infrastructures communes, ateliers, infirmerie et défenses partagées entre membres." })
+                        ]),
+                        el("div", { className: "roadmap-item" }, [
+                            el("span", { className: "roadmap-badge-next", text: "🏆 ÉTAPES 3 & 4 — ÉVÉNEMENTS ALÉATOIRES, DERNIÈRE MERVEILLE & V1.0" }),
+                            el("p", { text: "Événements mondiaux aléatoires en Europe, construction de la Dernière Merveille, lancement officiel de la V1.0 et ouverture des saisons compétitives." })
+                        ])
+                    ]),
+                    el("div", { className: "landing-card donation-box" }, [
+                        el("div", {}, [
+                            el("h3", { text: "☕ Soutenir le développement du projet" }),
+                            el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
+                            el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
+                        ]),
+                        el("a", {
+                            href: LIEN_DONATION_PROJET,
+                            target: "_blank",
+                            rel: "noopener noreferrer",
+                            className: "donation-btn",
+                            text: "❤️ Faire un don libre pour soutenir le projet"
+                        }),
+                        el("p", { style: "font-size:0.78rem;color:#78716c;margin:0;", text: "Contribution volontaire sans contrepartie en jeu. Paiements sécurisés gérés directement par PayPal." })
+                    ])
+                ]),
+                el("div", { className: "landing-footer" }, [
+                    el("p", { text: "Contact & Retours Bêta : casualgamerbelge@gmail.com" }),
+                    el("p", { text: "Survie Apocalyptique : Europe 2100 (Version Bêta) — Jeu indépendant développé en Belgique." }),
+                    el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée uniquement pour l'authentification à votre compte de jeu et n'est jamais revendue ni transmise à des tiers." })
+                ])
+            ])
+        ])
+    ]);
 const landingObserver = new MutationObserver(function() {
 if (landingPage.classList.contains("hidden")) {
 stopTeaserVideo();
