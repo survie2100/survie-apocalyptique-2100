@@ -893,6 +893,7 @@ while (fp.armee && now >= fp.armee.finUniteTimestamp) {
 const liste = (fp.armee.type === "sol") ? zone.unitesSol : zone.vehicules;
 const obj = liste.find(function(x) { return x.id === fp.armee.id; });
 if (obj) obj.quantite += 1;
+enregistrerStat7Jours("armee", 1);
 fp.armee.restants -= 1;
 modifie = true;
 if (fp.armee.restants <= 0) {
@@ -906,6 +907,7 @@ if (fp.defense) {
 while (fp.defense && now >= fp.defense.finUniteTimestamp) {
 const defObj = zone.defenses.find(function(x) { return x.id === fp.defense.id; });
 if (defObj) defObj.quantite += 1;
+enregistrerStat7Jours("defenses", 1);
 fp.defense.restants -= 1;
 modifie = true;
 if (fp.defense.restants <= 0) {
@@ -929,6 +931,7 @@ if (fp.recherche && now >= fp.recherche.finTimestamp) {
 const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
 if (rech) {
 rech.niveau++;
+enregistrerStat7Jours("recherches", 1);
 const multM = (rech.id === "rech_colonisation") ? 2.25 : 1.65;
 const multR = (rech.id === "rech_colonisation") ? 2.15 : 1.55;
 rech.coutMetaux = Math.floor(rech.coutMetaux * multM);
@@ -1462,7 +1465,7 @@ function rattraperTempsHorsLigne() {
     const dernierTick = gameState.lastTickTimestamp || now;
     const secEcoulees = Math.floor((now - dernierTick) / 1000);
     if (secEcoulees > 2) {
-        function crediterProductionAbsence(zone, secondes) {
+        function crediterProductionAbsence(zone, sec) {
             if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
             const caps = getCapacitesStockageZone(zone);
             Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
@@ -1474,8 +1477,11 @@ function rattraperTempsHorsLigne() {
                 const bonusPct = getBonusRechRessource(resKey);
                 const totalH = (baseH + batH) * (1 + bonusPct / 100);
                 const maxRes = caps[resKey] || 1000;
-                if (zone.ressources[resKey] < maxRes) {
-                    zone.ressources[resKey] = Math.min(maxRes, zone.ressources[resKey] + (totalH / 3600) * secondes);
+                                                if (zone.ressources[resKey] < maxRes) {
+                    const avantRes = zone.ressources[resKey] || 0;
+                    zone.ressources[resKey] = Math.min(maxRes, avantRes + (totalH / 3600) * sec);
+                    const gainReel = Math.max(0, zone.ressources[resKey] - avantRes);
+                    if (gainReel > 0) enregistrerStat7Jours("ressources", gainReel);
                 }
             });
         }
@@ -1507,8 +1513,11 @@ setInterval(function() {
                 const bonusPct = getBonusRechRessource(resKey);
                 const totalH = (baseH + batH) * (1 + bonusPct / 100);
                 const maxRes = caps[resKey] || 1000;
-                if (zone.ressources[resKey] < maxRes) {
-                    zone.ressources[resKey] = Math.min(maxRes, zone.ressources[resKey] + (totalH / 3600) * sec);
+                                              if (zone.ressources[resKey] < maxRes) {
+                    const avantRes = zone.ressources[resKey] || 0;
+                    zone.ressources[resKey] = Math.min(maxRes, avantRes + (totalH / 3600) * sec);
+                    const gainReel = Math.max(0, zone.ressources[resKey] - avantRes);
+                    if (gainReel > 0) enregistrerStat7Jours("ressources", gainReel);
                 }
             });
         }
@@ -2919,23 +2928,421 @@ renderTout();
 // =========================================================
 // POSTE DE COMMANDEMENT & PANEL ADMIN
 // =========================================================
+function getCleDateJour7J(offsetJours) {
+    const d = new Date(Date.now() - (offsetJours || 0) * 86400000);
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const j = String(d.getDate()).padStart(2, "0");
+    return d.getFullYear() + "-" + m + "-" + j;
+}
+
+function enregistrerStat7Jours(categorie, quantite) {
+    if (!gameState || !quantite || quantite <= 0) return;
+    if (!gameState.stats7Jours || typeof gameState.stats7Jours !== "object") {
+        gameState.stats7Jours = {};
+    }
+    const cleAuj = getCleDateJour7J(0);
+    if (!gameState.stats7Jours[cleAuj]) {
+        gameState.stats7Jours[cleAuj] = { ressources: 0, armee: 0, defenses: 0, recherches: 0 };
+    }
+    gameState.stats7Jours[cleAuj][categorie] = (gameState.stats7Jours[cleAuj][categorie] || 0) + quantite;
+}
+
+function enregistrerDuelWanted(pseudoAdverse, emailAdverse, roleMoi, victoireMoi) {
+    if (!gameState || !pseudoAdverse) return;
+    if (!gameState.historiqueWanted || typeof gameState.historiqueWanted !== "object") {
+        gameState.historiqueWanted = {};
+    }
+    const cle = (emailAdverse && emailAdverse.indexOf("@") !== -1)
+        ? emailAdverse.trim().toLowerCase()
+        : ("pseudo_" + pseudoAdverse.trim().toLowerCase());
+
+    if (!gameState.historiqueWanted[cle]) {
+        gameState.historiqueWanted[cle] = {
+            pseudo: pseudoAdverse.trim(),
+            email: (emailAdverse || "").trim().toLowerCase(),
+            atkVictoires: 0,
+            atkDefaites: 0,
+            defVictoires: 0,
+            defDefaites: 0,
+            derniereDate: new Date().toLocaleDateString("fr-FR")
+        };
+    }
+    const entry = gameState.historiqueWanted[cle];
+    entry.pseudo = pseudoAdverse.trim();
+    if (emailAdverse) entry.email = emailAdverse.trim().toLowerCase();
+    entry.derniereDate = new Date().toLocaleDateString("fr-FR");
+
+    if (roleMoi === "attaque") {
+        if (victoireMoi) entry.atkVictoires += 1;
+        else entry.atkDefaites += 1;
+    } else {
+        if (victoireMoi) entry.defVictoires += 1;
+        else entry.defDefaites += 1;
+    }
+}
+
+function genererSvgGraphique7Jours() {
+    const jours = [];
+    for (let i = 6; i >= 0; i--) {
+        const cle = getCleDateJour7J(i);
+        const parts = cle.split("-");
+        const label = parts[2] + "/" + parts[1];
+        const st = (gameState.stats7Jours && gameState.stats7Jours[cle])
+            ? gameState.stats7Jours[cle]
+            : { ressources: 0, armee: 0, defenses: 0, recherches: 0 };
+        jours.push({
+            label: label,
+            ressources: Math.round(st.ressources || 0),
+            armee: Math.round(st.armee || 0),
+            defenses: Math.round(st.defenses || 0),
+            recherches: Math.round(st.recherches || 0)
+        });
+    }
+
+    const W = 760, H = 220, padL = 48, padR = 20, padT = 20, padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const series = [
+        { key: "ressources", nom: "Ressources produites", couleur: "#38bdf8" },
+        { key: "armee", nom: "Armée construite", couleur: "#f87171" },
+        { key: "defenses", nom: "Défenses construites", couleur: "#fbbf24" },
+        { key: "recherches", nom: "Recherches améliorées", couleur: "#4ade80" }
+    ];
+
+    let gridSvg = "";
+    for (let g = 0; g <= 4; g++) {
+        const y = padT + (plotH * g) / 4;
+        gridSvg += "<line x1='" + padL + "' y1='" + y + "' x2='" + (W - padR) + "' y2='" + y + "' stroke='#44403c' stroke-dasharray='3,3' />";
+    }
+
+    let xLabelsSvg = "";
+    jours.forEach(function(j, idx) {
+        const x = padL + (plotW * idx) / 6;
+        xLabelsSvg += "<text x='" + x + "' y='" + (H - 10) + "' fill='#a8a29e' font-size='11' text-anchor='middle'>" + j.label + "</text>";
+    });
+
+    let pathsSvg = "";
+    series.forEach(function(s) {
+        const maxVal = Math.max(1, Math.max.apply(null, jours.map(function(j) { return j[s.key]; })));
+        const pts = jours.map(function(j, idx) {
+            const x = padL + (plotW * idx) / 6;
+            const y = padT + plotH - ((j[s.key] / maxVal) * plotH);
+            return x.toFixed(1) + "," + y.toFixed(1);
+        });
+        pathsSvg += "<polyline fill='none' stroke='" + s.couleur + "' stroke-width='2.6' points='" + pts.join(" ") + "' />";
+        jours.forEach(function(j, idx) {
+            const x = padL + (plotW * idx) / 6;
+            const y = padT + plotH - ((j[s.key] / maxVal) * plotH);
+            pathsSvg += "<circle cx='" + x.toFixed(1) + "' cy='" + y.toFixed(1) + "' r='3.5' fill='" + s.couleur + "'><title>" + s.nom + " (" + j.label + ") : " + j[s.key].toLocaleString("fr-FR") + "</title></circle>";
+        });
+    });
+
+    const auj = jours[jours.length - 1];
+    const legendeHtml = "<div style='display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:0.83rem;'>" +
+        series.map(function(s) {
+            return "<span style='color:" + s.couleur + ";font-weight:bold;'>● " + s.nom + " (Auj. : " + auj[s.key].toLocaleString("fr-FR") + ")</span>";
+        }).join("") +
+    "</div>";
+
+    return "<div style='background:#141210;border:1px solid #44403c;border-radius:8px;padding:10px;overflow-x:auto;'>" +
+        "<svg viewBox='0 0 " + W + " " + H + "' style='width:100%;max-width:780px;height:auto;display:block;'>" +
+            gridSvg + pathsSvg + xLabelsSvg +
+        "</svg>" +
+        legendeHtml +
+    "</div>";
+}
+function enregistrerStat7Jours(typeStat, quantite) {
+    if (!gameState || !quantite || quantite <= 0) return;
+    if (!gameState.stats7Jours || typeof gameState.stats7Jours !== "object") gameState.stats7Jours = new Object();
+    const d = new Date();
+    const cleJour = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    if (!gameState.stats7Jours[cleJour]) {
+        gameState.stats7Jours[cleJour] = { ressources: 0, armee: 0, defenses: 0, recherches: 0 };
+    }
+    gameState.stats7Jours[cleJour][typeStat] = (gameState.stats7Jours[cleJour][typeStat] || 0) + quantite;
+
+    // Conserver uniquement les 10 derniers jours maximum
+    const cles = Object.keys(gameState.stats7Jours).sort();
+    while (cles.length > 10) {
+        delete gameState.stats7Jours[cles.shift()];
+    }
+}
+
+function enregistrerDuelPvpWanted(adversaireEmail, adversairePseudo, roleMoi, victoireMoi) {
+    if (!gameState || !adversaireEmail) return;
+    const mailNorm = adversaireEmail.trim().toLowerCase();
+    if (!gameState.historiquePvp || typeof gameState.historiquePvp !== "object") gameState.historiquePvp = new Object();
+    if (!gameState.historiquePvp[mailNorm]) {
+        gameState.historiquePvp[mailNorm] = {
+            email: mailNorm,
+            pseudo: adversairePseudo || mailNorm,
+            atkTotal: 0, atkVictoires: 0, atkDefaites: 0,
+            defTotal: 0, defVictoires: 0, defDefaites: 0,
+            dernierDuel: ""
+        };
+    }
+    const entry = gameState.historiquePvp[mailNorm];
+    if (adversairePseudo) entry.pseudo = adversairePseudo;
+    entry.dernierDuel = new Date().toLocaleDateString("fr-FR");
+    if (roleMoi === "attaquant") {
+        entry.atkTotal += 1;
+        if (victoireMoi) entry.atkVictoires += 1;
+        else entry.atkDefaites += 1;
+    } else {
+        entry.defTotal += 1;
+        if (victoireMoi) entry.defVictoires += 1;
+        else entry.defDefaites += 1;
+    }
+}
+function enregistrerStat7Jours(typeStat, quantite) {
+    if (!gameState || !quantite || quantite <= 0) return;
+    if (!gameState.stats7Jours || typeof gameState.stats7Jours !== "object") gameState.stats7Jours = new Object();
+    const d = new Date();
+    const cleJour = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    if (!gameState.stats7Jours[cleJour]) {
+        gameState.stats7Jours[cleJour] = { ressources: 0, armee: 0, defenses: 0, recherches: 0 };
+    }
+    gameState.stats7Jours[cleJour][typeStat] = (gameState.stats7Jours[cleJour][typeStat] || 0) + quantite;
+
+    const cles = Object.keys(gameState.stats7Jours).sort();
+    while (cles.length > 10) {
+        delete gameState.stats7Jours[cles.shift()];
+    }
+}
+
+function enregistrerDuelPvpWanted(adversaireEmail, adversairePseudo, roleMoi, victoireMoi) {
+    if (!gameState || !adversaireEmail) return;
+    const mailNorm = adversaireEmail.trim().toLowerCase();
+    if (!gameState.historiquePvp || typeof gameState.historiquePvp !== "object") gameState.historiquePvp = new Object();
+    if (!gameState.historiquePvp[mailNorm]) {
+        gameState.historiquePvp[mailNorm] = {
+            email: mailNorm,
+            pseudo: adversairePseudo || mailNorm,
+            atkTotal: 0, atkVictoires: 0, atkDefaites: 0,
+            defTotal: 0, defVictoires: 0, defDefaites: 0,
+            dernierDuel: ""
+        };
+    }
+    const entry = gameState.historiquePvp[mailNorm];
+    if (adversairePseudo) entry.pseudo = adversairePseudo;
+    entry.dernierDuel = new Date().toLocaleDateString("fr-FR");
+    if (roleMoi === "attaquant") {
+        entry.atkTotal += 1;
+        if (victoireMoi) entry.atkVictoires += 1;
+        else entry.atkDefaites += 1;
+    } else {
+        entry.defTotal += 1;
+        if (victoireMoi) entry.defVictoires += 1;
+        else entry.defDefaites += 1;
+    }
+}
+
+function genererGraphiqueSVG7Jours() {
+    const stats = (gameState && gameState.stats7Jours) ? gameState.stats7Jours : new Object();
+    const jours = [];
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const cle = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        const label = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+        const s = stats[cle] || { ressources: 0, armee: 0, defenses: 0, recherches: 0 };
+        jours.push({
+            label: label,
+            ressources: Math.round(s.ressources || 0),
+            armee: Math.round(s.armee || 0),
+            defenses: Math.round(s.defenses || 0),
+            recherches: Math.round(s.recherches || 0)
+        });
+    }
+
+    const series = [
+        { key: "ressources", nom: "Ressources produites", couleur: "#4ade80" },
+        { key: "armee", nom: "Armée produite", couleur: "#f87171" },
+        { key: "defenses", nom: "Défenses construites", couleur: "#38bdf8" },
+        { key: "recherches", nom: "Recherches améliorées", couleur: "#fbbf24" }
+    ];
+
+    const W = 760, H = 220, padL = 45, padR = 20, padT = 20, padB = 32;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    let polylinesHtml = "";
+    series.forEach(function(ser) {
+        const maxVal = Math.max(1, Math.max.apply(null, jours.map(function(j) { return j[ser.key]; })));
+        const pts = jours.map(function(j, idx) {
+            const x = padL + (idx * (plotW / 6));
+            const y = padT + plotH - ((j[ser.key] / maxVal) * plotH);
+            return x.toFixed(1) + "," + y.toFixed(1);
+        }).join(" ");
+
+        polylinesHtml += "<polyline fill='none' stroke='" + ser.couleur + "' stroke-width='2.5' points='" + pts + "' />";
+        jours.forEach(function(j, idx) {
+            const x = padL + (idx * (plotW / 6));
+            const y = padT + plotH - ((j[ser.key] / maxVal) * plotH);
+            polylinesHtml += "<circle cx='" + x.toFixed(1) + "' cy='" + y.toFixed(1) + "' r='3.5' fill='" + ser.couleur + "'><title>" + ser.nom + " (" + j.label + ") : " + j[ser.key].toLocaleString("fr-FR") + "</title></circle>";
+        });
+    });
+
+    let axesHtml = "<line x1='" + padL + "' y1='" + (padT + plotH) + "' x2='" + (W - padR) + "' y2='" + (padT + plotH) + "' stroke='#57534e' stroke-width='1' />";
+    jours.forEach(function(j, idx) {
+        const x = padL + (idx * (plotW / 6));
+        axesHtml += "<text x='" + x.toFixed(1) + "' y='" + (H - 8) + "' fill='#d6d3d1' font-size='11' text-anchor='middle'>" + j.label + "</text>";
+    });
+
+    const legendeHtml = series.map(function(ser) {
+        const tot = jours.reduce(function(acc, j) { return acc + j[ser.key]; }, 0);
+        return "<span style='display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:0.84rem;'>" +
+            "<span style='width:12px;height:12px;border-radius:3px;background:" + ser.couleur + ";display:inline-block;'></span>" +
+            "<strong style='color:" + ser.couleur + ";'>" + ser.nom + " :</strong> " + tot.toLocaleString("fr-FR") +
+        "</span>";
+    }).join("");
+
+    return "<div style='margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;'>" + legendeHtml + "</div>" +
+        "<svg viewBox='0 0 " + W + " " + H + "' style='width:100%;max-height:230px;background:rgba(12,10,9,0.75);border:1px solid #44403c;border-radius:8px;'>" +
+            axesHtml + polylinesHtml +
+        "</svg>" +
+        "<p style='font-size:0.78rem;color:#a8a29e;margin:6px 0 0 0;'>Survolez un point sur la courbe pour voir la valeur exacte du jour (chaque courbe est normalisée à son pic sur 7 jours).</p>";
+}
+
 function renderPosteCommandement() {
     const root = document.getElementById("commandement-dynamic-root");
     if (!root || !gameState) return;
     const zones = getAllPlayerZones();
     const ctx = getActiveQuartierContext();
 
-    // 1. Section Convois logistiques entre vos propres quartiers (QG <-> Colonies)
-    let htmlConvois = "<div class='logistics-summary' style='margin-bottom:16px;'>" +
+    // 1. Renseignements Stratégiques (Espionnage, Colonies disponibles, Armée totale)
+    const espActives = ((ctx.unitesSol || []).find(function(u) { return u.id === "espion"; }) || { quantite: 0 }).quantite;
+    const tourNiv = getBatMilLevel("tour_observation");
+    const forceSpyTotale = 50 + (espActives * 5) + (tourNiv * 10);
+    const resistanceSpy = tourNiv * 10;
+    const maxSpySim = 1 + Math.floor(tourNiv / 2);
+
+    const nivRechCol = getRechLevel("rech_colonisation");
+    const maxCol = getMaxColoniesJoueur();
+    const nbColActuelles = (gameState.colonies || []).length;
+    const resteCol = Math.max(0, maxCol - nbColActuelles);
+
+    let totalEspToutesZones = 0, totalInfToutesZones = 0, totalVehToutesZones = 0, totalDefToutesZones = 0;
+    const inventaireParUnite = new Object();
+    zones.forEach(function(z) {
+        (z.unitesSol || []).forEach(function(u) {
+            if (u.quantite > 0) {
+                if (u.id === "espion") totalEspToutesZones += u.quantite;
+                else totalInfToutesZones += u.quantite;
+                inventaireParUnite[u.nom] = (inventaireParUnite[u.nom] || 0) + u.quantite;
+            }
+        });
+        (z.vehicules || []).forEach(function(v) {
+            if (v.quantite > 0) {
+                totalVehToutesZones += v.quantite;
+                inventaireParUnite[v.nom] = (inventaireParUnite[v.nom] || 0) + v.quantite;
+            }
+        });
+        (z.defenses || []).forEach(function(d) {
+            if (d.quantite > 0) {
+                totalDefToutesZones += d.quantite;
+                inventaireParUnite[d.nom] = (inventaireParUnite[d.nom] || 0) + d.quantite;
+            }
+        });
+    });
+
+    const listeInventaireTxt = Object.keys(inventaireParUnite).length > 0
+        ? Object.keys(inventaireParUnite).map(function(k) { return "<strong>" + inventaireParUnite[k] + "x</strong> " + k; }).join(" • ")
+        : "<span style='color:#a8a29e;'>Aucune troupe ou défense construite pour le moment.</span>";
+
+    const htmlIntel =
+        "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:16px;'>" +
+            "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#38bdf8;'>" +
+                "<h3 style='color:#38bdf8;margin:0 0 8px 0;font-size:1rem;'>🕵️‍♀️ Renseignement & Espionnage</h3>" +
+                "<div style='font-size:0.88rem;line-height:1.55;'>" +
+                    "• Espionnes sur ce quartier : <strong style='color:#fbbf24;'>" + espActives + "</strong> (Total empire : " + totalEspToutesZones + ")<br>" +
+                    "• Force d'infiltration (quartier actif) : <strong style='color:#4ade80;'>" + forceSpyTotale + " %</strong> <small>(50% + " + (espActives * 5) + "% commando + " + (tourNiv * 10) + "% Tour, plafond 99%)</small><br>" +
+                    "• Résistance contre-espionnage : <strong style='color:#f87171;'>-" + resistanceSpy + " %</strong> (Tour Niv. " + tourNiv + ")<br>" +
+                    "• Missions simultanées autorisées : <strong>" + maxSpySim + "</strong>" +
+                "</div>" +
+            "</div>" +
+
+            "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#f59e0b;'>" +
+                "<h3 style='color:#fbbf24;margin:0 0 8px 0;font-size:1rem;'>🚩 Expansion & Colonies</h3>" +
+                "<div style='font-size:0.88rem;line-height:1.55;'>" +
+                    "• Souveraineté Territoriale : <strong>Niv. " + nivRechCol + "</strong><br>" +
+                    "• Colonies occupées : <strong style='color:#fbbf24;'>" + nbColActuelles + " / " + maxCol + "</strong> (+ 1 QG Principal)<br>" +
+                    "• Quartiers encore colonisables : <strong style='color:" + (resteCol > 0 ? "#4ade80" : "#f87171") + ";'>" + resteCol + " quartier(s) disponible(s)</strong>" +
+                "</div>" +
+            "</div>" +
+
+            "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#ef4444;'>" +
+"⚔️ Forces Militaires Globales" +
+"" +
+"• Infanterie : " + totalInfToutesZones + " | Véhicules : " + totalVehToutesZones + " | Défenses : " + totalDefToutesZones + "
+" +
+"" + listeInventaireTxt + "" +
+"" +
+"" +
+"";
+    // 2. Vue d'ensemble détaillée de tous vos quartiers
+    const lignesQuartiers = zones.map(function(z) {
+        const caps = getCapacitesStockageZone(z);
+        const consoR = getConsommationRenfortsHoraire(z);
+        const estActif = (z.id === ctx.id);
+        return "<tr style='" + (estActif ? "background:rgba(180,83,9,0.28);" : "") + "'>" +
+            "<td><strong>" + z.nom + "</strong><br><small style='color:#a8a29e;'>" + z.pays + " - " + z.ville + " #" + z.quartier + "</small></td>" +
+            "<td>" + Math.floor(z.ressources.nourriture).toLocaleString("fr-FR") + " / " + caps.nourriture.toLocaleString("fr-FR") + "</td>" +
+            "<td>" + Math.floor(z.ressources.eau).toLocaleString("fr-FR") + " / " + caps.eau.toLocaleString("fr-FR") + "</td>" +
+            "<td>" + Math.floor(z.ressources.metaux).toLocaleString("fr-FR") + " / " + caps.metaux.toLocaleString("fr-FR") + "</td>" +
+            "<td>" + Math.floor(z.ressources.metauxRares).toLocaleString("fr-FR") + " / " + caps.metauxRares.toLocaleString("fr-FR") + "</td>" +
+            "<td>" + Math.floor(z.ressources.carburant).toLocaleString("fr-FR") + " / " + caps.carburant.toLocaleString("fr-FR") + "</td>" +
+            "<td>" + (consoR.placesBande + consoR.placesAmi) + " pl.</td>" +
+            "<td><button type='button' onclick='changerQuartierActif(\"" + z.id + "\")' style='padding:4px 8px;background:" + (estActif ? "#d97706" : "#292524") + ";color:#fff;border:1px solid #f59e0b;border-radius:4px;cursor:pointer;'>" + (estActif ? "Actif" : "Sélectionner") + "</button></td>" +
+        "</tr>";
+    }).join("");
+
+    const htmlQuartiers =
+        "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);margin-bottom:16px;'>" +
+            "<h3 style='color:#fbbf24;margin:0 0 8px 0;'>🏙️ Situation détaillée de vos quartiers (" + zones.length + ")</h3>" +
+            "<div style='overflow-x:auto;'>" +
+                "<table class='galaxy-table'>" +
+                    "<thead><tr><th>Quartier</th><th>Nourriture</th><th>Eau</th><th>Métaux</th><th>Rares</th><th>Carburant</th><th>Renforts</th><th>Action</th></tr></thead>" +
+                    "<tbody>" + lignesQuartiers + "</tbody>" +
+                "</table>" +
+            "</div>" +
+        "</div>";
+
+    // 3. Liste WANTED & Historique des duels PvP
+    const histPvp = gameState.historiquePvp || new Object();
+    const rivaux = Object.keys(histPvp).map(function(k) { return histPvp[k]; });
+    let htmlWanted = "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#ef4444;margin-bottom:16px;'>" +
+        "<h3 style='color:#f87171;margin:0 0 8px 0;'>🎯 Liste WANTED — Rivaux & Historique des affrontements PvP</h3>";
+
+    if (rivaux.length === 0) {
+        htmlWanted += "<p style='color:#a8a29e;font-size:0.88rem;'>Aucun affrontement PvP enregistré pour le moment. Dès que vous attaquerez un joueur ou subirez une attaque, son nom et votre bilan (Victoires / Défaites) apparaîtront ici.</p>";
+    } else {
+        const rowsWanted = rivaux.map(function(r) {
+            return "<tr>" +
+                "<td><strong style='color:#fca5a5;'>" + r.pseudo + "</strong></td>" +
+                "<td>" + r.atkTotal + " (<span style='color:#4ade80;'>" + r.atkVictoires + "V</span> / <span style='color:#f87171;'>" + r.atkDefaites + "D</span>)</td>" +
+                "<td>" + r.defTotal + " (<span style='color:#4ade80;'>" + r.defVictoires + "V</span> / <span style='color:#f87171;'>" + r.defDefaites + "D</span>)</td>" +
+                "<td>" + (r.dernierDuel || "—") + "</td>" +
+                "<td><button type='button' onclick='ouvrirMessageDirectJoueur(\"" + r.email + "\", \"" + r.pseudo + "\")' style='padding:4px 8px;'>✉️ Contacter</button></td>" +
+            "</tr>";
+        }).join("");
+        htmlWanted += "<table class='galaxy-table'><thead><tr><th>Survivant</th><th>Nos Attaques (V / D)</th><th>Nos Défenses (V / D)</th><th>Dernier contact</th><th>Action</th></tr></thead><tbody>" + rowsWanted + "</tbody></table>";
+    }
+    htmlWanted += "</div>";
+
+    // 4. Graphique d'évolution des 7 derniers jours
+    const htmlGraph =
+        "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);border-color:#4ade80;margin-bottom:16px;'>" +
+            "<h3 style='color:#4ade80;margin:0 0 8px 0;'>📈 Évolution de l'empire sur les 7 derniers jours</h3>" +
+            genererGraphiqueSVG7Jours() +
+        "</div>";
+        // 5. Convois logistiques inter-quartiers & Garnisons
+    let htmlConvois = "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);margin-bottom:16px;'>" +
         "<h3 style='color:#fbbf24;margin:0 0 8px 0;'>🚚 Convois logistiques inter-quartiers (QG ↔ Colonies)</h3>";
 
     if (zones.length < 2) {
         htmlConvois += "<p style='color:#a8a29e;'>Vous ne possédez actuellement qu'un seul quartier. Fondez une colonie via la Carte d'Europe avec un Convoi exceptionnel pour envoyer des ressources et redéployer des troupes entre vos quartiers.</p>";
     } else {
-        const optsZones = zones.map(function(z) {
-            return "<option value='" + z.id + "'>" + z.nom + " (" + z.ville + " #" + z.quartier + ")</option>";
-        }).join("");
-
         const unitsRows = (ctx.unitesSol || []).concat(ctx.vehicules || []).map(function(u) {
             const cat = (u.transportCap !== undefined) ? "veh" : "sol";
             return "<div style='display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #292524;'>" +
@@ -2994,12 +3401,11 @@ function renderPosteCommandement() {
     }
     htmlConvois += "</div>";
 
-    // 2. Section Garnisons de Coalition (Bande) & Camp d'Accueil d'Ami (Hors-Bande)
     const capBande = getCapaciteGarnisonAllieeZone(ctx);
     const capAmi = getCapaciteAccueilAmiZone(ctx);
     const conso = getConsommationRenfortsHoraire(ctx);
 
-    let htmlGarnisons = "<div class='logistics-summary'>" +
+    let htmlGarnisons = "<div class='logistics-summary' style='background:rgba(20,18,16,0.88);'>" +
         "<h3 style='color:#38bdf8;margin:0 0 8px 0;'>🛡️ Garnisons de Renforts (Bande & Ami) — Quartier actif</h3>" +
         "<p style='font-size:0.88rem;color:#e7e5e4;margin-bottom:8px;'>" +
             "• <strong>Garnison de Coalition (Bande) :</strong> " + conso.placesBande + " / " + capBande + " places utilisées<br>" +
@@ -3021,69 +3427,15 @@ function renderPosteCommandement() {
         });
         if (ctx.accueilAmi) {
             const descA = (ctx.accueilAmi.unites || new Array()).map(function(u) { return u.qty + "x " + u.nom; }).join(", ");
-            htmlGarnisons += "" +
-"🤝 " + ctx.accueilAmi.amiPseudo + " [Ami +25% entretien] : " + descA + "" +
-"Renvoyer" +
+            htmlGarnisons += "<div style='display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#141210;border:1px solid #f59e0b;border-radius:6px;margin-bottom:6px;'>" +
+                "<span>🤝 <strong>" + ctx.accueilAmi.amiPseudo + "</strong> [Ami +25% entretien] : " + descA + "</span>" +
+                "<button type='button' onclick='renvoyerRenfortStationne(\"ami\", 0)' style='padding:4px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;'>Renvoyer</button>" +
 "";
 }
 }
 htmlGarnisons += "";
-root.innerHTML = htmlConvois + htmlGarnisons;
+root.innerHTML = htmlIntel + htmlQuartiers + htmlWanted + htmlGraph + htmlConvois + htmlGarnisons;
 if (zones.length >= 2) recalculerConvoiInterQuartiers();
-}
-function recalculerConvoiInterQuartiers() {
-const prevEl = document.getElementById("cmd-logi-preview");
-const destSel = document.getElementById("cmd-dest-zone");
-if (!prevEl || !destSel) return null;
-const ctx = getActiveQuartierContext();
-const zones = getAllPlayerZones();
-const dest = zones.find(function(z) { return z.id === destSel.value; });
-if (!ctx || !dest) return null;
-let totalInf = 0, nbVeh = 0, capTrans = 0, fretTotal = 0, consoBase = 0, vitMin = 9999;
-const bonusVitInf = 1 + getRechLevel("rech_athletisme") * 0.2;
-const bonusVitVeh = 1 + getRechLevel("rech_salle_mun") * 0.2;
-(ctx.unitesSol || []).forEach(function(u) {
-const inp = document.getElementById("cmd-unit-sol-" + u.id);
-const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
-if (q > 0) {
-totalInf += q;
-fretTotal += (u.fret || 0) * q;
-const v = Math.round(u.vitesse * bonusVitInf);
-if (v < vitMin) vitMin = v;
-}
-});
-(ctx.vehicules || []).forEach(function(v) {
-const inp = document.getElementById("cmd-unit-veh-" + v.id);
-const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
-if (q > 0) {
-nbVeh += q;
-capTrans += (v.transportCap || 0) * q;
-fretTotal += (v.fret || 0) * q;
-consoBase += (v.consoCarburant || 0) * q;
-const vit = Math.round(v.vitesse * bonusVitVeh);
-if (vit < vitMin) vitMin = vit;
-}
-});
-const resKeys = ["nourriture", "eau", "metaux", "metauxRares", "carburant"];
-const cargaison = {};
-let poidsRes = 0;
-resKeys.forEach(function(k) {
-const inp = document.getElementById("cmd-res-" + k);
-const q = Math.max(0, Math.min(Math.floor(ctx.ressources[k] || 0), parseInt(inp ? inp.value : "0", 10) || 0));
-cargaison[k] = q;
-poidsRes += q;
-});
-const speedPct = parseInt(document.getElementById("cmd-speed-pct").value, 10) || 100;
-const dist = getFacteurDistance(dest);
-const distTemps = getDistanceTrajetUnites(dest);
-const vitEff = (totalInf === 0 && nbVeh === 0) ? 0 : Math.max(1, Math.round(vitMin * (speedPct / 100)));
-const tempsSec = vitEff > 0 ? Math.max(10, Math.round(distTemps / vitEff)) : 0;
-const fuelReq = Math.ceil(consoBase * dist * (0.4 + 0.6 * Math.pow(speedPct / 100, 1.6)));
-prevEl.innerHTML =
-"Fret utilisé : " + poidsRes.toLocaleString("fr-FR") + " / " + fretTotal.toLocaleString("fr-FR") + " | " +
-"Trajet Aller : " + (tempsSec > 0 ? formatDureeSecondes(tempsSec) : "—") + " | " +
-"Carburant requis : " + fuelReq + "";
-return { dest: dest, totalInf: totalInf, nbVeh: nbVeh, fretTotal: fretTotal, poidsRes: poidsRes, cargaison: cargaison, speedPct: speedPct, tempsSec: tempsSec, fuelReq: fuelReq };
 }
 function executerConvoiInterQuartiers() {
 const calc = recalculerConvoiInterQuartiers();

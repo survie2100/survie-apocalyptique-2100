@@ -644,24 +644,20 @@ el("textarea", { id: "mail-body-input", rows: "4", style: "width:100%;padding:8p
 el("button", { type: "button", className: "start-game-btn", text: "Envoyer", onclick: function() { envoyerMessageJoueur(); } })
 ])
 ]);
-const secCommandement = el("section", { id: "poste-commandement", className: "game-section" }, [
-el("div", { className: "section-header" }, [
-el("h2", { text: "📡 Poste de commandement & Logistique" }),
-el("p", { text: "Transfert de ressources et redéploiement de troupes entre vos quartiers" })
-]),
-el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:1px solid #57534e;margin-bottom:16px;background:linear-gradient(135deg,#1c1917,#292524);min-height:140px;display:flex;align-items:center;padding:18px;" }, [
-el("img", {
-src: "assets/images/poste_commandement.png",
-alt: "Poste de commandement",
-style: "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.35;pointer-events:none;",
-onerror: function() { this.style.display = "none"; }
-}),
-el("div", { style: "position:relative;z-index:1;max-width:780px;background:rgba(20,18,16,0.72);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;" }, [
-el("h3", { style: "color:#fbbf24;margin:0 0 6px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
-el("p", { style: "color:#e7e5e4;margin:0;font-size:0.92rem;", text: "Planifiez vos convois logistiques entre votre QG Principal et vos Colonies : envoyez un ravitaillement avec retour automatique des troupes, ou transférez des garnisons et véhicules pour qu'ils restent stationnés sur place." })
-])
-]),
-el("div", { id: "commandement-dynamic-root" })
+const secCommandement = el("section", {
+    id: "poste-commandement",
+    className: "game-section",
+    style: "background-image: linear-gradient(rgba(12, 10, 9, 0.80), rgba(12, 10, 9, 0.88)), url('assets/images/poste_commandement.png'); background-size: cover; background-position: center; background-attachment: fixed; border-radius: 12px; padding: 18px;"
+}, [
+    el("div", { className: "section-header", style: "background:rgba(28,25,23,0.85);padding:12px 16px;border-radius:8px;border:1px solid #57534e;margin-bottom:14px;" }, [
+        el("h2", { text: "📡 Poste de commandement & Renseignements Tactiques" }),
+        el("p", { text: "Vue stratégique globale, espionnage, liste WANTED, statistiques 7 jours et convois inter-quartiers" })
+    ]),
+    el("div", { style: "background:rgba(20,18,16,0.85);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;margin-bottom:16px;" }, [
+        el("h3", { style: "color:#fbbf24;margin:0 0 4px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
+        el("p", { style: "color:#e7e5e4;margin:0;font-size:0.9rem;", text: "Supervisez l'ensemble de vos quartiers, vos capacités d'infiltration, vos rivaux PvP et vos convois logistiques." })
+    ]),
+    el("div", { id: "commandement-dynamic-root" })
 ]);
 const secBande = el("section", { id: "bande", className: "game-section" }, [
 el("div", { id: "bande-dynamic-root" })
