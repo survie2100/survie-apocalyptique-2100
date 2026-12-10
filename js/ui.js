@@ -257,6 +257,11 @@ el("button", { type: "button", id: "ctab-spy", className: "auth-tab", text: "Esp
 el("button", { type: "button", id: "ctab-missile", className: "auth-tab", text: "Tir de Missiles", onclick: function() { switchCombatTab("missile"); } })
 ]),
 el("div", { id: "cpanel-raid" }, [
+    el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#141210;border:1px solid #57534e;border-radius:6px;padding:8px;margin-bottom:10px;" }, [
+    el("select", { id: "raid-preset-select", onchange: function() { appliquerPresetArmeeRaid(); }, style: "flex:1;min-width:180px;padding:6px;background:#1c1917;color:#fbbf24;border:1px solid #57534e;border-radius:4px;" }),
+    el("button", { type: "button", className: "random-btn", style: "padding:6px 10px;", text: "💾 Enregistrer cette compo", onclick: function() { sauvegarderPresetArmeeRaid(); } }),
+    el("button", { type: "button", style: "padding:6px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;", text: "🗑️", title: "Supprimer ce groupe", onclick: function() { supprimerPresetArmeeRaid(); } })
+]),
 el("div", { id: "raid-units-selector", className: "raid-units-list" }),
 el("div", { className: "form-group", style: "margin-top:10px;" }, [
 el("label", { text: "Vitesse du convoi (10% = économique, 100% = rapide) :" }),

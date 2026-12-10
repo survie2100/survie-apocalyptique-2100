@@ -169,7 +169,7 @@ function updateMap() {
     const cleVille = "carte_" + pays + "_" + ville;
     const nowMs = Date.now();
     window._lastVilleFetch = window._lastVilleFetch || new Object();
-    if (!window._lastVilleFetch[cleVille] || (nowMs - window._lastVilleFetch[cleVille]) > 8000) {
+        if (!window._lastVilleFetch[cleVille] || (nowMs - window._lastVilleFetch[cleVille]) > 8000) {
         window._lastVilleFetch[cleVille] = nowMs;
         if (typeof chargerOccupantsVilleCloud === "function") {
             chargerOccupantsVilleCloud(pays, ville);
@@ -293,10 +293,11 @@ function updateMap() {
                 }
             }
                 } else if (occBot) {
-            if (occBot.respawnTimestamp && Date.now() >= occBot.respawnTimestamp) {
+                        if (occBot.respawnTimestamp && Date.now() >= occBot.respawnTimestamp) {
                 const frais = construireCampPillardAvecGrade(pays, ville, q, 0);
                 frais._cycleDebutMs = Date.now();
                 pillardsParVille[pays + "_" + ville][q] = frais;
+                sauvegarderPillardsCache();
                 occBot = frais;
             }
             const couleursGrade = { faiblard: "#4ade80", costaud: "#fb923c", mortel: "#f87171" };
@@ -417,7 +418,19 @@ if (actuel < r.niv) manquants.push(r.nom + " Niv. " + r.niv);
 return { ok: manquants.length === 0, manquants: manquants };
 }
 const pillardsParVille = {};
-const nomsCampsPillards = ["Planque des Rouillés", "Avant-poste de Bébert la Masse", "Bunker des Pneus Crevés", "Repaire des Ferrailleurs Fous", "Casse des Rats Mutants", "Barrage de la Clé à Molette"];
+function sauvegarderPillardsCache() {
+    try {
+        localStorage.setItem("survie2100_pillards_cache", JSON.stringify(pillardsParVille));
+    } catch (e) {}
+}
+try {
+    const _savedPillards = JSON.parse(localStorage.getItem("survie2100_pillards_cache") || "null");
+    if (_savedPillards && typeof _savedPillards === "object") {
+        Object.assign(pillardsParVille, _savedPillards);
+    }
+} catch (e) {}
+const nomsCampsPillards = ["Planque des Rouillés",
+ "Avant-poste de Bébert la Masse", "Bunker des Pneus Crevés", "Repaire des Ferrailleurs Fous", "Casse des Rats Mutants", "Barrage de la Clé à Molette"];
 const DATE_REF_PILLARDS_MS = new Date(2026, 11, 8, 0, 0, 0, 0).getTime();
 
 function hashPillardSeed(str) {
@@ -825,14 +838,10 @@ function getDureeUnitaireSec(type, item, refObj) {
 }
 
 function getFacteurImportanceRecherche(rech) {
-    if (id === "rech_colonisation") return 4.5;
-if (id.indexOf("terrain") !== -1 || nom.indexOf("terrain") !== -1 ||
-    id.indexOf("file") !== -1 || nom.indexOf("file") !== -1 || id.indexOf("chantier") !== -1 ||
-    id.indexOf("colon") !== -1 || nom.indexOf("colon") !== -1 || id.indexOf("expansion") !== -1) {
-    return 2.2;
-}
+    if (!rech) return 1.0;
     const id = (rech.id || "").toLowerCase();
     const nom = (rech.nom || "").toLowerCase();
+    if (id === "rech_colonisation") return 4.5;
     if (id.indexOf("terrain") !== -1 || nom.indexOf("terrain") !== -1 ||
         id.indexOf("file") !== -1 || nom.indexOf("file") !== -1 || id.indexOf("chantier") !== -1 ||
         id.indexOf("colon") !== -1 || nom.indexOf("colon") !== -1 || id.indexOf("expansion") !== -1) {
@@ -1178,9 +1187,8 @@ if (type === "reclamer") {
         alert("Limite de colonies atteinte (" + (nbActuelles + nbEnRoute) + " / " + maxCol + ") !\nAméliorez la recherche « Souveraineté Territoriale » pour débloquer +1 colonie supplémentaire par niveau.");
         return;
     }
-    const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+        const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
     if (!convoi || convoi.quantite <= 0) { alert("Aucun Convoi exceptionnel disponible sur ce quartier !"); return; }
-}
 } else if (type === "demenager") {
 if (!ctx.estPrincipal) { alert("Le déménagement principal ne peut être lancé que depuis votre QG Principal."); return; }
 const limiteMois = getInfosDemenagementMensuel();
@@ -2061,8 +2069,8 @@ function traiterDeplacementsTempsReel() {
                 if (typeof resoudreImpactEspionnage === "function") resoudreImpactEspionnage(tr);
                 if ((tr.espionsQty || 0) <= 0) return;
                 tr.phase = "Retour";
-            } else if (tr.type === "reclamer") {
-                if ((gameState.colonies || new Array()).length < getMaxColoniesJoueur() && estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier))
+                        } else if (tr.type === "reclamer") {
+                if ((gameState.colonies || new Array()).length < getMaxColoniesJoueur() && estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier)) {
                     const numCol = (gameState.colonies || new Array()).length + 1;
                     gameState.colonies.push(createDefaultColonyState(tr.cible.pays, tr.cible.ville, tr.cible.quartier, "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"));
                     ajouterRapportCourrier("🚩 Nouveau quartier fondé !", "Votre Convoi exceptionnel a fondé une colonie à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").");
