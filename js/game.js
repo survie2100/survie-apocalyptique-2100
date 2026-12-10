@@ -745,6 +745,9 @@ function renderYieldTable() {
 function getMaxFileBatiments() {
 return 1 + Math.floor(getRechLevel("rech_planification") / 2);
 }
+function getMaxColoniesJoueur() {
+    return 2 + getRechLevel("rech_colonisation");
+}
 function getNiveauPlanifieBatiment(categorie, id) {
 const ctx = getActiveQuartierContext();
 const liste = (categorie === "civil") ? ctx.batimentsCivils : ctx.batimentsMilitaires;
@@ -822,7 +825,12 @@ function getDureeUnitaireSec(type, item, refObj) {
 }
 
 function getFacteurImportanceRecherche(rech) {
-    if (!rech) return 1.0;
+    if (id === "rech_colonisation") return 4.5;
+if (id.indexOf("terrain") !== -1 || nom.indexOf("terrain") !== -1 ||
+    id.indexOf("file") !== -1 || nom.indexOf("file") !== -1 || id.indexOf("chantier") !== -1 ||
+    id.indexOf("colon") !== -1 || nom.indexOf("colon") !== -1 || id.indexOf("expansion") !== -1) {
+    return 2.2;
+}
     const id = (rech.id || "").toLowerCase();
     const nom = (rech.nom || "").toLowerCase();
     if (id.indexOf("terrain") !== -1 || nom.indexOf("terrain") !== -1 ||
@@ -912,8 +920,10 @@ if (fp.recherche && now >= fp.recherche.finTimestamp) {
 const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
 if (rech) {
 rech.niveau++;
-rech.coutMetaux = Math.floor(rech.coutMetaux * 1.65);
-rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * 1.55);
+const multM = (rech.id === "rech_colonisation") ? 2.25 : 1.65;
+const multR = (rech.id === "rech_colonisation") ? 2.15 : 1.55;
+rech.coutMetaux = Math.floor(rech.coutMetaux * multM);
+rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * multR);
 }
 fp.recherche = null;
 modifie = true;
@@ -1161,8 +1171,16 @@ function ouvrirMoveModal(type, pays, ville, quartier) {
 if (getTempsRestantPenalite10H()) { alert("Action impossible pendant la pénalité d'installation de 10 heures !"); return; }
 const ctx = getActiveQuartierContext();
 if (type === "reclamer") {
-const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
-if (!convoi || convoi.quantite <= 0) { alert("Aucun Convoi exceptionnel disponible sur ce quartier !"); return; }
+    const maxCol = getMaxColoniesJoueur();
+    const nbActuelles = (gameState.colonies || new Array()).length;
+    const nbEnRoute = (gameState.deplacementsEnCours || new Array()).filter(function(d) { return d.type === "reclamer"; }).length;
+    if (nbActuelles + nbEnRoute >= maxCol) {
+        alert("Limite de colonies atteinte (" + (nbActuelles + nbEnRoute) + " / " + maxCol + ") !\nAméliorez la recherche « Souveraineté Territoriale » pour débloquer +1 colonie supplémentaire par niveau.");
+        return;
+    }
+    const convoi = ctx.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+    if (!convoi || convoi.quantite <= 0) { alert("Aucun Convoi exceptionnel disponible sur ce quartier !"); return; }
+}
 } else if (type === "demenager") {
 if (!ctx.estPrincipal) { alert("Le déménagement principal ne peut être lancé que depuis votre QG Principal."); return; }
 const limiteMois = getInfosDemenagementMensuel();
@@ -2044,7 +2062,7 @@ function traiterDeplacementsTempsReel() {
                 if ((tr.espionsQty || 0) <= 0) return;
                 tr.phase = "Retour";
             } else if (tr.type === "reclamer") {
-                if (estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier)) {
+                if ((gameState.colonies || new Array()).length < getMaxColoniesJoueur() && estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier))
                     const numCol = (gameState.colonies || new Array()).length + 1;
                     gameState.colonies.push(createDefaultColonyState(tr.cible.pays, tr.cible.ville, tr.cible.quartier, "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"));
                     ajouterRapportCourrier("🚩 Nouveau quartier fondé !", "Votre Convoi exceptionnel a fondé une colonie à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").");

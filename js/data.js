@@ -128,6 +128,7 @@ recherches: [
 { id: "rech_logistique", nom: "Optimisation logistique", image: "assets/images/rech_logistique.png", niveau: 0, effetTexte: "-10% coût des bâtiments de stockage / niv", typeEffet: "reduc_stockage", valeur: 10, coutMetaux: 320, coutMetauxRares: 40 },
 { id: "rech_intendance_alliee", nom: "Intendance de Coalition", image: "assets/images/rech_intendance_alliee.png", niveau: 0, effetTexte: "-10% consommation Eau & Carburant des troupes en renfort (Bande & Ami) / niv", typeEffet: "reduc_entretien_allie", valeur: 10, coutMetaux: 400, coutMetauxRares: 50 },
 { id: "rech_diplomatie_armee", nom: "Accords de Garnison Privée", image: "assets/images/rech_diplomatie_armee.png", niveau: 0, effetTexte: "+20% capacité d'accueil du Camp d'Accueil d'Ami / niv", typeEffet: "cap_accueil_ami", valeur: 20, coutMetaux: 360, coutMetauxRares: 45 },
+{ id: "rech_colonisation", nom: "Souveraineté Territoriale", image: "assets/images/rech_colonisation.png", niveau: 0, blague: "Planter un drapeau sur un tas de gravats et convaincre les voisins que c'est chez vous.", effetTexte: "+1 colonie supplémentaire autorisée / niv (base : 2 colonies max)", typeEffet: "max_colonies", valeur: 1, coutMetaux: 6000, coutMetauxRares: 1500 },
 { id: "rech_chaine", nom: "Qualité chaîne de production", image: "assets/images/rech_chaine.png", niveau: 0, effetTexte: "-10% coût unités terrestres et véhicules / niv", typeEffet: "reduc_armee", valeur: 10, coutMetaux: 480, coutMetauxRares: 60 },
 { id: "rech_engage", nom: "On s'engage !", image: "assets/images/rech_engage.png", niveau: 0, effetTexte: "-10% temps fabrication unités terrestres / niv", typeEffet: "temps_infanterie", valeur: 20, coutMetaux: 240, coutMetauxRares: 25 },
 { id: "rech_travail", nom: "Travail pour tous", image: "assets/images/rech_travail.png", niveau: 0, effetTexte: "-10% temps fabrication véhicules / niv", typeEffet: "temps_vehicule", valeur: 10, coutMetaux: 320, coutMetauxRares: 35 },
@@ -190,6 +191,10 @@ rech_intendance_alliee: [
 rech_diplomatie_armee: [
 { type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 2 },
 { type: "mil", id: "accueil_ami", nom: "Camp d'Accueil d'Ami", niv: 1 }
+],
+rech_colonisation: [
+    { type: "civil", id: "qg", nom: "Quartier général", niv: 5 },
+    { type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 4 }
 ],
 grue: [{ type: "civil", id: "qg", nom: "Quartier général", niv: 2 }],
 bibliotheque: [
