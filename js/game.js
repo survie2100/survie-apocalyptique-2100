@@ -3400,7 +3400,7 @@ function renderPosteCommandement() {
     }
     htmlConvois += "</div>";
 
-    const capBande = getCapaciteGarnisonAllieeZone(ctx);
+        const capBande = getCapaciteGarnisonAllieeZone(ctx);
     const capAmi = getCapaciteAccueilAmiZone(ctx);
     const conso = getConsommationRenfortsHoraire(ctx);
 
@@ -3429,10 +3429,10 @@ function renderPosteCommandement() {
             htmlGarnisons += "<div style='display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#141210;border:1px solid #f59e0b;border-radius:6px;margin-bottom:6px;'>" +
                 "<span>🤝 <strong>" + ctx.accueilAmi.amiPseudo + "</strong> [Ami +25% entretien] : " + descA + "</span>" +
                 "<button type='button' onclick='renvoyerRenfortStationne(\"ami\", 0)' style='padding:4px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;'>Renvoyer</button>" +
-"";
-}
-}
-htmlGarnisons += "";
+            "</div>";
+        }
+    }
+    htmlGarnisons += "</div>";
 root.innerHTML = htmlIntel + htmlQuartiers + htmlWanted + htmlGraph + htmlConvois + htmlGarnisons;
 if (zones.length >= 2) recalculerConvoiInterQuartiers();
 }
