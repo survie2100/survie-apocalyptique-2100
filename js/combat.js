@@ -279,11 +279,11 @@ function recalculerLogistiqueSpy() {
     const tempsAllerSec = Math.max(8, Math.round(distTemps / Math.max(1, vitEffective)));
     const fuelReq = 0;
 
-    const tourNiv = getBatMilLevel("tour_observation");
-    const chanceBrute = (qty * 5) + (tourNiv * 10);
+        const tourNiv = getBatMilLevel("tour_observation");
+    const chanceBrute = 50 + (qty * 5) + (tourNiv * 10);
     const chanceEl = document.getElementById("spy-logi-chance");
     if (chanceEl) {
-        chanceEl.textContent = "Force d'infiltration : " + chanceBrute + "% (" + qty + " × 5% + " + (tourNiv * 10) + "% Tour) — avant déduction de la Tour ennemie (plafond 99 %).";
+        chanceEl.textContent = "Force d'infiltration : " + chanceBrute + "% (50% base + " + (qty * 5) + "% commando + " + (tourNiv * 10) + "% Tour) — avant déduction de la Tour ennemie (plafond final : 99 %).";
     }
     document.getElementById("spy-logi-temps").textContent = "Temps Aller : " + formatDureeSecondes(tempsAllerSec) + " | Temps Aller-Retour : " + formatDureeSecondes(tempsAllerSec * 2);
     document.getElementById("spy-logi-fuel").textContent = "Carburant requis (Aller-Retour) : " + fuelReq + " Carburant";
@@ -825,12 +825,12 @@ if (d.quantite > 0) lignesDefenses.push("- " + d.nom + " : " + d.quantite);
 });
 }
 }
-const nbEsp = Math.max(1, trajet.espionsQty || 1);
-    const chanceBrute = (nbEsp * 5) + (tourAtk * 10) - (tourDef * 10);
+    const nbEsp = Math.max(1, trajet.espionsQty || 1);
+    const chanceBrute = 50 + (nbEsp * 5) + (tourAtk * 10) - (tourDef * 10);
     const chance = Math.min(99, Math.max(5, chanceBrute));
     const reussi = (Math.random() * 100) <= chance;
     if (reussi) {
-        const msg = "Infiltration réussie sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "% (" + (nbEsp * 5) + "% commando + " + (tourAtk * 10) + "% Tour - " + (tourDef * 10) + "% résistance ennemie).\n\n" +
+        const msg = "Infiltration réussie sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "% (50% base + " + (nbEsp * 5) + "% commando + " + (tourAtk * 10) + "% Tour - " + (tourDef * 10) + "% résistance ennemie, max 99%).\n\n" +
             "📦 RESSOURCES REPÉRÉES :\n" +
             "- Nourriture : " + Math.floor(resCible.nourriture) + "\n" +
             "- Eau : " + Math.floor(resCible.eau) + "\n" +
