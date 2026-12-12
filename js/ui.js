@@ -111,7 +111,7 @@
         );
     }
 
-        const landingPage = el("div", { id: "auth-modal", className: "" }, [
+    const landingPage = el("div", { id: "auth-modal", className: "" }, [
         el("div", { id: "landing-page" }, [
             el("div", { className: "landing-topbar" }, [
                 el("div", { className: "landing-brand" }, [
@@ -169,40 +169,56 @@
                         el("div", { className: "roadmap-item" }, [
                             el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — CONVOIS, COLONIES & NOUVEAUTÉS BÊTA" }),
                             el("p", { text: "Campement visuel zoomable, 26 bâtiments (entrepôts blindés, garnisons de Bande & d'Ami), 22 recherches, convois logistiques inter-quartiers, colonies, commandos d'espionnes, Poste de commandement (Liste WANTED, graphique 7J), combats PvP/PvE, marché, amis, classement et sécurité serveur." })
-                        ]),
-                        el("div", { className: "roadmap-item" }, [
-                            el("span", { className: "roadmap-badge-wip", text: "🚧 ÉTAPE 2 (EN COURS) — BÂTIMENTS DE BANDE" }),
-                            el("p", { text: "Repaire collectif de Bande évolutif : infrastructures communes, ateliers, infirmerie et défenses partagées entre membres." })
-                        ]),
-                        el("div", { className: "roadmap-item" }, [
-                            el("span", { className: "roadmap-badge-next", text: "🏆 ÉTAPES 3 & 4 — ÉVÉNEMENTS ALÉATOIRES, DERNIÈRE MERVEILLE & V1.0" }),
-                            el("p", { text: "Événements mondiaux aléatoires en Europe, construction de la Dernière Merveille, lancement officiel de la V1.0 et ouverture des saisons compétitives." })
-                        ])
-                    ]),
-                    el("div", { className: "landing-card donation-box" }, [
-                        el("div", {}, [
-                            el("h3", { text: "☕ Soutenir le développement du projet" }),
-                            el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
-                            el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
-                        ]),
-                        el("a", {
-                            href: LIEN_DONATION_PROJET,
-                            target: "_blank",
-                            rel: "noopener noreferrer",
-                            className: "donation-btn",
-                            text: "❤️ Faire un don libre pour soutenir le projet"
-                        }),
-                        el("p", { style: "font-size:0.78rem;color:#78716c;margin:0;", text: "Contribution volontaire sans contrepartie en jeu. Paiements sécurisés gérés directement par PayPal." })
-                    ])
-                ]),
-                el("div", { className: "landing-footer" }, [
-                    el("p", { text: "Contact & Retours Bêta : casualgamerbelge@gmail.com" }),
-                    el("p", { text: "Survie Apocalyptique : Europe 2100 (Version Bêta) — Jeu indépendant développé en Belgique." }),
-                    el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée uniquement pour l'authentification à votre compte de jeu et n'est jamais revendue ni transmise à des tiers." })
-                ])
-            ])
-        ])
-    ]);
+]),
+el("div", { className: "roadmap-item" }, [
+el("span", { className: "roadmap-badge-wip", text: "🚧 ÉTAPE 2 (EN COURS) — BÂTIMENTS DE BANDE" }),
+el("p", { text: "Repaire collectif de Bande évolutif : infrastructures communes, ateliers, infirmerie et défenses partagées entre membres." })
+]),
+el("div", { className: "roadmap-item" }, [
+el("span", { className: "roadmap-badge-next", text: "🏆 ÉTAPES 3 & 4 — ÉVÉNEMENTS ALÉATOIRES, DERNIÈRE MERVEILLE & V1.0" }),
+el("p", { text: "Événements mondiaux aléatoires en Europe, construction de la Dernière Merveille, lancement officiel de la V1.0 et ouverture des saisons compétitives." })
+])
+]),
+el("div", { className: "landing-card donation-box" }, [
+el("div", {}, [
+el("h3", { text: "☕ Soutenir le développement du projet" }),
+el("p", { text: "Survie Apocalyptique : Europe 2100 est un projet indépendant développé avec passion. Le jeu est 100 % gratuit et garanti sans Pay-to-Win : aucun avantage en jeu ni ressource n'est vendu." }),
+el("p", { style: "font-size:0.9rem;color:#a8a29e;", text: "Si vous appréciez le jeu et souhaitez encourager son évolution (outils créatifs, hébergement et futures mises à jour), vous pouvez faire un don libre et facultatif :" })
+]),
+el("a", {
+href: LIEN_DONATION_PROJET,
+target: "_blank",
+rel: "noopener noreferrer",
+className: "donation-btn",
+text: "❤️ Faire un don libre pour soutenir le projet"
+}),
+el("p", { style: "font-size:0.78rem;color:#78716c;margin:0;", text: "Contribution volontaire sans contrepartie en jeu. Paiements sécurisés gérés directement par PayPal." })
+])
+]),
+el("div", { id: "ad-landing-footer", className: "ad-footer-banner ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Publicité — Soutient l'hébergement gratuit du jeu" }),
+el("div", { id: "ad-slot-landing-728x90" })
+]),
+el("div", { className: "landing-footer" }, [
+el("p", { text: "Contact & Retours Bêta : casualgamerbelge@gmail.com" }),
+el("p", { text: "Survie Apocalyptique : Europe 2100 (Version Bêta) — Jeu indépendant développé en Belgique." }),
+el("p", { text: "Confidentialité & RGPD : Votre adresse e-mail est utilisée uniquement pour l'authentification à votre compte. Des bannières publicitaires discrètes peuvent utiliser des cookies uniquement avec votre consentement explicite." }),
+el("button", {
+type: "button",
+style: "margin-top:6px;padding:4px 10px;background:#292524;color:#a8a29e;border:1px solid #57534e;border-radius:4px;font-size:0.78rem;cursor:pointer;",
+text: "🍪 Politique de confidentialité & Gestion des cookies",
+onclick: function() {
+if (window.googlefc && typeof window.googlefc.callbackQueue !== "undefined") {
+window.googlefc.callbackQueue.push(function() { window.googlefc.showRevocationMessage(); });
+} else {
+alert("🔒 Confidentialité & Cookies :\n\n• Aucun cookie publicitaire n'est déposé sans votre accord explicite via le bandeau de consentement européen.\n• Votre e-mail sert uniquement à sécuriser votre compte de jeu.\n• Contact DPO / Admin : casualgamerbelge@gmail.com");
+}
+}
+})
+])
+])
+])
+]);
 const landingObserver = new MutationObserver(function() {
 if (landingPage.classList.contains("hidden")) {
 stopTeaserVideo();
@@ -260,10 +276,10 @@ el("button", { type: "button", id: "ctab-spy", className: "auth-tab", text: "Esp
 el("button", { type: "button", id: "ctab-missile", className: "auth-tab", text: "Tir de Missiles", onclick: function() { switchCombatTab("missile"); } })
 ]),
 el("div", { id: "cpanel-raid" }, [
-    el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#141210;border:1px solid #57534e;border-radius:6px;padding:8px;margin-bottom:10px;" }, [
-    el("select", { id: "raid-preset-select", onchange: function() { appliquerPresetArmeeRaid(); }, style: "flex:1;min-width:180px;padding:6px;background:#1c1917;color:#fbbf24;border:1px solid #57534e;border-radius:4px;" }),
-    el("button", { type: "button", className: "random-btn", style: "padding:6px 10px;", text: "💾 Enregistrer cette compo", onclick: function() { sauvegarderPresetArmeeRaid(); } }),
-    el("button", { type: "button", style: "padding:6px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;", text: "🗑️", title: "Supprimer ce groupe", onclick: function() { supprimerPresetArmeeRaid(); } })
+el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#141210;border:1px solid #57534e;border-radius:6px;padding:8px;margin-bottom:10px;" }, [
+el("select", { id: "raid-preset-select", onchange: function() { appliquerPresetArmeeRaid(); }, style: "flex:1;min-width:180px;padding:6px;background:#1c1917;color:#fbbf24;border:1px solid #57534e;border-radius:4px;" }),
+el("button", { type: "button", className: "random-btn", style: "padding:6px 10px;", text: "💾 Enregistrer cette compo", onclick: function() { sauvegarderPresetArmeeRaid(); } }),
+el("button", { type: "button", style: "padding:6px 10px;background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;border-radius:4px;cursor:pointer;", text: "🗑️", title: "Supprimer ce groupe", onclick: function() { supprimerPresetArmeeRaid(); } })
 ]),
 el("div", { id: "raid-units-selector", className: "raid-units-list" }),
 el("div", { className: "form-group", style: "margin-top:10px;" }, [
@@ -285,23 +301,23 @@ el("span", { id: "logi-fuel" })
 el("button", { type: "button", className: "start-game-btn", text: "Envoyer les troupes (Aller-Retour)", onclick: function() { executerRaid(); } })
 ]),
 el("div", { id: "cpanel-spy", className: "hidden" }, [
-    el("p", { id: "spy-info-text", className: "modal-subtitle" }),
-    el("div", { className: "form-group" }, [
-        el("label", { text: "Nombre d'Espionnes à envoyer (+5 % de réussite par espionne, max 99 %) :" }),
-        el("input", { type: "number", id: "spy-count-input", min: "1", value: "1", oninput: function() { recalculerLogistiqueSpy(); } })
-    ]),
-    el("div", { className: "form-group" }, [
-        el("label", { text: "Vitesse d'infiltration :" }),
-        el("select", { id: "spy-speed-pct", onchange: function() { recalculerLogistiqueSpy(); } }, [
-            opt("100", "100 % (Rapide)"), opt("80", "80 %"), opt("60", "60 %"), opt("40", "40 %"), opt("20", "20 %"), opt("10", "10 % (Discret)")
-        ])
-    ]),
-    el("div", { className: "logistics-summary" }, [
-        el("span", { id: "spy-logi-chance" }),
-        el("span", { id: "spy-logi-temps" }),
-        el("span", { id: "spy-logi-fuel" })
-    ]),
-    el("button", { type: "button", className: "start-game-btn", text: "Envoyer le commando d'Espionnes", onclick: function() { executerEspionnage(); } })
+el("p", { id: "spy-info-text", className: "modal-subtitle" }),
+el("div", { className: "form-group" }, [
+el("label", { text: "Nombre d'Espionnes à envoyer (+5 % de réussite par espionne, max 99 %) :" }),
+el("input", { type: "number", id: "spy-count-input", min: "1", value: "1", oninput: function() { recalculerLogistiqueSpy(); } })
+]),
+el("div", { className: "form-group" }, [
+el("label", { text: "Vitesse d'infiltration :" }),
+el("select", { id: "spy-speed-pct", onchange: function() { recalculerLogistiqueSpy(); } }, [
+opt("100", "100 % (Rapide)"), opt("80", "80 %"), opt("60", "60 %"), opt("40", "40 %"), opt("20", "20 %"), opt("10", "10 % (Discret)")
+])
+]),
+el("div", { className: "logistics-summary" }, [
+el("span", { id: "spy-logi-chance" }),
+el("span", { id: "spy-logi-temps" }),
+el("span", { id: "spy-logi-fuel" })
+]),
+el("button", { type: "button", className: "start-game-btn", text: "Envoyer le commando d'Espionnes", onclick: function() { executerEspionnage(); } })
 ]),
 el("div", { id: "cpanel-missile", className: "hidden" }, [
 el("p", { id: "missile-info-text", className: "modal-subtitle" }),
@@ -648,19 +664,19 @@ el("button", { type: "button", className: "start-game-btn", text: "Envoyer", onc
 ])
 ]);
 const secCommandement = el("section", {
-    id: "poste-commandement",
-    className: "game-section",
-    style: "background-image: linear-gradient(rgba(12, 10, 9, 0.80), rgba(12, 10, 9, 0.88)), url('assets/images/poste_commandement.png'); background-size: cover; background-position: center; background-attachment: fixed; border-radius: 12px; padding: 18px;"
+id: "poste-commandement",
+className: "game-section",
+style: "background-image: linear-gradient(rgba(12, 10, 9, 0.80), rgba(12, 10, 9, 0.88)), url('assets/images/poste_commandement.png'); background-size: cover; background-position: center; background-attachment: fixed; border-radius: 12px; padding: 18px;"
 }, [
-    el("div", { className: "section-header", style: "background:rgba(28,25,23,0.85);padding:12px 16px;border-radius:8px;border:1px solid #57534e;margin-bottom:14px;" }, [
-        el("h2", { text: "📡 Poste de commandement & Renseignements Tactiques" }),
-        el("p", { text: "Vue stratégique globale, espionnage, liste WANTED, statistiques 7 jours et convois inter-quartiers" })
-    ]),
-    el("div", { style: "background:rgba(20,18,16,0.85);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;margin-bottom:16px;" }, [
-        el("h3", { style: "color:#fbbf24;margin:0 0 4px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
-        el("p", { style: "color:#e7e5e4;margin:0;font-size:0.9rem;", text: "Supervisez l'ensemble de vos quartiers, vos capacités d'infiltration, vos rivaux PvP et vos convois logistiques." })
-    ]),
-    el("div", { id: "commandement-dynamic-root" })
+el("div", { className: "section-header", style: "background:rgba(28,25,23,0.85);padding:12px 16px;border-radius:8px;border:1px solid #57534e;margin-bottom:14px;" }, [
+el("h2", { text: "📡 Poste de commandement & Renseignements Tactiques" }),
+el("p", { text: "Vue stratégique globale, espionnage, liste WANTED, statistiques 7 jours et convois inter-quartiers" })
+]),
+el("div", { style: "background:rgba(20,18,16,0.85);padding:12px 16px;border-radius:8px;border-left:4px solid #f59e0b;margin-bottom:16px;" }, [
+el("h3", { style: "color:#fbbf24;margin:0 0 4px 0;", text: "« Ici Radio-Brouette : si ça roule pas, on pousse ; si ça pèse trop lourd, on laisse les tomates ! »" }),
+el("p", { style: "color:#e7e5e4;margin:0;font-size:0.9rem;", text: "Supervisez l'ensemble de vos quartiers, vos capacités d'infiltration, vos rivaux PvP et vos convois logistiques." })
+]),
+el("div", { id: "commandement-dynamic-root" })
 ]);
 const secBande = el("section", { id: "bande", className: "game-section" }, [
 el("div", { id: "bande-dynamic-root" })
@@ -678,6 +694,23 @@ root.appendChild(travelDetailModal);
 root.appendChild(adminModal);
 root.appendChild(topBar);
 root.appendChild(mainContainer);
+// Rails publicitaires latéraux discrets (grands écrans >= 1540px uniquement)
+const railLeft = el("aside", { id: "ad-rail-left", className: "ad-side-rail ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Pub" }),
+el("div", { id: "ad-slot-left-160x600" })
+]);
+const railRight = el("aside", { id: "ad-rail-right", className: "ad-side-rail ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Pub" }),
+el("div", { id: "ad-slot-right-160x600" })
+]);
+root.appendChild(railLeft);
+root.appendChild(railRight);
+// Bannière publicitaire horizontale discrète tout en bas du jeu
+const gameFooterAd = el("div", { id: "ad-game-footer", className: "ad-footer-banner ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Publicité" }),
+el("div", { id: "ad-slot-game-728x90" })
+]);
+root.appendChild(gameFooterAd);
 try {
 const savedCreds = JSON.parse(localStorage.getItem("survie2100_remember_creds") || "null");
 if (savedCreds && savedCreds.email) {
