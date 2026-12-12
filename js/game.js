@@ -869,24 +869,23 @@ function traiterFilesPourZone(zone, now) {
 if (!zone.filesProduction) zone.filesProduction = { batiments: [], armee: null, defense: null };
 const fp = zone.filesProduction;
 let modifie = false;
-if (Array.isArray(fp.batiments) && fp.batiments.length > 0) {
-const actif = fp.batiments[0];
-if (now >= actif.finTimestamp) {
-const liste = (actif.categorie === "civil") ? zone.batimentsCivils : zone.batimentsMilitaires;
-const bat = liste.find(function(b) { return b.id === actif.id; });
-if (bat) {
-bat.niveau++;
-const mult = bat.multCout || 1.6;
-bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
-if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
-}
-fp.batiments.shift();
-if (fp.batiments.length > 0) {
-fp.batiments[0].debutTimestamp = now;
-fp.batiments[0].finTimestamp = now + (fp.batiments[0].dureeSec * 1000);
-}
-modifie = true;
-}
+while (Array.isArray(fp.batiments) && fp.batiments.length > 0 && now >= fp.batiments[0].finTimestamp) {
+    const actif = fp.batiments[0];
+    const ancienFin = actif.finTimestamp;
+    const liste = (actif.categorie === "civil") ? zone.batimentsCivils : zone.batimentsMilitaires;
+    const bat = liste.find(function(b) { return b.id === actif.id; });
+    if (bat) {
+        bat.niveau++;
+        const mult = bat.multCout || 1.6;
+        bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
+        if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
+    }
+    fp.batiments.shift();
+    if (fp.batiments.length > 0) {
+        fp.batiments[0].debutTimestamp = ancienFin;
+        fp.batiments[0].finTimestamp = ancienFin + (fp.batiments[0].dureeSec * 1000);
+    }
+    modifie = true;
 }
 if (fp.armee) {
 while (fp.armee && now >= fp.armee.finUniteTimestamp) {
@@ -1312,7 +1311,10 @@ updateMap();
 }
 if (sectionId === "courrier") { renderCourrier(); remplirDestinatairesCourrier(); }
 if (sectionId === "bande" && typeof renderBandeSection === "function") renderBandeSection();
-if (sectionId === "classement" && typeof renderClassementSection === "function") renderClassementSection();
+if (sectionId === "classement") {
+    if (typeof cloudPullAll === "function") cloudPullAll({ forcer: true, inclureProfils: true });
+    if (typeof renderClassementSection === "function") renderClassementSection();
+}
 }
 function toggleMusic() {
 const audio = document.getElementById("bg-music");
@@ -1528,8 +1530,8 @@ setInterval(function() {
     traiterFilesProductionTempsReel();
     traiterDeplacementsTempsReel();
     updateUI();
-    autoSaveCounter++;
-    if (autoSaveCounter >= 5) { autoSaveCounter = 0; saveCurrentPlayerState(); }
+        autoSaveCounter++;
+    if (autoSaveCounter >= 20) { autoSaveCounter = 0; saveCurrentPlayerState(); }
 }, 1000);
 
 
@@ -1853,10 +1855,16 @@ function renderListeBatiments(liste, containerId, categorie) {
             const prodAct = bat.niveau > 0 ? Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau)) : 0;
             const prodSuiv = Math.round(bat.valeurEffet * (bat.niveau + 1) * Math.pow(1.1, bat.niveau + 1));
             texteEffetAffiche = (bat.niveau > 0 ? ("Actuel : +" + prodAct + " " + nomR + "/h | ") : "") + "Niv. " + (bat.niveau + 1) + " : +" + prodSuiv + " " + nomR + "/h (progressif)";
-        } else if (bat.typeEffet && bat.typeEffet.indexOf("stock_") === 0) {
+                } else if (bat.typeEffet && bat.typeEffet.indexOf("stock_") === 0) {
+            const nomsStock = {
+                stock_vivres: "Nourriture & Eau",
+                stock_metaux: "Métaux & Métaux rares",
+                stock_carburant: "Carburant"
+            };
+            const labelStock = nomsStock[bat.typeEffet] || "Ressources";
             const capAct = Math.round(bat.valeurEffet * Math.pow(1.6, bat.niveau));
             const capSuiv = Math.round(bat.valeurEffet * Math.pow(1.6, bat.niveau + 1));
-            texteEffetAffiche = "Plafond actuel : " + capAct.toLocaleString("fr-FR") + " | Niv. " + (bat.niveau + 1) + " : " + capSuiv.toLocaleString("fr-FR") + " (+60 %)";
+            texteEffetAffiche = "Stocke : " + labelStock + " | Plafond actuel : " + capAct.toLocaleString("fr-FR") + " -> Niv. " + (bat.niveau + 1) + " : " + capSuiv.toLocaleString("fr-FR") + " (+60 %)";
         }
 
         const effect = document.createElement("p");
@@ -2254,7 +2262,7 @@ function ajouterRapportCourrier(titre, contenu) {
         date: new Date().toLocaleString("fr-FR"),
         lu: false
     });
-    if (gameState.courrier.length > 60) gameState.courrier.length = 60;
+    if (gameState.courrier.length > 200) gameState.courrier.length = 200;
 }
 
 function switchMailTab(tab) {
