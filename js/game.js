@@ -1331,18 +1331,18 @@ function getStatsGlobales() {
     const bonusEnergiePct = getRechLevel("rech_courant") * 10;
     let energieProdBase = ctx.ressources.energieBase;
     let energieUsed = 0;
-    let civilsMax = ctx.ressources.capCivileBase;
+    let civilsMaxBase = ctx.ressources.capCivileBase;
     let civilsUsed = 0;
-    let capMilitaireMax = ctx.ressources.capMilitaireBase || 30;
+    let capMilitaireMaxBase = ctx.ressources.capMilitaireBase || 30;
     let capMilitaireUsed = 0;
     ctx.batimentsCivils.concat(ctx.batimentsMilitaires).forEach(function(bat) {
         if (bat.niveau > 0) {
             terrainUsed += (bat.coutTerrain || 0) * bat.niveau;
             energieUsed += (bat.coutEnergie || 0) * bat.niveau;
             civilsUsed += (bat.coutCivils || 0) * bat.niveau;
-            if (bat.typeEffet === "capCivile") civilsMax += bat.valeurEffet * bat.niveau;
+            if (bat.typeEffet === "capCivile") civilsMaxBase += bat.valeurEffet * bat.niveau;
             if (bat.typeEffet === "energieProd") energieProdBase += bat.valeurEffet * bat.niveau;
-            if (bat.typeEffet === "capMilitaire") capMilitaireMax += bat.valeurEffet * bat.niveau;
+            if (bat.typeEffet === "capMilitaire") capMilitaireMaxBase += bat.valeurEffet * bat.niveau;
         }
     });
     const fp = ctx.filesProduction || { batiments: [], armee: null, defense: null };
@@ -1352,6 +1352,10 @@ function getStatsGlobales() {
         civilsUsed += (b.coutCivils || 0);
     });
     const energieMax = Math.floor(energieProdBase * (1 + bonusEnergiePct / 100));
+    const bonusCapCivPct = getRechLevel("rech_cap_civile") * 15;
+    const bonusCapMilPct = getRechLevel("rech_cap_militaire") * 15;
+    const civilsMax = Math.floor(civilsMaxBase * (1 + bonusCapCivPct / 100));
+    const capMilitaireMax = Math.floor(capMilitaireMaxBase * (1 + bonusCapMilPct / 100));
     (ctx.unitesSol || []).forEach(function(u) { if (u.quantite > 0) capMilitaireUsed += (u.capMilitaire || 1) * u.quantite; });
     (ctx.vehicules || []).forEach(function(v) { if (v.quantite > 0) capMilitaireUsed += (v.capMilitaire || 2) * v.quantite; });
     (ctx.defenses || []).forEach(function(d) { if (d.quantite > 0) capMilitaireUsed += (d.capMilitaire || 1) * d.quantite; });

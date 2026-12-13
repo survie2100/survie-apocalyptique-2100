@@ -146,7 +146,7 @@
                         el("p", { text: "An 2100. Après l'effondrement mondial, prenez le commandement d'un quartier de survivants dans l'un des 44 pays d'Europe. Jeu de stratégie et de gestion en temps réel 100 % gratuit sur navigateur PC, sans aucun téléchargement." }),
                         el("ul", { className: "landing-features-list" }, [
                             el("li", { text: "🏗️ 26 bâtiments civils & militaires évolutifs visuellement (dont entrepôts & garnisons)" }),
-                            el("li", { text: "🔬 22 technologies scientifiques et production en temps réel" }),
+                            el("li", { text: "🔬 24 technologies scientifiques et production en temps réel" }),
                             el("li", { text: "⚔️ Armée terrestre, véhicules blindés, commandos d'espionnes et combats tactiques" }),
                             el("li", { text: "🚩 Convois logistiques, colonisation de quartiers, liste WANTED & classement général" }),
                             el("li", { text: "🛡️ Création de Bandes avec blason personnalisé, alliances, guerres et 3 jours de protection débutant" })
