@@ -148,6 +148,7 @@ function construireProfilPublicClassement(accObj, email) {
         pointsOgame: pts
     };
 }
+
 function construireDonneesDefensePubliques(accObj, email) {
     if (!accObj || !accObj.gameState || !accObj.gameState.joueur) return null;
     const st = accObj.gameState;
@@ -256,76 +257,73 @@ async function publierPositionsJoueurSurCarte(accObj, email, forcer) {
         if (!parVille[cleVille]) parVille[cleVille] = new Array();
         parVille[cleVille].push({
             quartier: z.quartier,
-            publicId: pubId,
-            email: mailNorm,
-            pseudo: st.joueur.pseudo,
-            nomCamp: z.nomCamp,
-            estColonie: z.estColonie,
-            bande: st.bande ? { id: st.bande.id, nom: st.bande.nom, tag: st.bande.tag } : null
-        });
-    });
-
-    const clesVilles = Object.keys(parVille);
-    for (let i = 0; i < clesVilles.length; i++) {
-        const cleV = clesVilles[i];
-        try {
-            const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
-                headers: getCloudHeaders(false)
-            });
-            let mapVille = new Object();
-            if (res.ok) {
-                const rows = await res.json();
-                const firstRow = rows.at(0);
-                if (firstRow && firstRow.valeur && typeof firstRow.valeur === "object") {
-                    mapVille = firstRow.valeur;
-                }
-            }
-            Object.keys(mapVille).forEach(function(qKey) {
-                if (mapVille[qKey] && mapVille[qKey].publicId === pubId) {
-                    delete mapVille[qKey];
-                }
-            });
-            parVille[cleV].forEach(function(entry) {
-                mapVille[String(entry.quartier)] = entry;
-            });
-            cloudCarteVilleCache[cleV] = mapVille;
-            await cloudPushRow(cleV, mapVille);
-        } catch (e) {}
-    }
+publicId: pubId,
+email: mailNorm,
+pseudo: st.joueur.pseudo,
+nomCamp: z.nomCamp,
+estColonie: z.estColonie,
+bande: st.bande ? { id: st.bande.id, nom: st.bande.nom, tag: st.bande.tag } : null
+});
+});
+const clesVilles = Object.keys(parVille);
+for (let i = 0; i < clesVilles.length; i++) {
+const cleV = clesVilles[i];
+try {
+const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
+headers: getCloudHeaders(false)
+});
+let mapVille = new Object();
+if (res.ok) {
+const rows = await res.json();
+const firstRow = rows.at(0);
+if (firstRow && firstRow.valeur && typeof firstRow.valeur === "object") {
+mapVille = firstRow.valeur;
 }
-
+}
+Object.keys(mapVille).forEach(function(qKey) {
+if (mapVille[qKey] && mapVille[qKey].publicId === pubId) {
+delete mapVille[qKey];
+}
+});
+parVille[cleV].forEach(function(entry) {
+mapVille[String(entry.quartier)] = entry;
+});
+cloudCarteVilleCache[cleV] = mapVille;
+await cloudPushRow(cleV, mapVille);
+} catch (e) {}
+}
+}
 async function chargerOccupantsVilleCloud(pays, ville) {
-    if (!cloudEstConfigure() || !pays || !ville) return new Object();
-    const cleV = "carte_" + pays + "_" + ville;
-    try {
-        const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
-            headers: getCloudHeaders(false)
-        });
-        if (res.ok) {
-            const rows = await res.json();
-            const firstRow = rows.at(0);
-            if (firstRow && firstRow.valeur && typeof firstRow.valeur === "object") {
-                cloudCarteVilleCache[cleV] = firstRow.valeur;
-                if (typeof updateMap === "function") updateMap();
-                return firstRow.valeur;
-            }
-        }
-    } catch (e) {}
-    return cloudCarteVilleCache[cleV] || new Object();
+if (!cloudEstConfigure() || !pays || !ville) return new Object();
+const cleV = "carte_" + pays + "_" + ville;
+try {
+const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
+headers: getCloudHeaders(false)
+});
+if (res.ok) {
+const rows = await res.json();
+const firstRow = rows.at(0);
+if (firstRow && firstRow.valeur && typeof firstRow.valeur === "object") {
+cloudCarteVilleCache[cleV] = firstRow.valeur;
+if (typeof updateMap === "function") updateMap();
+return firstRow.valeur;
 }
-
+}
+} catch (e) {}
+return cloudCarteVilleCache[cleV] || new Object();
+}
 async function cloudPosterCourrierDirect(destEmail, messageObj) {
-    if (!cloudEstConfigure() || !destEmail || !messageObj) return;
-    const cle = "boite_" + destEmail.trim().toLowerCase();
-    try {
-        const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
-            headers: getCloudHeaders(false)
-        });
-        let liste = new Array();
-        if (resGet.ok) {
-            const rows = await resGet.json();
-            const firstRow = rows.at(0);
-            if (firstRow && Array.isArray(firstRow.valeur)) liste = firstRow.valeur;
+if (!cloudEstConfigure() || !destEmail || !messageObj) return;
+const cle = "boite_" + destEmail.trim().toLowerCase();
+try {
+const resGet = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
+headers: getCloudHeaders(false)
+});
+let liste = new Array();
+if (resGet.ok) {
+const rows = await resGet.json();
+const firstRow = rows.at(0);
+if (firstRow && Array.isArray(firstRow.valeur)) liste = firstRow.valeur;
 }
 liste.unshift(messageObj);
 await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
@@ -370,7 +368,7 @@ const min = Math.floor(sec / 60);
 const rem = sec % 60;
 const chrono = (min < 10 ? "0" : "") + min + "m " + (rem < 10 ? "0" : "") + rem + "s";
 const typeTxt = (a.typeAction === "espionnage") ? "🕵️ ESPIONNAGE DÉTECTÉ" : "🚨 ALERTE ATTAQUE ENTRANTE";
-return "<div style='margin:2px 0;'>" + typeTxt + " — <strong>" + (a.attaquantPseudo || "Inconnu") + "</strong> " + (a.attaquantTag || "") + " approche de <strong>" + a.ville + " #" + a.quartier + "</strong> | Impact dans <span style='color:#fde047;font-size:1.08em;'>" + chrono + "</span></div>";
+return "" + typeTxt + " — " + (a.attaquantPseudo || "Inconnu") + " " + (a.attaquantTag || "") + " approche de " + a.ville + " #" + a.quartier + " | Impact dans " + chrono + "";
 }).join("");
 }
 function appliquerImpactCombatSubi(mDist) {
@@ -444,11 +442,14 @@ rows.forEach(function(row) {
 if (monEmail && row.cle === "joueur_" + monEmail && row.valeur && row.valeur.gameState) {
 const distAcc = row.valeur;
 const locAcc = accountsObj[monEmail];
+const distValide = estCompteValidePourCloud(distAcc);
+const locValide = estCompteValidePourCloud(locAcc);
+if (!distValide && locValide) return;
 const distRev = (distAcc.gameState && distAcc.gameState.saveRevision) || 0;
 const locRev = (locAcc && locAcc.gameState && locAcc.gameState.saveRevision) || 0;
 const distTick = (distAcc.gameState && distAcc.gameState.lastTickTimestamp) || 0;
 const locTick = (locAcc && locAcc.gameState && locAcc.gameState.lastTickTimestamp) || 0;
-const distPlusRecent = (distRev > locRev) || (distRev === locRev && distTick > locTick + 3000) || (!locAcc || !locAcc.personnageCree);
+const distPlusRecent = (!locValide && distValide) || (distRev > locRev) || (distRev === locRev && distTick > locTick + 3000) || (!locAcc || !locAcc.personnageCree);
 if (distPlusRecent) {
 accountsObj[monEmail] = distAcc;
 if (typeof gameState !== "undefined" && gameState) {
@@ -473,7 +474,7 @@ if (k.indexOf("public_") === 0) return false;
 const p = accountsObj[k] && accountsObj[k].gameState && accountsObj[k].gameState.joueur && accountsObj[k].gameState.joueur.pseudo;
 return p && p.trim().toLowerCase() === pseudoNorm;
 });
-if (pubId === monPubId || existeDejaEnReel || (gameState && gameState.joueur && gameState.joueur.pseudo.trim().toLowerCase() === pseudoNorm)) {
+if (pubId === monPubId || existeDejaEnReel || (gameState && gameState.joueur && gameState.joueur.pseudo && gameState.joueur.pseudo.trim().toLowerCase() === pseudoNorm)) {
 if (accountsObj["public_" + pubId]) {
 delete accountsObj["public_" + pubId];
 aChange = true;
@@ -613,8 +614,8 @@ aChange = true;
 }
 });
 if (boiteDist.length > 0) {
-    delete cloudDernierPush["boite_" + monEmail];
-    cloudPushRow("boite_" + monEmail, new Array());
+delete cloudDernierPush["boite_" + monEmail];
+cloudPushRow("boite_" + monEmail, new Array());
 }
 }
 } else if (monEmail && row.cle === "attaques_vers_" + monEmail) {
@@ -692,9 +693,13 @@ cloudSyncEnCours = false;
 }
 }
 async function cloudPushRow(cle, valeurObj) {
-    if (cle && (cle.indexOf("joueur_") === 0 || cle.indexOf("profil_") === 0 || cle.indexOf("defense_") === 0)) {
-    const pCheck = (valeur && valeur.gameState && valeur.gameState.joueur && valeur.gameState.joueur.pseudo) || (valeur && valeur.pseudo);
-    if (!pCheck || pCheck === "Survivant_01") return;
+// VERROU ANTI-ÉCRASEMENT : interdit d'envoyer un compte vierge ou Survivant_01 vers Supabase
+if (cle && (cle.indexOf("joueur_") === 0 || cle.indexOf("profil_") === 0 || cle.indexOf("defense_") === 0)) {
+const pCheck = (valeurObj && valeurObj.gameState && valeurObj.gameState.joueur && valeurObj.gameState.joueur.pseudo) || (valeurObj && valeurObj.pseudo);
+const creeCheck = (valeurObj && valeurObj.gameState) ? (valeurObj.personnageCree === true) : true;
+if (!pCheck || pCheck === "Survivant_01" || !creeCheck) {
+return;
+}
 }
 if (!cloudEstConfigure()) return;
 const str = JSON.stringify(valeurObj);
@@ -711,31 +716,37 @@ if (res.ok) cloudDernierPush[cle] = str;
 let lastCloudAccountPushMs = 0;
 const origLocalSetItem = localStorage.setItem.bind(localStorage);
 localStorage.setItem = function(k, v) {
-origLocalSetItem(k, v);
-if (k === "survie2100_accounts") {
-try {
-const nowMs = Date.now();
-if (nowMs - lastCloudAccountPushMs < 15000 && !window._forceImmediateCloudPush) return;
-lastCloudAccountPushMs = nowMs;
-window._forceImmediateCloudPush = false;
-const obj = JSON.parse(v);
-const monEmail = getActiveEmailCloud();
-if (monEmail && obj[monEmail] && estCompteValidePourCloud(obj[monEmail])) {
-const monAcc = obj[monEmail];
-cloudPushRow("joueur_" + monEmail, purgerDonneesPriveesPourCloud(monAcc));
-const profPub = construireProfilPublicClassement(monAcc, monEmail);
-if (profPub) cloudPushRow("profil_" + profPub.publicId, profPub);
-const defPub = construireDonneesDefensePubliques(monAcc, monEmail);
-if (defPub) cloudPushRow("defense_" + defPub.publicId, defPub);
-publierPositionsJoueurSurCarte(monAcc, monEmail, false);
-}
-} catch (e) {}
-} else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
-try {
-delete cloudDernierPush[k];
-cloudPushRow(k, JSON.parse(v));
-} catch (e) {}
-}
+    origLocalSetItem(k, v);
+    if (k === "survie2100_accounts") {
+        try {
+            const nowMs = Date.now();
+            if (nowMs - lastCloudAccountPushMs < 15000 && !window._forceImmediateCloudPush) return;
+            lastCloudAccountPushMs = nowMs;
+            window._forceImmediateCloudPush = false;
+            const obj = JSON.parse(v);
+            const monEmail = getActiveEmailCloud();
+            if (monEmail && obj[monEmail] && estCompteValidePourCloud(obj[monEmail])) {
+                const monAcc = obj[monEmail];
+                try {
+                    origLocalSetItem("survie2100_backup_" + monEmail, JSON.stringify({
+                        savedAt: nowMs,
+                        account: monAcc
+                    }));
+                } catch (e) {}
+                cloudPushRow("joueur_" + monEmail, purgerDonneesPriveesPourCloud(monAcc));
+                const profPub = construireProfilPublicClassement(monAcc, monEmail);
+                if (profPub) cloudPushRow("profil_" + profPub.publicId, profPub);
+                const defPub = construireDonneesDefensePubliques(monAcc, monEmail);
+                if (defPub) cloudPushRow("defense_" + defPub.publicId, defPub);
+                publierPositionsJoueurSurCarte(monAcc, monEmail, false);
+            }
+        } catch (e) {}
+    } else if (k === "survie2100_bandes" || k === "survie2100_alliance_chats") {
+        try {
+            delete cloudDernierPush[k];
+            cloudPushRow(k, JSON.parse(v));
+        } catch (e) {}
+    }
 };
 window.addEventListener("beforeunload", function() {
 if (typeof saveCurrentPlayerState === "function") {

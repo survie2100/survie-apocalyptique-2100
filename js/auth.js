@@ -37,21 +37,18 @@ function saveAllAccounts(accounts) {
 }
 
 function saveCurrentPlayerState() {
-    if (!currentAccountEmail) return;
+    if (!currentAccountEmail || !gameState || !gameState.joueur) return;
+    if (!gameState.joueur.pseudo || gameState.joueur.pseudo === "Survivant_01") return;
     const mailNorm = currentAccountEmail.trim().toLowerCase();
     const accounts = getAllAccounts();
-    if (gameState) {
-        gameState.saveRevision = (gameState.saveRevision || 0) + 1;
-    }
+    gameState.saveRevision = (gameState.saveRevision || 0) + 1;
     if (!accounts[mailNorm]) {
-        accounts[mailNorm] = { provider: "supabase", personnageCree: false, gameState: gameState };
+        accounts[mailNorm] = { provider: "supabase", personnageCree: true, gameState: gameState };
     } else {
         delete accounts[mailNorm].password;
         delete accounts[mailNorm].passwordHash;
-        accounts[mailNorm].gameState = gameState;
-    }
-    if (gameState && gameState.joueur && gameState.joueur.pseudo && gameState.joueur.pseudo !== "Survivant_01") {
         accounts[mailNorm].personnageCree = true;
+        accounts[mailNorm].gameState = gameState;
     }
     saveAllAccounts(accounts);
 }
@@ -338,20 +335,23 @@ document.getElementById("creation-modal").classList.remove("hidden");
 }
 }
 async function handleLogout() {
-if (gameState) gameState.lastTickTimestamp = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-window._forceImmediateCloudPush = true;
-saveCurrentPlayerState();
-const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
-if (sb) {
-try { await sb.auth.signOut(); } catch (e) {}
-}
-supabaseAccessToken = null;
-serveurEstAdminVerifie = false;
-currentAccountEmail = null;
-localStorage.removeItem("survie2100_jwt");
-localStorage.removeItem("survie2100_active_user");
-document.getElementById("creation-modal").classList.add("hidden");
-document.getElementById("auth-modal").classList.remove("hidden");
+    if (gameState && gameState.joueur && gameState.joueur.pseudo && gameState.joueur.pseudo !== "Survivant_01") {
+        gameState.lastTickTimestamp = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+        window._forceImmediateCloudPush = true;
+        saveCurrentPlayerState();
+    }
+    const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
+    if (sb) {
+        try { await sb.auth.signOut(); } catch (e) {}
+    }
+    supabaseAccessToken = null;
+    serveurEstAdminVerifie = false;
+    currentAccountEmail = null;
+    localStorage.removeItem("survie2100_jwt");
+    localStorage.removeItem("survie2100_active_user");
+    localStorage.removeItem("survie2100_accounts");
+    document.getElementById("creation-modal").classList.add("hidden");
+    document.getElementById("auth-modal").classList.remove("hidden");
 }
 function handleAdminAddTestResources() {
 if (!estAdminAutorise(currentAccountEmail)) return;
