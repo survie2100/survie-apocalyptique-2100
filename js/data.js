@@ -141,7 +141,6 @@ recherches: [
 { id: "rech_cap_civile", nom: "Urbanisme & Logement", image: "assets/images/rech_urbanisme.png", niveau: 0, blague: "Empiler des lits superposés jusqu'au plafond avec une échelle en fer à béton.", effetTexte: "+15% Capacité civile / niv", typeEffet: "bonus_cap_civile", valeur: 15, coutMetaux: 280, coutMetauxRares: 35 },
 { id: "rech_cap_militaire", nom: "Logistique & Casernement", image: "assets/images/rech_casernement.png", niveau: 0, blague: "Serrer les rangs dans les chambrées : tant que les bottes ne se touchent pas, il reste de la place.", effetTexte: "+15% Capacité militaire / niv", typeEffet: "bonus_cap_militaire", valeur: 15, coutMetaux: 320, coutMetauxRares: 45 }
 ],
-],
 unitesSol: [
 { id: "fous", nom: "Les Fous", image: "assets/images/unit_fous.png", quantite: 0, blague: "Combattants à pied avec des barres de fer qui foncent dessus en hurlant.", effetTexte: "Rapide, économique, attaque multiple", reqBatId: "caserne", reqNiv: 1, attaque: 15, defence: 10, vitesse: 90, cadence: 2, fret: 5, capMilitaire: 1, coutNourriture: 25, coutMetaux: 40, coutMetauxRares: 0, coutCivils: 0 },
 { id: "combattant", nom: "Combattant", image: "assets/images/unit_combattant.png", quantite: 0, blague: "De vrais balèzes qui utilisent leur force brute.", effetTexte: "Plus costaud et puissant mais plus lent", reqBatId: "caserne", reqNiv: 3, attaque: 40, defence: 35, vitesse: 45, cadence: 1, fret: 5, capMilitaire: 2, coutNourriture: 60, coutMetaux: 110, coutMetauxRares: 10, coutCivils: 0 },
