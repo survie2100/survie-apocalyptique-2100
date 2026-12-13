@@ -27,7 +27,8 @@
     function opt(val, label) {
         return el("option", { value: val, text: label });
     }
-        function injecterPubAdSense(containerId, parentBoxId, slotId, widthPx, heightPx) {
+
+    function injecterPubAdSense(containerId, parentBoxId, slotId, widthPx, heightPx) {
         const container = document.getElementById(containerId);
         const parentBox = document.getElementById(parentBoxId);
         if (!container || !slotId) return;
@@ -180,12 +181,12 @@
                 el("div", { className: "landing-grid-2" }, [
                     el("div", { className: "landing-card" }, [
                         el("h3", { text: "🗺️ Feuille de route — Avancement V1.0 : 75 %" }),
-                        el("div", { style: "background:#1c1917;border:1px solid #f59e0b;border-radius:8px;overflow:hidden;margin-bottom:12px;" }, [
-                            el("div", { style: "width:75%;background:linear-gradient(90deg,#d97706,#4ade80);color:#141210;font-weight:bold;font-size:0.82rem;text-align:center;padding:3px 0;", text: "75 % VERS LA VERSION 1.0" })
-                        ]),
-                        el("div", { className: "roadmap-item" }, [
-                            el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — CONVOIS, COLONIES & NOUVEAUTÉS BÊTA" }),
-                            el("p", { text: "Campement visuel zoomable, 26 bâtiments (entrepôts blindés, garnisons de Bande & d'Ami), 22 recherches, convois logistiques inter-quartiers, colonies, commandos d'espionnes, Poste de commandement (Liste WANTED, graphique 7J), combats PvP/PvE, marché, amis, classement et sécurité serveur." })
+el("div", { style: "background:#1c1917;border:1px solid #f59e0b;border-radius:8px;overflow:hidden;margin-bottom:12px;" }, [
+el("div", { style: "width:75%;background:linear-gradient(90deg,#d97706,#4ade80);color:#141210;font-weight:bold;font-size:0.82rem;text-align:center;padding:3px 0;", text: "75 % VERS LA VERSION 1.0" })
+]),
+el("div", { className: "roadmap-item" }, [
+el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — CONVOIS, COLONIES & NOUVEAUTÉS BÊTA" }),
+el("p", { text: "Campement visuel zoomable, 26 bâtiments (entrepôts blindés, garnisons de Bande & d'Ami), 22 recherches, convois logistiques inter-quartiers, colonies, commandos d'espionnes, Poste de commandement (Liste WANTED, graphique 7J), combats PvP/PvE, marché, amis, classement et sécurité serveur." })
 ]),
 el("div", { className: "roadmap-item" }, [
 el("span", { className: "roadmap-badge-wip", text: "🚧 ÉTAPE 2 (EN COURS) — BÂTIMENTS DE BANDE" }),
@@ -233,6 +234,14 @@ alert("🔒 Confidentialité & Cookies :\n\n• Aucun cookie publicitaire n'est 
 }
 })
 ])
+]),
+el("aside", { id: "ad-rail-left", className: "ad-side-rail ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Pub" }),
+el("div", { id: "ad-slot-left-160x600" })
+]),
+el("aside", { id: "ad-rail-right", className: "ad-side-rail ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Pub" }),
+el("div", { id: "ad-slot-right-160x600" })
 ])
 ])
 ]);
@@ -701,7 +710,12 @@ el("div", { id: "bande-dynamic-root" })
 const secClassement = el("section", { id: "classement", className: "game-section" }, [
 el("div", { id: "classement-dynamic-root" })
 ]);
-const contentArea = el("main", { id: "content-area" }, [secVue, secCiv, secMil, secDef, secRech, secArmee, secCommandement, secMarche, secCarte, secCourrier, secBande, secClassement]);
+// Bannière publicitaire horizontale discrète tout en bas du contenu défilant du jeu
+const gameFooterAd = el("div", { id: "ad-game-footer", className: "ad-footer-banner ad-empty" }, [
+el("span", { className: "ad-label-tag", text: "Publicité — Soutient l'hébergement gratuit du jeu" }),
+el("div", { id: "ad-slot-game-728x90" })
+]);
+const contentArea = el("main", { id: "content-area" }, [secVue, secCiv, secMil, secDef, secRech, secArmee, secCommandement, secMarche, secCarte, secCourrier, secBande, secClassement, gameFooterAd]);
 const mainContainer = el("div", { id: "main-container" }, [sidebar, contentArea]);
 root.appendChild(landingPage);
 root.appendChild(creationModal);
@@ -711,27 +725,10 @@ root.appendChild(travelDetailModal);
 root.appendChild(adminModal);
 root.appendChild(topBar);
 root.appendChild(mainContainer);
-// Rails publicitaires latéraux discrets (grands écrans >= 1540px uniquement)
-const railLeft = el("aside", { id: "ad-rail-left", className: "ad-side-rail ad-empty" }, [
-el("span", { className: "ad-label-tag", text: "Pub" }),
-el("div", { id: "ad-slot-left-160x600" })
-]);
-const railRight = el("aside", { id: "ad-rail-right", className: "ad-side-rail ad-empty" }, [
-el("span", { className: "ad-label-tag", text: "Pub" }),
-el("div", { id: "ad-slot-right-160x600" })
-]);
-root.appendChild(railLeft);
-root.appendChild(railRight);
-// Bannière publicitaire horizontale discrète tout en bas du jeu
-const gameFooterAd = el("div", { id: "ad-game-footer", className: "ad-footer-banner ad-empty" }, [
-el("span", { className: "ad-label-tag", text: "Publicité" }),
-el("div", { id: "ad-slot-game-728x90" })
-]);
-root.appendChild(gameFooterAd);
-    injecterPubAdSense("ad-slot-landing-728x90", "ad-landing-footer", "4828847279", 728, 90);
-    injecterPubAdSense("ad-slot-game-728x90", "ad-game-footer", "4828847279", 728, 90);
-    injecterPubAdSense("ad-slot-left-160x600", "ad-rail-left", "3424229241", 160, 600);
-    injecterPubAdSense("ad-slot-right-160x600", "ad-rail-right", "3424229241", 160, 600);
+injecterPubAdSense("ad-slot-landing-728x90", "ad-landing-footer", "4828847279", 728, 90);
+injecterPubAdSense("ad-slot-game-728x90", "ad-game-footer", "4828847279", 728, 90);
+injecterPubAdSense("ad-slot-left-160x600", "ad-rail-left", "3424229241", 160, 600);
+injecterPubAdSense("ad-slot-right-160x600", "ad-rail-right", "3424229241", 160, 600);
 try {
 const savedCreds = JSON.parse(localStorage.getItem("survie2100_remember_creds") || "null");
 if (savedCreds && savedCreds.email) {
