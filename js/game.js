@@ -2067,144 +2067,153 @@ debutTimestamp: now, finTimestamp: now + (dureeSec * 1000)
 saveCurrentPlayerState();
 renderTout();
 }
-function traiterDeplacementsTempsReel() {
+let _deplacementsEnCoursDeTraitement = false;
+async function traiterDeplacementsTempsReel() {
     if (!Array.isArray(gameState.deplacementsEnCours)) gameState.deplacementsEnCours = new Array();
-    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-    let modifie = false;
-    const restants = new Array();
+    if (_deplacementsEnCoursDeTraitement) return;
+    _deplacementsEnCoursDeTraitement = true;
+    try {
+        const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+        let modifie = false;
+        const restants = new Array();
 
-    gameState.deplacementsEnCours.forEach(function(tr) {
-        if (!tr.resoluAller && now >= tr.arriveeTimestamp) {
-            tr.resoluAller = true;
-            modifie = true;
+        for (let i = 0; i < gameState.deplacementsEnCours.length; i++) {
+            const tr = gameState.deplacementsEnCours[i];
 
-            if (tr.type === "attaque") {
-                if (typeof resoudreImpactRaid === "function") resoudreImpactRaid(tr);
-                if (!tr.unites || tr.unites.length === 0) return;
-                tr.phase = "Retour";
-            } else if (tr.type === "espionnage") {
-                if (typeof resoudreImpactEspionnage === "function") resoudreImpactEspionnage(tr);
-                if ((tr.espionsQty || 0) <= 0) return;
-                tr.phase = "Retour";
-                        } else if (tr.type === "reclamer") {
-                if ((gameState.colonies || new Array()).length < getMaxColoniesJoueur() && estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier)) {
-                    const numCol = (gameState.colonies || new Array()).length + 1;
-                    gameState.colonies.push(createDefaultColonyState(tr.cible.pays, tr.cible.ville, tr.cible.quartier, "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"));
-                    ajouterRapportCourrier("🚩 Nouveau quartier fondé !", "Votre Convoi exceptionnel a fondé une colonie à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").");
-                    return;
-                } else {
-                    tr.phase = "Retour (Zone occupée)";
-                    tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
-                    ajouterRapportCourrier("⚠️ Colonisation annulée", "La zone était déjà occupée à l'arrivée. Le convoi fait demi-tour.");
-                }
-            } else if (tr.type === "demenager") {
-                gameState.joueur.pays = tr.cible.pays;
-                gameState.joueur.ville = tr.cible.ville;
-                gameState.joueur.quartier = tr.cible.quartier;
-                gameState.demenagement.dernierDemenagementTimestamp = now;
-                gameState.demenagement.finPenaliteTimestamp = now + (10 * 3600 * 1000);
-                ajouterRapportCourrier("Déménagement terminé", "Installé à " + tr.cible.pays + " - " + tr.cible.ville + " #" + tr.cible.quartier + ".");
-                return;
-                        } else if (tr.type === "convoi_interne") {
-                const zoneDest = (tr.destZoneId && tr.destZoneId !== "main")
-                    ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.destZoneId; }) || gameState)
-                    : gameState;
-                if (tr.butin && zoneDest && zoneDest.ressources) {
-                    Object.keys(tr.butin).forEach(function(k) {
-                        zoneDest.ressources[k] = (zoneDest.ressources[k] || 0) + (tr.butin[k] || 0);
-                    });
-                }
-                if (tr.modeConvoi === "stationner") {
-                    (tr.unites || new Array()).forEach(function(u) {
-                        const destU = (zoneDest.unitesSol || new Array()).find(function(x) { return x.id === u.id; }) || (zoneDest.vehicules || new Array()).find(function(x) { return x.id === u.id; });
-                        if (destU) destU.quantite += u.qty;
-                    });
-                    ajouterRapportCourrier("🏕️ Redéploiement terminé", "Votre convoi a déchargé ses ressources et stationné ses troupes à " + tr.destination + ".");
-                    return;
-                } else {
+            if (!tr.resoluAller && now >= tr.arriveeTimestamp) {
+                tr.resoluAller = true;
+                modifie = true;
+
+                if (tr.type === "attaque") {
+                    if (typeof resoudreImpactRaid === "function") await resoudreImpactRaid(tr);
+                    if (!tr.unites || tr.unites.length === 0) continue;
                     tr.phase = "Retour";
-                }
-            } else if (tr.type === "renfort_allie") {
-                const monMail = (currentAccountEmail || "").trim().toLowerCase();
-                if (!Array.isArray(gameState.renfortsEnvoyes)) gameState.renfortsEnvoyes = new Array();
-                const renfortId = "renf_" + now + "_" + Math.floor(Math.random() * 1000);
-                gameState.renfortsEnvoyes.push({
-                    id: renfortId,
-                    cibleEmail: tr.cible.email,
-                    ciblePseudo: tr.cible.nom,
-                    pays: tr.cible.pays,
-                    ville: tr.cible.ville,
-                    quartier: tr.cible.quartier,
-                    modeRenfort: tr.modeRenfort,
-                    origineZoneId: tr.origineZoneId || "main",
-                    unites: tr.unites
-                });
-                if (typeof cloudPosterCourrierDirect === "function" && tr.cible.email) {
-                    cloudPosterCourrierDirect(tr.cible.email, {
-                        id: "renf_in_" + renfortId,
-                        categorie: "rapport",
-                        sousType: "renfort_arrivee",
-                        renfortData: {
-                            id: renfortId,
-                            expediteurEmail: monMail,
-                            pseudo: gameState.joueur.pseudo,
-                            modeRenfort: tr.modeRenfort,
-                            pays: tr.cible.pays,
-                            ville: tr.cible.ville,
-                            quartier: tr.cible.quartier,
-                            origineZoneId: tr.origineZoneId || "main",
-                            unites: tr.unites
-                        },
-                        expediteur: gameState.joueur.pseudo,
-                        sujet: "🛡️ Renforts arrivés : " + gameState.joueur.pseudo,
-                        contenu: gameState.joueur.pseudo + " a stationné des renforts sur votre quartier " + tr.cible.ville + " #" + tr.cible.quartier + " : " + (tr.unites || new Array()).map(function(u) { return u.qty + "x " + u.nom; }).join(", "),
-                        date: new Date().toLocaleString("fr-FR"),
-                        lu: false
+                } else if (tr.type === "espionnage") {
+                    if (typeof resoudreImpactEspionnage === "function") await resoudreImpactEspionnage(tr);
+                    if ((tr.espionsQty || 0) <= 0) continue;
+                    tr.phase = "Retour";
+                } else if (tr.type === "reclamer") {
+                    if ((gameState.colonies || new Array()).length < getMaxColoniesJoueur() && estQuartierLibrePourColonisation(tr.cible.pays, tr.cible.ville, tr.cible.quartier)) {
+                        const numCol = (gameState.colonies || new Array()).length + 1;
+                        gameState.colonies.push(createDefaultColonyState(tr.cible.pays, tr.cible.ville, tr.cible.quartier, "Colonie #" + numCol + " (" + tr.cible.ville + " #" + tr.cible.quartier + ")"));
+                        ajouterRapportCourrier("🚩 Nouveau quartier fondé !", "Votre Convoi exceptionnel a fondé une colonie à " + tr.cible.pays + " - " + tr.cible.ville + " (Quartier #" + tr.cible.quartier + ").");
+                        continue;
+                    } else {
+                        tr.phase = "Retour (Zone occupée)";
+                        tr.retourTimestamp = now + (tr.dureeAllerMs || (tr.arriveeTimestamp - tr.debutTimestamp));
+                        ajouterRapportCourrier("⚠️ Colonisation annulée", "La zone était déjà occupée à l'arrivée. Le convoi fait demi-tour.");
+                    }
+                } else if (tr.type === "demenager") {
+                    gameState.joueur.pays = tr.cible.pays;
+                    gameState.joueur.ville = tr.cible.ville;
+                    gameState.joueur.quartier = tr.cible.quartier;
+                    gameState.demenagement.dernierDemenagementTimestamp = now;
+                    gameState.demenagement.finPenaliteTimestamp = now + (10 * 3600 * 1000);
+                    ajouterRapportCourrier("Déménagement terminé", "Installé à " + tr.cible.pays + " - " + tr.cible.ville + " #" + tr.cible.quartier + ".");
+                    continue;
+                } else if (tr.type === "convoi_interne") {
+                    const zoneDest = (tr.destZoneId && tr.destZoneId !== "main")
+                        ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.destZoneId; }) || gameState)
+                        : gameState;
+                    if (tr.butin && zoneDest && zoneDest.ressources) {
+                        Object.keys(tr.butin).forEach(function(k) {
+                            zoneDest.ressources[k] = (zoneDest.ressources[k] || 0) + (tr.butin[k] || 0);
+                        });
+                    }
+                    if (tr.modeConvoi === "stationner") {
+                        (tr.unites || new Array()).forEach(function(u) {
+                            const destU = (zoneDest.unitesSol || new Array()).find(function(x) { return x.id === u.id; }) || (zoneDest.vehicules || new Array()).find(function(x) { return x.id === u.id; });
+                            if (destU) destU.quantite += u.qty;
+                        });
+                        ajouterRapportCourrier("🏕️ Redéploiement terminé", "Votre convoi a déchargé ses ressources et stationné ses troupes à " + tr.destination + ".");
+                        continue;
+                    } else {
+                        tr.phase = "Retour";
+                    }
+                } else if (tr.type === "renfort_allie") {
+                    const monMail = (currentAccountEmail || "").trim().toLowerCase();
+                    if (!Array.isArray(gameState.renfortsEnvoyes)) gameState.renfortsEnvoyes = new Array();
+                    const renfortId = "renf_" + now + "_" + Math.floor(Math.random() * 1000);
+                    gameState.renfortsEnvoyes.push({
+                        id: renfortId,
+                        cibleEmail: tr.cible.email,
+                        ciblePseudo: tr.cible.nom,
+                        pays: tr.cible.pays,
+                        ville: tr.cible.ville,
+                        quartier: tr.cible.quartier,
+                        modeRenfort: tr.modeRenfort,
+                        origineZoneId: tr.origineZoneId || "main",
+                        unites: tr.unites
                     });
+                    if (typeof cloudPosterCourrierDirect === "function" && tr.cible.email) {
+                        cloudPosterCourrierDirect(tr.cible.email, {
+                            id: "renf_in_" + renfortId,
+                            categorie: "rapport",
+                            sousType: "renfort_arrivee",
+                            renfortData: {
+                                id: renfortId,
+                                expediteurEmail: monMail,
+                                pseudo: gameState.joueur.pseudo,
+                                modeRenfort: tr.modeRenfort,
+                                pays: tr.cible.pays,
+                                ville: tr.cible.ville,
+                                quartier: tr.cible.quartier,
+                                origineZoneId: tr.origineZoneId || "main",
+                                unites: tr.unites
+                            },
+                            expediteur: gameState.joueur.pseudo,
+                            sujet: "🛡️ Renforts arrivés : " + gameState.joueur.pseudo,
+                            contenu: gameState.joueur.pseudo + " a stationné des renforts sur votre quartier " + tr.cible.ville + " #" + tr.cible.quartier + " : " + (tr.unites || new Array()).map(function(u) { return u.qty + "x " + u.nom; }).join(", "),
+                            date: new Date().toLocaleString("fr-FR"),
+                            lu: false
+                        });
+                    }
+                    ajouterRapportCourrier("🛡️ Renforts déployés chez " + tr.cible.nom, "Vos troupes sont arrivées en garnison chez " + tr.cible.nom + " (" + tr.cible.ville + " #" + tr.cible.quartier + ").");
+                    continue;
                 }
-                ajouterRapportCourrier("🛡️ Renforts déployés chez " + tr.cible.nom, "Vos troupes sont arrivées en garnison chez " + tr.cible.nom + " (" + tr.cible.ville + " #" + tr.cible.quartier + ").");
-                return;
             }
+
+            if (tr.resoluAller && now >= tr.retourTimestamp) {
+                modifie = true;
+                const zoneRetour = (tr.origineZoneId && tr.origineZoneId !== "main")
+                    ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.origineZoneId; }) || gameState)
+                    : gameState;
+                if (tr.type === "attaque" || tr.type === "convoi_interne") {
+                    (tr.unites || new Array()).forEach(function(u) {
+                        const orig = zoneRetour.unitesSol.find(function(x) { return x.id === u.id; }) || zoneRetour.vehicules.find(function(x) { return x.id === u.id; });
+                        if (orig) orig.quantite += u.qty;
+                    });
+                    if (tr.type === "attaque" && tr.butin) {
+                        const capsRet = getCapacitesStockageZone(zoneRetour);
+                        zoneRetour.ressources.nourriture = Math.min(capsRet.nourriture, zoneRetour.ressources.nourriture + (tr.butin.nourriture || 0));
+                        zoneRetour.ressources.eau = Math.min(capsRet.eau, zoneRetour.ressources.eau + (tr.butin.eau || 0));
+                        zoneRetour.ressources.metaux = Math.min(capsRet.metaux, zoneRetour.ressources.metaux + (tr.butin.metaux || 0));
+                        zoneRetour.ressources.metauxRares = Math.min(capsRet.metauxRares, zoneRetour.ressources.metauxRares + (tr.butin.metauxRares || 0));
+                        zoneRetour.ressources.carburant = Math.min(capsRet.carburant, zoneRetour.ressources.carburant + (tr.butin.carburant || 0));
+                    }
+                    ajouterRapportCourrier("Retour de convoi", "Vos troupes sont rentrées à " + tr.origine + ".");
+                } else if (tr.type === "espionnage") {
+                    const esp = zoneRetour.unitesSol.find(function(x) { return x.id === "espion"; });
+                    if (esp && tr.espionsQty > 0) esp.quantite += tr.espionsQty;
+                    ajouterRapportCourrier("Retour de l'Espionne", "Votre Espionne est rentrée à " + tr.origine + ".");
+                } else if (tr.type === "reclamer") {
+                    const convoi = zoneRetour.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
+                    if (convoi) convoi.quantite += 1;
+                }
+                continue;
+            }
+            restants.push(tr);
         }
 
-        if (tr.resoluAller && now >= tr.retourTimestamp) {
-            modifie = true;
-            const zoneRetour = (tr.origineZoneId && tr.origineZoneId !== "main")
-                ? ((gameState.colonies || new Array()).find(function(c) { return c.id === tr.origineZoneId; }) || gameState)
-                : gameState;
-            if (tr.type === "attaque" || tr.type === "convoi_interne") {
-                (tr.unites || new Array()).forEach(function(u) {
-                    const orig = zoneRetour.unitesSol.find(function(x) { return x.id === u.id; }) || zoneRetour.vehicules.find(function(x) { return x.id === u.id; });
-                    if (orig) orig.quantite += u.qty;
-                });
-                if (tr.type === "attaque" && tr.butin) {
-                    const capsRet = getCapacitesStockageZone(zoneRetour);
-                    zoneRetour.ressources.nourriture = Math.min(capsRet.nourriture, zoneRetour.ressources.nourriture + (tr.butin.nourriture || 0));
-                    zoneRetour.ressources.eau = Math.min(capsRet.eau, zoneRetour.ressources.eau + (tr.butin.eau || 0));
-                    zoneRetour.ressources.metaux = Math.min(capsRet.metaux, zoneRetour.ressources.metaux + (tr.butin.metaux || 0));
-                    zoneRetour.ressources.metauxRares = Math.min(capsRet.metauxRares, zoneRetour.ressources.metauxRares + (tr.butin.metauxRares || 0));
-                    zoneRetour.ressources.carburant = Math.min(capsRet.carburant, zoneRetour.ressources.carburant + (tr.butin.carburant || 0));
-                }
-                ajouterRapportCourrier("Retour de convoi", "Vos troupes sont rentrées à " + tr.origine + ".");
-            } else if (tr.type === "espionnage") {
-                const esp = zoneRetour.unitesSol.find(function(x) { return x.id === "espion"; });
-                if (esp && tr.espionsQty > 0) esp.quantite += tr.espionsQty;
-                ajouterRapportCourrier("Retour de l'Espionne", "Votre Espionne est rentrée à " + tr.origine + ".");
-            } else if (tr.type === "reclamer") {
-                const convoi = zoneRetour.vehicules.find(function(v) { return v.id === "convoi_exceptionnel"; });
-                if (convoi) convoi.quantite += 1;
-            }
-            return;
+        gameState.deplacementsEnCours = restants;
+        if (modifie) {
+            saveCurrentPlayerState();
+            renderTout();
         }
-        restants.push(tr);
-    });
-
-    gameState.deplacementsEnCours = restants;
-    if (modifie) {
-        saveCurrentPlayerState();
-        renderTout();
+        renderDeplacementsTable();
+    } finally {
+        _deplacementsEnCoursDeTraitement = false;
     }
-    renderDeplacementsTable();
 }
 function renderDeplacementsTable() {
     const tbody = document.getElementById("active-travels-body");

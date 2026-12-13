@@ -148,6 +148,58 @@ function construireProfilPublicClassement(accObj, email) {
         pointsOgame: pts
     };
 }
+function construireDonneesDefensePubliques(accObj, email) {
+    if (!accObj || !accObj.gameState || !accObj.gameState.joueur) return null;
+    const st = accObj.gameState;
+    const pubId = getPublicIdPourEmail(email);
+
+    function extraireZone(z, estPrincipale) {
+        return {
+            id: estPrincipale ? "main" : z.id,
+            pays: estPrincipale ? st.joueur.pays : z.pays,
+            ville: estPrincipale ? st.joueur.ville : z.ville,
+            quartier: Number(estPrincipale ? st.joueur.quartier : z.quartier),
+            ressources: Object.assign({}, z.ressources || {}),
+            batimentsCivils: (z.batimentsCivils || []).map(function(b) { return { id: b.id, nom: b.nom, niveau: b.niveau || 0, valeurEffet: b.valeurEffet || 0 }; }),
+            batimentsMilitaires: (z.batimentsMilitaires || []).map(function(b) { return { id: b.id, nom: b.nom, niveau: b.niveau || 0, valeurEffet: b.valeurEffet || 0 }; }),
+            unitesSol: (z.unitesSol || []).map(function(u) { return { id: u.id, nom: u.nom, quantite: u.quantite || 0, attaque: u.attaque || 0, defense: u.defense || 0, vitesse: u.vitesse || 0 }; }),
+            vehicules: (z.vehicules || []).map(function(v) { return { id: v.id, nom: v.nom, quantite: v.quantite || 0, attaque: v.attaque || 0, defense: v.defense || 0, vitesse: v.vitesse || 0 }; }),
+            defenses: (z.defenses || []).map(function(d) { return { id: d.id, nom: d.nom, quantite: d.quantite || 0, attaque: d.attaque || 0, defense: d.defense || 0 }; }),
+            garnisonAlliee: z.garnisonAlliee || [],
+            accueilAmi: z.accueilAmi || null
+        };
+    }
+
+    return {
+        publicId: pubId,
+        email: email.trim().toLowerCase(),
+        pseudo: st.joueur.pseudo,
+        bande: st.bande ? { id: st.bande.id, nom: st.bande.nom, tag: st.bande.tag } : null,
+        recherches: (st.recherches || []).map(function(r) { return { id: r.id, niveau: r.niveau || 0 }; }),
+        principal: extraireZone(st, true),
+        colonies: (st.colonies || []).map(function(c) { return extraireZone(c, false); }),
+        updatedAt: Date.now()
+    };
+}
+
+async function chargerDefenseCibleCloud(cibleEmail) {
+    if (!cloudEstConfigure() || !cibleEmail) return null;
+    const pubId = getPublicIdPourEmail(cibleEmail);
+    const cle = "defense_" + pubId;
+    try {
+        const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cle) + "&select=valeur", {
+            headers: getCloudHeaders(false)
+        });
+        if (res.ok) {
+            const rows = await res.json();
+            const firstRow = rows.at(0);
+            if (firstRow && firstRow.valeur && firstRow.valeur.principal) {
+                return firstRow.valeur;
+            }
+        }
+    } catch (e) {}
+    return null;
+}
 
 function purgerDonneesPriveesPourCloud(accObj) {
     if (!accObj) return null;
@@ -669,6 +721,8 @@ const monAcc = obj[monEmail];
 cloudPushRow("joueur_" + monEmail, purgerDonneesPriveesPourCloud(monAcc));
 const profPub = construireProfilPublicClassement(monAcc, monEmail);
 if (profPub) cloudPushRow("profil_" + profPub.publicId, profPub);
+const defPub = construireDonneesDefensePubliques(monAcc, monEmail);
+if (defPub) cloudPushRow("defense_" + defPub.publicId, defPub);
 publierPositionsJoueurSurCarte(monAcc, monEmail, false);
 }
 } catch (e) {}
