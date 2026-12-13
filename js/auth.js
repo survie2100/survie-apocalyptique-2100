@@ -1,6 +1,6 @@
-let gameState = createDefaultGameState();
-let currentAccountEmail = null;
-let autoSaveCounter = 0;
+var currentAccountEmail = null;
+var autoSaveCounter = 0;
+var gameState = (typeof createDefaultGameState === "function") ? createDefaultGameState() : {};
 
 function estAdminAutorise(email) {
     if (typeof serveurEstAdminVerifie !== "undefined" && serveurEstAdminVerifie === true) return true;
