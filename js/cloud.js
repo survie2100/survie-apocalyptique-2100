@@ -692,6 +692,10 @@ cloudSyncEnCours = false;
 }
 }
 async function cloudPushRow(cle, valeurObj) {
+    if (cle && (cle.indexOf("joueur_") === 0 || cle.indexOf("profil_") === 0 || cle.indexOf("defense_") === 0)) {
+    const pCheck = (valeur && valeur.gameState && valeur.gameState.joueur && valeur.gameState.joueur.pseudo) || (valeur && valeur.pseudo);
+    if (!pCheck || pCheck === "Survivant_01") return;
+}
 if (!cloudEstConfigure()) return;
 const str = JSON.stringify(valeurObj);
 if (cloudDernierPush[cle] === str) return;
