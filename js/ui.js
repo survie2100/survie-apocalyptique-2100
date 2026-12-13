@@ -27,6 +27,23 @@
     function opt(val, label) {
         return el("option", { value: val, text: label });
     }
+        function injecterPubAdSense(containerId, parentBoxId, slotId, widthPx, heightPx) {
+        const container = document.getElementById(containerId);
+        const parentBox = document.getElementById(parentBoxId);
+        if (!container || !slotId) return;
+        const ins = document.createElement("ins");
+        ins.className = "adsbygoogle";
+        ins.style.display = "inline-block";
+        ins.style.width = widthPx + "px";
+        ins.style.height = heightPx + "px";
+        ins.setAttribute("data-ad-client", "ca-pub-4161143778246128");
+        ins.setAttribute("data-ad-slot", slotId);
+        container.appendChild(ins);
+        if (parentBox) parentBox.classList.remove("ad-empty");
+        try {
+            (window.adsbygoogle = window.adsbygoogle || []).push({});
+        } catch (e) {}
+    }
 
     // 1. PAGE D'ACCUEIL OFFICIELLE (CONNEXION EN HAUT + CACHET BÊTA + TEASER + ROADMAP + DONATION)
     const LIEN_DONATION_PROJET = "https://www.paypal." + "me/KazualGamerBelge";
@@ -711,6 +728,10 @@ el("span", { className: "ad-label-tag", text: "Publicité" }),
 el("div", { id: "ad-slot-game-728x90" })
 ]);
 root.appendChild(gameFooterAd);
+    injecterPubAdSense("ad-slot-landing-728x90", "ad-landing-footer", "4828847279", 728, 90);
+    injecterPubAdSense("ad-slot-game-728x90", "ad-game-footer", "4828847279", 728, 90);
+    injecterPubAdSense("ad-slot-left-160x600", "ad-rail-left", "3424229241", 160, 600);
+    injecterPubAdSense("ad-slot-right-160x600", "ad-rail-right", "3424229241", 160, 600);
 try {
 const savedCreds = JSON.parse(localStorage.getItem("survie2100_remember_creds") || "null");
 if (savedCreds && savedCreds.email) {
