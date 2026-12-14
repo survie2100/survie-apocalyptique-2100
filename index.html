@@ -11,7 +11,7 @@
 							<script>
 								(function() {
 								var s = document.createElement("script");
-								s.src = "https://unpkg.com" + "/" + "@supabase/supabase-js@2.49.1/dist/umd/supabase.js";
+								s.src = "https://unpkg.com";
 								s.async = true;
 								document.head.appendChild(s);
 								})();
@@ -19,7 +19,7 @@
 						</head>
 	<body>
 		<div id="app-root">
-			<main style="max-width:960px;margin:40px auto;padding:24px;color:#e7e5e4;font-family:sans-serif;line-height:1.6;">
+			<main id="seo-fallback" style="max-width:960px;margin:40px auto;padding:24px;color:#e7e5e4;font-family:sans-serif;line-height:1.6;">
 				<h1>Survie Apocalyptique : Europe 2100 — Jeu de Stratégie Multijoueur Gratuit</h1>
 				<p>An 2100. Après l'effondrement mondial, prenez le commandement d'un quartier de survivants dans l'un des 44 pays d'Europe. Survie Apocalyptique : Europe 2100 est un jeu de gestion et de stratégie multijoueur en temps réel accessible gratuitement sur navigateur PC, sans aucun téléchargement.</p>
 				<h2>Caractéristiques principales du jeu</h2>
@@ -51,6 +51,10 @@
 		<script src="js/ranking.js?v=33"></script>
 		<script src="js/combat.js?v=33"></script>
 		<script src="js/ui.js?v=33"></script>
+		<script>
+			var seoEl = document.getElementById("seo-fallback");
+			if (seoEl) seoEl.remove();
+		</script>
 		<script src="js/game.js?v=33"></script>
 		<script src="js/cloud.js?v=33"></script>
 	</body>
