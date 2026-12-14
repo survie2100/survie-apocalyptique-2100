@@ -183,7 +183,7 @@ function construireDonneesDefensePubliques(accObj, email) {
     };
 }
 
-async function chargerDefenseCibleCloud(cibleEmail) {
+async function chargerDefenseCibleCloud(cibleEmail, cibleMeta) {
     if (!cloudEstConfigure() || !cibleEmail) return null;
     const pubId = getPublicIdPourEmail(cibleEmail);
     const cle = "defense_" + pubId;
@@ -199,7 +199,64 @@ async function chargerDefenseCibleCloud(cibleEmail) {
             }
         }
     } catch (e) {}
-    return null;
+
+    // Joueur inactif n'ayant pas encore synchronisé defense_<pubId> : campement abandonné pillable (1 fois / 24h max)
+    const qNum = Number((cibleMeta && cibleMeta.quartier) || 1);
+    const lootKey = "survie2100_ghost_loot_" + pubId + "_" + qNum;
+    const lastLootMs = Number(localStorage.getItem(lootKey) || 0);
+    const dejaPille24h = (Date.now() - lastLootMs) < (24 * 3600 * 1000);
+
+    let ptsJoueur = 100;
+    try {
+        const resProf = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent("profil_" + pubId) + "&select=valeur", {
+            headers: getCloudHeaders(false)
+        });
+        if (resProf.ok) {
+            const rProf = await resProf.json();
+            const fProf = rProf.at(0);
+            if (fProf && fProf.valeur && fProf.valeur.pointsOgame) {
+                ptsJoueur = Math.max(50, Number(fProf.valeur.pointsOgame.total) || 100);
+            }
+        }
+    } catch (e) {}
+
+    const facteur = Math.min(8, Math.max(1, Math.round(ptsJoueur / 150)));
+    const resFantome = dejaPille24h
+        ? { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 }
+        : {
+            nourriture: 600 * facteur,
+            eau: 600 * facteur,
+            metaux: 1100 * facteur,
+            metauxRares: 180 * facteur,
+            carburant: 250 * facteur
+        };
+
+    const zoneFantome = {
+        id: "main",
+        pays: (cibleMeta && cibleMeta.pays) || "Europe",
+        ville: (cibleMeta && cibleMeta.ville) || "Ville",
+        quartier: qNum,
+        ressources: resFantome,
+        batimentsCivils: [],
+        batimentsMilitaires: [{ id: "muraille", nom: "Muraille", niveau: Math.min(3, Math.floor(facteur / 2)) }],
+        unitesSol: dejaPille24h ? [] : [{ id: "combattant", nom: "Combattant", quantite: 3 * facteur, attaque: 18, defence: 15, vitesse: 60, cadence: 1 }],
+        vehicules: [],
+        defenses: dejaPille24h ? [] : [{ id: "tour_garde", nom: "Tour de garde", quantite: Math.max(1, facteur), attaque: 25, defence: 30, vitesse: 70, cadence: 1 }],
+        garnisonAlliee: [],
+        accueilAmi: null
+    };
+
+    return {
+        publicId: pubId,
+        email: cibleEmail.trim().toLowerCase(),
+        pseudo: (cibleMeta && cibleMeta.pseudo) || "Survivant inactif",
+        bande: null,
+        recherches: [],
+        principal: zoneFantome,
+        colonies: [],
+        estCampFantomeInactif: true,
+        ghostLootKey: lootKey
+    };
 }
 
 function purgerDonneesPriveesPourCloud(accObj) {
@@ -229,6 +286,7 @@ async function publierPositionsJoueurSurCarte(accObj, email, forcer) {
     const st = accObj.gameState;
     const mailNorm = email.trim().toLowerCase();
     const pubId = getPublicIdPourEmail(mailNorm);
+    const nowSeen = Date.now();
 
     const zones = [{
         pays: st.joueur.pays,
@@ -247,7 +305,8 @@ async function publierPositionsJoueurSurCarte(accObj, email, forcer) {
         });
     });
 
-    const sig = JSON.stringify({ z: zones, b: st.bande, p: st.joueur.pseudo });
+    const tranche15Min = Math.floor(nowSeen / (15 * 60 * 1000));
+    const sig = JSON.stringify({ z: zones, b: st.bande, p: st.joueur.pseudo, t: tranche15Min });
     if (!forcer && sig === lastCarteSignaturePubliee) return;
     lastCarteSignaturePubliee = sig;
 
@@ -257,41 +316,43 @@ async function publierPositionsJoueurSurCarte(accObj, email, forcer) {
         if (!parVille[cleVille]) parVille[cleVille] = new Array();
         parVille[cleVille].push({
             quartier: z.quartier,
-publicId: pubId,
-email: mailNorm,
-pseudo: st.joueur.pseudo,
-nomCamp: z.nomCamp,
-estColonie: z.estColonie,
-bande: st.bande ? { id: st.bande.id, nom: st.bande.nom, tag: st.bande.tag } : null
-});
-});
-const clesVilles = Object.keys(parVille);
-for (let i = 0; i < clesVilles.length; i++) {
-const cleV = clesVilles[i];
-try {
-const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
-headers: getCloudHeaders(false)
-});
-let mapVille = new Object();
-if (res.ok) {
-const rows = await res.json();
-const firstRow = rows.at(0);
-if (firstRow && firstRow.valeur && typeof firstRow.valeur === "object") {
-mapVille = firstRow.valeur;
-}
-}
-Object.keys(mapVille).forEach(function(qKey) {
-if (mapVille[qKey] && mapVille[qKey].publicId === pubId) {
-delete mapVille[qKey];
-}
-});
-parVille[cleV].forEach(function(entry) {
-mapVille[String(entry.quartier)] = entry;
-});
-cloudCarteVilleCache[cleV] = mapVille;
-await cloudPushRow(cleV, mapVille);
-} catch (e) {}
-}
+            publicId: pubId,
+            email: mailNorm,
+            pseudo: st.joueur.pseudo,
+            nomCamp: z.nomCamp,
+            estColonie: z.estColonie,
+            lastSeen: nowSeen,
+            bande: st.bande ? { id: st.bande.id, nom: st.bande.nom, tag: st.bande.tag } : null
+        });
+    });
+
+    const clesVilles = Object.keys(parVille);
+    for (let i = 0; i < clesVilles.length; i++) {
+        const cleV = clesVilles[i];
+        try {
+            const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleV) + "&select=valeur", {
+                headers: getCloudHeaders(false)
+            });
+            let mapVille = new Object();
+            if (res.ok) {
+                const rows = await res.json();
+                const firstRow = rows.at(0);
+                if (firstRow && firstRow.valeur && typeof firstRow.valeur === "object") {
+                    mapVille = firstRow.valeur;
+                }
+            }
+            Object.keys(mapVille).forEach(function(qKey) {
+                if (mapVille[qKey] && mapVille[qKey].publicId === pubId) {
+                    delete mapVille[qKey];
+                }
+            });
+            parVille[cleV].forEach(function(entry) {
+                mapVille[String(entry.quartier)] = entry;
+            });
+            cloudCarteVilleCache[cleV] = mapVille;
+            await cloudPushRow(cleV, mapVille);
+        } catch (e) {}
+    }
 }
 async function chargerOccupantsVilleCloud(pays, ville) {
 if (!cloudEstConfigure() || !pays || !ville) return new Object();

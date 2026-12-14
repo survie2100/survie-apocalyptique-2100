@@ -158,6 +158,15 @@ function onPaysChange() {
     updateMap();
 }
 
+function getBadgeActiviteJoueur(lastSeenMs) {
+    if (!lastSeenMs) return { txt: "👻 Fantôme (> 3j)", color: "#a8a29e" };
+    const diffH = (Date.now() - lastSeenMs) / 3600000;
+    if (diffH < 1) return { txt: "🟢 Actif", color: "#4ade80" };
+    if (diffH < 24) return { txt: "🟡 Absent (> 1h)", color: "#facc15" };
+    if (diffH < 72) return { txt: "🟠 Endormi (> 1j)", color: "#fb923c" };
+    return { txt: "👻 Fantôme (> 3j)", color: "#a8a29e" };
+}
+
 function updateMap() {
     const tbody = document.getElementById("quartiers-list");
     const selPays = document.getElementById("select-pays");
@@ -169,7 +178,7 @@ function updateMap() {
     const cleVille = "carte_" + pays + "_" + ville;
     const nowMs = Date.now();
     window._lastVilleFetch = window._lastVilleFetch || new Object();
-        if (!window._lastVilleFetch[cleVille] || (nowMs - window._lastVilleFetch[cleVille]) > 8000) {
+    if (!window._lastVilleFetch[cleVille] || (nowMs - window._lastVilleFetch[cleVille]) > 8000) {
         window._lastVilleFetch[cleVille] = nowMs;
         if (typeof chargerOccupantsVilleCloud === "function") {
             chargerOccupantsVilleCloud(pays, ville);
@@ -189,6 +198,7 @@ function updateMap() {
             pseudo: ent.pseudo,
             estColonie: Boolean(ent.estColonie),
             nomCamp: ent.nomCamp || "Campement",
+            lastSeen: Number(ent.lastSeen || 0),
             bande: ent.bande || null
         };
     });
@@ -199,6 +209,7 @@ function updateMap() {
             pseudo: gameState.joueur.pseudo,
             estColonie: false,
             nomCamp: gameState.joueur.nomCamp || "Campement",
+            lastSeen: nowMs,
             bande: gameState.bande || null
         };
     }
@@ -209,6 +220,7 @@ function updateMap() {
                 pseudo: gameState.joueur.pseudo,
                 estColonie: true,
                 nomCamp: col.nom || "Colonie",
+                lastSeen: nowMs,
                 bande: gameState.bande || null
             };
         }
@@ -230,10 +242,19 @@ function updateMap() {
 
         if (occJ) {
             const estMoi = (occJ.email === monMail);
+            const badge = estMoi ? { txt: "🟢 Actif", color: "#4ade80" } : getBadgeActiviteJoueur(occJ.lastSeen);
             tdEtat.textContent = estMoi ? "Votre zone" : "Occupé";
             tdEtat.style.color = estMoi ? "#4ade80" : "#fbbf24";
             tdCamp.textContent = occJ.nomCamp;
-            tdJoueur.textContent = occJ.pseudo;
+
+            const spanPseudo = document.createElement("strong");
+            spanPseudo.textContent = occJ.pseudo + " ";
+            const spanStatut = document.createElement("small");
+            spanStatut.textContent = badge.txt;
+            spanStatut.style.cssText = "display:inline-block;margin-left:4px;font-weight:bold;color:" + badge.color + ";";
+            tdJoueur.appendChild(spanPseudo);
+            tdJoueur.appendChild(spanStatut);
+
             tdBande.textContent = occJ.bande ? ("[" + occJ.bande.tag + "] " + occJ.bande.nom) : "—";
 
             if (!estMoi) {
@@ -258,7 +279,7 @@ function updateMap() {
                 btnMsg.onclick = function() { ouvrirMessageDirectJoueur(occJ.email, occJ.pseudo); };
                 tdAct.appendChild(btnAtk);
                 tdAct.appendChild(btnMsg);
-                                const estDejaAmi = Array.isArray(gameState.amis) && gameState.amis.indexOf(occJ.email) !== -1;
+                const estDejaAmi = Array.isArray(gameState.amis) && gameState.amis.indexOf(occJ.email) !== -1;
                 const demandeEnvoyee = Array.isArray(gameState.demandesAmisEnvoyees) && gameState.demandesAmisEnvoyees.indexOf(occJ.email) !== -1;
                 const btnAmi = document.createElement("button");
                 if (estDejaAmi) {
@@ -274,7 +295,7 @@ function updateMap() {
                     btnAmi.onclick = function() { envoyerDemandeAmiJoueur(occJ.email, occJ.pseudo); };
                 }
                 tdAct.appendChild(btnAmi);
-                                const estMembreBande = Boolean(gameState.bande && occJ.bande && gameState.bande.id === occJ.bande.id);
+                const estMembreBande = Boolean(gameState.bande && occJ.bande && gameState.bande.id === occJ.bande.id);
                 if (estMembreBande || estDejaAmi) {
                     const btnRenf = document.createElement("button");
                     btnRenf.textContent = estMembreBande ? "🛡️ Renforts Bande" : "🤝 Renforts Ami";
@@ -292,8 +313,8 @@ function updateMap() {
                     tdAct.appendChild(btnRenf);
                 }
             }
-                } else if (occBot) {
-                        if (occBot.respawnTimestamp && Date.now() >= occBot.respawnTimestamp) {
+        } else if (occBot) {
+            if (occBot.respawnTimestamp && Date.now() >= occBot.respawnTimestamp) {
                 const frais = construireCampPillardAvecGrade(pays, ville, q, 0);
                 frais._cycleDebutMs = Date.now();
                 pillardsParVille[pays + "_" + ville][q] = frais;
@@ -335,38 +356,35 @@ function updateMap() {
                         estBot: true,
                         nom: occBot.camp + " (" + occBot.chef + ")",
                         pseudo: occBot.chef,
-                        camp: occBot.camp,
-                        pays: pays,
-                        ville: ville,
-                        quartier: q,
-                        botData: occBot
-                    });
-                }
-            };
-            tdAct.appendChild(btnRaid);
-        } else {
-            tdEtat.textContent = "Libre";
-            tdEtat.style.color = "#a8a29e";
-            tdCamp.textContent = "—";
-            tdJoueur.textContent = "—";
-            tdBande.textContent = "—";
-
-            const btnCol = document.createElement("button");
-            btnCol.textContent = "🚩 Coloniser";
-            btnCol.onclick = function() { reclamerQuartier(pays, ville, q); };
-
-            const btnDem = document.createElement("button");
-            btnDem.textContent = "🚚 Déménager";
-            btnDem.onclick = function() { demenagerVers(pays, ville, q); };
-            tdAct.appendChild(btnCol);
-            tdAct.appendChild(btnDem);
-        }
-        tr.appendChild(tdQ); tr.appendChild(tdEtat); tr.appendChild(tdCamp);
-        tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAct);
-        tbody.appendChild(tr);
-    }
+camp: occBot.camp,
+pays: pays,
+ville: ville,
+quartier: q,
+botData: occBot
+});
 }
-
+};
+tdAct.appendChild(btnRaid);
+} else {
+tdEtat.textContent = "Libre";
+tdEtat.style.color = "#a8a29e";
+tdCamp.textContent = "—";
+tdJoueur.textContent = "—";
+tdBande.textContent = "—";
+const btnCol = document.createElement("button");
+btnCol.textContent = "🚩 Coloniser";
+btnCol.onclick = function() { reclamerQuartier(pays, ville, q); };
+const btnDem = document.createElement("button");
+btnDem.textContent = "🚚 Déménager";
+btnDem.onclick = function() { demenagerVers(pays, ville, q); };
+tdAct.appendChild(btnCol);
+tdAct.appendChild(btnDem);
+}
+tr.appendChild(tdQ); tr.appendChild(tdEtat); tr.appendChild(tdCamp);
+tr.appendChild(tdJoueur); tr.appendChild(tdBande); tr.appendChild(tdAct);
+tbody.appendChild(tr);
+}
+}
 function renderTout() {
     if (!gameState) return;
     const ctx = getActiveQuartierContext();
@@ -1989,6 +2007,43 @@ const nivImprimerie = getRechLevel("rech_imprimerie");
 const facteur = Math.max(0.1, Math.pow(0.9, nivImprimerie));
 return { metaux: Math.max(10, Math.floor(rech.coutMetaux * facteur)), metauxRares: Math.floor(rech.coutMetauxRares * facteur) };
 }
+function getApercuEffetRechercheAuNiveau(r, niv) {
+    const val = r.valeur || 0;
+    if (r.typeEffet === "bonus_cap_civile" || r.id === "rech_cap_civile") {
+        const st = getStatsGlobales();
+        const base = st.civilsMax / Math.max(0.01, 1 + ((r.niveau || 0) * val) / 100);
+        return "+" + (niv * val) + "% (" + Math.floor(base * (1 + (niv * val) / 100)) + " civils)";
+    }
+    if (r.typeEffet === "bonus_cap_militaire" || r.id === "rech_cap_militaire") {
+        const st = getStatsGlobales();
+        const base = st.capMilitaireMax / Math.max(0.01, 1 + ((r.niveau || 0) * val) / 100);
+        return "+" + (niv * val) + "% (" + Math.floor(base * (1 + (niv * val) / 100)) + " cap. mil.)";
+    }
+    if (r.id === "rech_baliser") {
+        const st = getStatsGlobales();
+        const base = st.terrainMax / Math.max(0.01, 1 + ((r.niveau || 0) * 10) / 100);
+        return "+" + (niv * 10) + "% (" + Math.floor(base * (1 + (niv * 10) / 100)) + " cases)";
+    }
+    if (r.id === "rech_courant") {
+        const st = getStatsGlobales();
+        const base = st.energieMax / Math.max(0.01, 1 + ((r.niveau || 0) * 10) / 100);
+        return "+" + (niv * 10) + "% (" + Math.floor(base * (1 + (niv * 10) / 100)) + " énergie)";
+    }
+    if (r.id === "rech_colonisation") {
+        return (2 + niv) + " colonie(s) max";
+    }
+    if (r.id === "rech_planification") {
+        return (1 + Math.floor(niv / 2)) + " chantier(s) en file";
+    }
+    if (r.id === "rech_imprimerie" || r.id === "rech_logistique") {
+        return "Coûts réduits à " + Math.round(Math.pow(0.9, niv) * 100) + "%";
+    }
+    if (val > 0) {
+        return "+" + (niv * val) + "%";
+    }
+    return "Palier " + niv;
+}
+
 function renderRecherches() {
     const container = document.getElementById("list-recherches");
     if (!container) return;
@@ -2003,48 +2058,51 @@ function renderRecherches() {
         });
         if (ajoutesR && typeof saveCurrentPlayerState === "function") saveCurrentPlayerState();
     }
-const biblioLvl = getBatCivilLevel("bibliotheque");
-const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
-container.innerHTML = "";
-gameState.recherches.forEach(function(rech, index) {
-const cout = getCoutRecherche(rech);
-const pre = verifierPrerequis(rech.id);
-const bloqueParBiblio = (rech.niveau >= biblioLvl);
-const dureeSec = getDureeRechercheSec(Object.assign({}, rech, cout));
-const card = document.createElement("div"); card.className = "card";
-const topDiv = document.createElement("div");
-const img = document.createElement("img");
-img.src = rech.image || ("assets/images/" + rech.id + ".png");
-img.alt = rech.nom; img.className = "card-img"; img.draggable = false;
-img.onerror = function() { this.onerror = null; this.style.display = "none"; };
-if (biblioLvl <= 0 || !pre.ok || (bloqueParBiblio && rech.niveau === 0)) img.classList.add("img-locked");
-const title = document.createElement("h3"); title.textContent = rech.nom + " (Niv. " + rech.niveau + ")";
-const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = rech.effetTexte;
-topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(effect);
+    const biblioLvl = getBatCivilLevel("bibliotheque");
+    const rechEnCours = gameState.filesProduction ? gameState.filesProduction.recherche : null;
+    container.innerHTML = "";
+    gameState.recherches.forEach(function(rech, index) {
+        const cout = getCoutRecherche(rech);
+        const pre = verifierPrerequis(rech.id);
+        const bloqueParBiblio = (rech.niveau >= biblioLvl);
+        const dureeSec = getDureeRechercheSec(Object.assign({}, rech, cout));
+        const card = document.createElement("div"); card.className = "card";
+        const topDiv = document.createElement("div");
+        const img = document.createElement("img");
+        img.src = rech.image || ("assets/images/" + rech.id + ".png");
+        img.alt = rech.nom; img.className = "card-img"; img.draggable = false;
+        img.onerror = function() { this.onerror = null; this.style.display = "none"; };
+        if (biblioLvl <= 0 || !pre.ok || (bloqueParBiblio && rech.niveau === 0)) img.classList.add("img-locked");
+        const title = document.createElement("h3"); title.textContent = rech.nom + " (Niv. " + rech.niveau + ")";
+        const effect = document.createElement("p"); effect.className = "card-effect"; effect.textContent = rech.effetTexte;
+        const apercu = document.createElement("p");
+        apercu.style.cssText = "font-size:0.84rem;color:#fbbf24;margin:4px 0 6px 0;font-weight:bold;";
+        apercu.textContent = "Actuel : " + getApercuEffetRechercheAuNiveau(rech, rech.niveau || 0) + " → Niv. " + ((rech.niveau || 0) + 1) + " : " + getApercuEffetRechercheAuNiveau(rech, (rech.niveau || 0) + 1);
+        topDiv.appendChild(img); topDiv.appendChild(title); topDiv.appendChild(effect); topDiv.appendChild(apercu);
         img.style.cursor = "pointer";
         img.title = "Cliquez pour voir la fiche détaillée et les 10 prochains niveaux";
         img.onclick = function() { ouvrirFicheDetailRecherche(index); };
         title.style.cursor = "pointer";
         title.onclick = function() { ouvrirFicheDetailRecherche(index); };
-if (rechEnCours && rechEnCours.id === rech.id) {
-const timerRech = document.createElement("div");
-timerRech.id = "rech-card-live-timer";
-timerRech.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
-topDiv.appendChild(timerRech);
-}
-const bottomDiv = document.createElement("div");
-const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
-costsDiv.textContent = "Coût : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Durée : " + formatDureeSecondes(dureeSec);
-const btn = document.createElement("button");
-if (biblioLvl <= 0) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. 1"; }
-else if (rechEnCours) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Laboratoire occupé"; }
-else if (!pre.ok) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", "); }
-else if (bloqueParBiblio) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. " + (rech.niveau + 1); }
-else { btn.textContent = "Rechercher (Niv. " + (rech.niveau + 1) + ")"; btn.onclick = function() { lancerRecherche(index); }; }
-bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btn);
-card.appendChild(topDiv); card.appendChild(bottomDiv);
-container.appendChild(card);
-});
+        if (rechEnCours && rechEnCours.id === rech.id) {
+            const timerRech = document.createElement("div");
+            timerRech.id = "rech-card-live-timer";
+            timerRech.style.cssText = "margin-top:6px;padding:5px 8px;background:#451a03;border:1px solid #f59e0b;border-radius:5px;color:#fde047;font-size:0.84rem;font-weight:bold;";
+            topDiv.appendChild(timerRech);
+        }
+        const bottomDiv = document.createElement("div");
+        const costsDiv = document.createElement("div"); costsDiv.className = "card-costs";
+        costsDiv.textContent = "Coût : Métaux " + cout.metaux + (cout.metauxRares > 0 ? " | Rares " + cout.metauxRares : "") + " | Durée : " + formatDureeSecondes(dureeSec);
+        const btn = document.createElement("button");
+        if (biblioLvl <= 0) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. 1"; }
+        else if (rechEnCours) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Laboratoire occupé"; }
+        else if (!pre.ok) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert : " + pre.manquants.join(", "); }
+        else if (bloqueParBiblio) { btn.className = "btn-locked"; btn.disabled = true; btn.textContent = "Requiert Bibliothèque Niv. " + (rech.niveau + 1); }
+        else { btn.textContent = "Rechercher (Niv. " + (rech.niveau + 1) + ")"; btn.onclick = function() { lancerRecherche(index); }; }
+        bottomDiv.appendChild(costsDiv); bottomDiv.appendChild(btn);
+        card.appendChild(topDiv); card.appendChild(bottomDiv);
+        container.appendChild(card);
+    });
 }
 function lancerRecherche(index) {
 const ctx = getActiveQuartierContext();
@@ -4420,7 +4478,7 @@ function ouvrirFicheDetailRecherche(index) {
 
         lignesTableau += "<tr style='" + bgRow + "'>" +
             "<td style='padding:7px 8px;color:#fbbf24;'>Niv. " + nivCible + (estActuel ? " (Prochain)" : "") + "</td>" +
-            "<td style='padding:7px 8px;color:#4ade80;'>Palier " + nivCible + " actif</td>" +
+            "<td style='padding:7px 8px;color:#4ade80;'>" + getApercuEffetRechercheAuNiveau(rech, nivCible) + "</td>" +
             "<td style='padding:7px 8px;'>" + mEff.toLocaleString("fr-FR") + "</td>" +
             "<td style='padding:7px 8px;'>" + (rEff > 0 ? rEff.toLocaleString("fr-FR") : "—") + "</td>" +
             "<td style='padding:7px 8px;color:#a8a29e;'>" + formatDureeSecondes(dureeStep) + "</td>" +

@@ -461,7 +461,7 @@ const vitDefMap = { canon_aa: 160, mitrailleuse_toit: 95, tour_garde: 70, bunker
     });
 } else {
 const defCloud = (typeof chargerDefenseCibleCloud === "function")
-? await chargerDefenseCibleCloud(cible.email)
+? await chargerDefenseCibleCloud(cible.email, cible)
 : null;
 if (!defCloud) {
 ajouterRapportCourrier(
@@ -663,6 +663,9 @@ resCible.metauxRares = Math.max(0, (resCible.metauxRares || 0) - butin.metauxRar
 butin.carburant = Math.min(Math.floor(resCible.carburant * ratioPillage), capReste);
 resCible.carburant -= butin.carburant;
 if (cible.estBot && typeof sauvegarderPillardsCache === "function") sauvegarderPillardsCache();
+if (joueurCibleState && joueurCibleState.estCampFantomeInactif && joueurCibleState.ghostLootKey) {
+    try { localStorage.setItem(joueurCibleState.ghostLootKey, String(Date.now())); } catch (e) {}
+}
 trajet.butin = butin;
 resultatFinalTexte = "🏆 VICTOIRE au Tour " + tour + " ! Survivants en route retour : " + atkRestants + "\n" +
 "Butin embarqué (déchargé à l'arrivée au camp) :\n" +
@@ -758,7 +761,7 @@ if (cible.estBot) {
     });
 } else {
 const defCloud = (typeof chargerDefenseCibleCloud === "function")
-? await chargerDefenseCibleCloud(cible.email)
+? await chargerDefenseCibleCloud(cible.email, cible)
 : null;
 if (!defCloud) {
 ajouterRapportCourrier(
@@ -830,7 +833,7 @@ return;
 let defCloud = null;
 if (!currentTarget.estBot) {
 defCloud = (typeof chargerDefenseCibleCloud === "function")
-? await chargerDefenseCibleCloud(currentTarget.email)
+? await chargerDefenseCibleCloud(currentTarget.email, currentTarget)
 : null;
 if (!defCloud) {
 alert("Combat entre joueurs temporairement indisponible : la cible n'a pas encore synchronisé ses défenses.");
