@@ -460,45 +460,71 @@ const vitDefMap = { canon_aa: 160, mitrailleuse_toit: 95, tour_garde: 70, bunker
         if (ref && q > 0 && ref.attaque > 0) defForce.push({ id: ref.id, nom: ref.nom, type: "def", qty: q, qtyInitiale: q, atk: ref.attaque, def: ref.defence, vit: vitReel, cadence: ref.cadence });
     });
 } else {
-const defCloud = (typeof chargerDefenseCibleCloud === "function")
-? await chargerDefenseCibleCloud(cible.email, cible)
-: null;
-if (!defCloud) {
-ajouterRapportCourrier(
-"Raid annulé sur " + cible.nom,
-"Vos troupes sont arrivées sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + "), mais les données défensives de ce joueur n'ont pas pu être synchronisées. Vos unités font demi-tour sans perte."
-);
-return;
-}
-joueurCibleState = defCloud;
-const zoneDef = (Number(cible.quartier) === Number(defCloud.principal.quartier) && cible.ville === defCloud.principal.ville)
-? defCloud.principal
-: ((defCloud.colonies || []).find(function(c) { return c.pays === cible.pays && c.ville === cible.ville && Number(c.quartier) === Number(cible.quartier); }) || defCloud.principal);
-resCible = zoneDef.ressources || { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 };
-const bMur = (zoneDef.batimentsMilitaires || []).find(function(b) { return b.id === "muraille"; });
-murailleNiv = bMur ? bMur.niveau : 0;
-(zoneDef.unitesSol || []).forEach(function(u) {
-if (u.quantite > 0 && u.id !== "espion") defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, qtyInitiale: u.quantite, atk: u.attaque, def: u.defence || u.defense || 0, vit: u.vitesse, cadence: u.cadence || 1, refObj: u });
-});
-(zoneDef.vehicules || []).forEach(function(v) {
-if (v.quantite > 0) defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, qtyInitiale: v.quantite, atk: v.attaque, def: v.defence || v.defense || 0, vit: v.vitesse, cadence: v.cadence || 1, refObj: v });
-});
-const renfortsDef = [].concat(zoneDef.garnisonAlliee || [], zoneDef.accueilAmi ? [zoneDef.accueilAmi] : []);
-renfortsDef.forEach(function(rObj) {
-(rObj.unites || []).forEach(function(u) {
-if ((u.qty || 0) <= 0) return;
-const ref = gameState.unitesSol.find(function(x) { return x.id === u.id; }) || gameState.vehicules.find(function(x) { return x.id === u.id; });
-if (ref) {
-defForce.push({ id: ref.id, nom: ref.nom + " (Renfort)", type: ref.transportCap ? "veh" : "inf", qty: u.qty, qtyInitiale: u.qty, atk: ref.attaque, def: ref.defence, vit: ref.vitesse, cadence: ref.cadence, renfortUnitRef: u });
-}
-});
-});
-(zoneDef.defenses || []).forEach(function(d) {
-if (d.id === "radar" && d.quantite > 0) aRadar = true;
-if (d.id === "missile") return;
-const vitReel = vitDefMap[d.id] || d.vitesse || 0;
-if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, qtyInitiale: d.quantite, atk: d.attaque, def: d.defence || d.defense || 0, vit: vitReel, cadence: d.cadence || 1, refObj: d });
-});
+    const defCloud = (typeof chargerDefenseCibleCloud === "function")
+        ? await chargerDefenseCibleCloud(cible.email, cible)
+        : null;
+    if (!defCloud) {
+        ajouterRapportCourrier(
+            "Raid annulé sur " + cible.nom,
+            "Vos troupes sont arrivées sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + "), mais les données défensives de ce joueur n'ont pas pu être synchronisées. Vos unités font demi-tour sans perte."
+        );
+        return;
+    }
+    joueurCibleState = defCloud;
+    const zoneDef = (Number(cible.quartier) === Number(defCloud.principal.quartier) && cible.ville === defCloud.principal.ville)
+        ? defCloud.principal
+        : ((defCloud.colonies || []).find(function(c) { return c.pays === cible.pays && c.ville === cible.ville && Number(c.quartier) === Number(cible.quartier); }) || defCloud.principal);
+    resCible = zoneDef.ressources || { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 };
+    const bMur = (zoneDef.batimentsMilitaires || []).find(function(b) { return b.id === "muraille"; });
+    murailleNiv = bMur ? bMur.niveau : 0;
+
+    function getDefRechLvl(id) {
+        const r = (defCloud.recherches || []).find(function(x) { return x.id === id; });
+        return r ? (r.niveau || 0) : 0;
+    }
+    const defBonusAtkInf = 1 + getDefRechLvl("rech_tir") * 0.1;
+    const defBonusDefInf = 1 + getDefRechLvl("rech_muscu") * 0.1;
+    const defBonusVitInf = 1 + getDefRechLvl("rech_athletisme") * 0.2;
+    const defBonusAtkVeh = 1 + getDefRechLvl("rech_munitions") * 0.1;
+    const defBonusDefVeh = 1 + getDefRechLvl("rech_blindage") * 0.1;
+    const defBonusVitVeh = 1 + getDefRechLvl("rech_salle_mun") * 0.2;
+
+    (zoneDef.unitesSol || []).forEach(function(u) {
+        if (u.quantite > 0 && u.id !== "espion") {
+            const refLocal = (gameState.unitesSol || []).find(function(x) { return x.id === u.id; });
+            const baseDef = (u.defence > 0) ? u.defence : ((u.defense > 0) ? u.defense : (refLocal ? refLocal.defence : 10));
+            const baseCad = (u.cadence && u.cadence > 1) ? u.cadence : (refLocal ? (refLocal.cadence || 1) : 1);
+            defForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, qtyInitiale: u.quantite, atk: (u.attaque || 0) * defBonusAtkInf, def: baseDef * defBonusDefInf, vit: (u.vitesse || 0) * defBonusVitInf, cadence: baseCad, refObj: u });
+        }
+    });
+    (zoneDef.vehicules || []).forEach(function(v) {
+        if (v.quantite > 0) {
+            const refLocal = (gameState.vehicules || []).find(function(x) { return x.id === v.id; });
+            const baseDef = (v.defence > 0) ? v.defence : ((v.defense > 0) ? v.defense : (refLocal ? refLocal.defence : 20));
+            const baseCad = (v.cadence && v.cadence > 1) ? v.cadence : (refLocal ? (refLocal.cadence || 1) : 1);
+            defForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, qtyInitiale: v.quantite, atk: (v.attaque || 0) * defBonusAtkVeh, def: baseDef * defBonusDefVeh, vit: (v.vitesse || 0) * defBonusVitVeh, cadence: baseCad, refObj: v });
+        }
+    });
+    const renfortsDef = [].concat(zoneDef.garnisonAlliee || [], zoneDef.accueilAmi ? [zoneDef.accueilAmi] : []);
+    renfortsDef.forEach(function(rObj) {
+        (rObj.unites || []).forEach(function(u) {
+            if ((u.qty || 0) <= 0) return;
+            const ref = gameState.unitesSol.find(function(x) { return x.id === u.id; }) || gameState.vehicules.find(function(x) { return x.id === u.id; });
+            if (ref) {
+                const isVeh = Boolean(ref.transportCap);
+                defForce.push({ id: ref.id, nom: ref.nom + " (Renfort)", type: isVeh ? "veh" : "inf", qty: u.qty, qtyInitiale: u.qty, atk: ref.attaque * (isVeh ? defBonusAtkVeh : defBonusAtkInf), def: ref.defence * (isVeh ? defBonusDefVeh : defBonusDefInf), vit: ref.vitesse * (isVeh ? defBonusVitVeh : defBonusVitInf), cadence: ref.cadence || 1, renfortUnitRef: u });
+            }
+        });
+    });
+    (zoneDef.defenses || []).forEach(function(d) {
+        if (d.id === "radar" && d.quantite > 0) aRadar = true;
+        if (d.id === "missile") return;
+        const refLocal = (gameState.defenses || []).find(function(x) { return x.id === d.id; });
+        const baseDef = (d.defence > 0) ? d.defence : ((d.defense > 0) ? d.defense : (refLocal ? refLocal.defence : 20));
+        const baseCad = (d.cadence && d.cadence > 1) ? d.cadence : (refLocal ? (refLocal.cadence || 1) : 1);
+        const vitReel = vitDefMap[d.id] || d.vitesse || (refLocal ? refLocal.vitesse : 0) || 0;
+        if (d.quantite > 0 && d.attaque > 0) defForce.push({ id: d.id, nom: d.nom, type: "def", qty: d.quantite, qtyInitiale: d.quantite, atk: d.attaque, def: baseDef, vit: vitReel, cadence: baseCad, refObj: d });
+    });
 }
 const journalCombat = [];
 journalCombat.push("=== RAPPORT DE COMBAT DÉTAILLÉ (MAX 20 TOURS) ===");

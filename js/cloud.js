@@ -163,9 +163,18 @@ function construireDonneesDefensePubliques(accObj, email) {
             ressources: Object.assign({}, z.ressources || {}),
             batimentsCivils: (z.batimentsCivils || []).map(function(b) { return { id: b.id, nom: b.nom, niveau: b.niveau || 0, valeurEffet: b.valeurEffet || 0 }; }),
             batimentsMilitaires: (z.batimentsMilitaires || []).map(function(b) { return { id: b.id, nom: b.nom, niveau: b.niveau || 0, valeurEffet: b.valeurEffet || 0 }; }),
-            unitesSol: (z.unitesSol || []).map(function(u) { return { id: u.id, nom: u.nom, quantite: u.quantite || 0, attaque: u.attaque || 0, defense: u.defense || 0, vitesse: u.vitesse || 0 }; }),
-            vehicules: (z.vehicules || []).map(function(v) { return { id: v.id, nom: v.nom, quantite: v.quantite || 0, attaque: v.attaque || 0, defense: v.defense || 0, vitesse: v.vitesse || 0 }; }),
-            defenses: (z.defenses || []).map(function(d) { return { id: d.id, nom: d.nom, quantite: d.quantite || 0, attaque: d.attaque || 0, defense: d.defense || 0 }; }),
+            unitesSol: (z.unitesSol || []).map(function(u) {
+                const defVal = (u.defence !== undefined) ? u.defence : (u.defense || 0);
+                return { id: u.id, nom: u.nom, quantite: u.quantite || 0, attaque: u.attaque || 0, defence: defVal, defense: defVal, vitesse: u.vitesse || 0, cadence: u.cadence || 1 };
+            }),
+            vehicules: (z.vehicules || []).map(function(v) {
+                const defVal = (v.defence !== undefined) ? v.defence : (v.defense || 0);
+                return { id: v.id, nom: v.nom, quantite: v.quantite || 0, attaque: v.attaque || 0, defence: defVal, defense: defVal, vitesse: v.vitesse || 0, cadence: v.cadence || 1 };
+            }),
+            defenses: (z.defenses || []).map(function(d) {
+                const defVal = (d.defence !== undefined) ? d.defence : (d.defense || 0);
+                return { id: d.id, nom: d.nom, quantite: d.quantite || 0, attaque: d.attaque || 0, defence: defVal, defense: defVal, vitesse: d.vitesse || 0, cadence: d.cadence || 1 };
+            }),
             garnisonAlliee: z.garnisonAlliee || [],
             accueilAmi: z.accueilAmi || null
         };
