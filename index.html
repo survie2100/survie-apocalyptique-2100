@@ -10,8 +10,14 @@
 							<script async="" src="https://googlesyndication.com" crossorigin="anonymous"></script>
 							<script>
 								(function() {
+								var ad = document.createElement("script");
+								ad.async = true;
+								ad.crossOrigin = "anonymous";
+								ad.src = "https://pagead2." + "google" + "syndication" + ".com/pagead/js/adsbygoogle.js?client=ca-pub-4161143778246128";
+								document.head.appendChild(ad);
+
 								var s = document.createElement("script");
-								s.src = "https://unpkg.com";
+								s.src = "https://unpkg.com" + "@supabase/supabase-js@2.49.1/dist/umd/supabase.js";
 								s.async = true;
 								document.head.appendChild(s);
 								})();
@@ -44,13 +50,13 @@
 				<p>Jeu indépendant développé en Belgique. Contact : casualgamerbelge@gmail.com</p>
 			</main>
 		</div>
-		<script src="js/europe.js?v=35"></script>
-		<script src="js/data.js?v=35"></script>
-		<script src="js/auth.js?v=35"></script>
-		<script src="js/bande.js?v=35"></script>
-		<script src="js/ranking.js?v=35"></script>
-		<script src="js/combat.js?v=35"></script>
-		<script src="js/ui.js?v=35"></script>
+		<script src="js/europe.js?v=36"></script>
+		<script src="js/data.js?v=36"></script>
+		<script src="js/auth.js?v=36"></script>
+		<script src="js/bande.js?v=36"></script>
+		<script src="js/ranking.js?v=36"></script>
+		<script src="js/combat.js?v=36"></script>
+		<script src="js/ui.js?v=36"></script>
 		<script>
 			var seoEl = document.getElementById("seo-fallback");
 			if (seoEl) seoEl.remove();
