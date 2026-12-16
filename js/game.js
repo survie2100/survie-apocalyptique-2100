@@ -1343,8 +1343,8 @@ else { audio.pause(); btn.textContent = "Musique OFF"; }
 function getStatsGlobales() {
     const ctx = getActiveQuartierContext();
     const qgLvl = getBatCivilLevel("qg");
-    const bonusTerrainPct = getRechLevel("rech_baliser") * 10;
-    const terrainMax = Math.floor((ctx.ressources.terrainBase + (qgLvl * 10)) * (1 + bonusTerrainPct / 100));
+    const bonusTerrainPct = getRechLevel("rech_baliser") * 20;
+    const terrainMax = Math.floor((ctx.ressources.terrainBase + (qgLvl * 15)) * (1 + bonusTerrainPct / 100));
     let terrainUsed = 0;
     const bonusEnergiePct = getRechLevel("rech_courant") * 10;
     let energieProdBase = ctx.ressources.energieBase;
@@ -1870,8 +1870,8 @@ function renderListeBatiments(liste, containerId, categorie) {
 
         let texteEffetAffiche = bat.effetTexte;
         if (bat.id === "qg") {
-            texteEffetAffiche = "Débloque le Niv. max des bâtiments & +10 terrains/niv";
-        } else if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
+    texteEffetAffiche = "Débloque le Niv. max des bâtiments & +15 terrains/niv";
+} else if (bat.typeEffet && bat.typeEffet.indexOf("prod_") === 0) {
             const nomsRes = { prod_nourriture: "Nourriture", prod_eau: "Eau", prod_metaux: "Métaux", prod_metauxRares: "Métaux rares", prod_carburant: "Carburant" };
             const nomR = nomsRes[bat.typeEffet] || "Ressource";
             const prodAct = bat.niveau > 0 ? Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau)) : 0;
@@ -2020,10 +2020,10 @@ function getApercuEffetRechercheAuNiveau(r, niv) {
         return "+" + (niv * val) + "% (" + Math.floor(base * (1 + (niv * val) / 100)) + " cap. mil.)";
     }
     if (r.id === "rech_baliser") {
-        const st = getStatsGlobales();
-        const base = st.terrainMax / Math.max(0.01, 1 + ((r.niveau || 0) * 10) / 100);
-        return "+" + (niv * 10) + "% (" + Math.floor(base * (1 + (niv * 10) / 100)) + " cases)";
-    }
+    const st = getStatsGlobales();
+    const base = st.terrainMax / Math.max(0.01, 1 + ((r.niveau || 0) * 20) / 100);
+    return "+" + (niv * 20) + "% (" + Math.floor(base * (1 + (niv * 20) / 100)) + " cases)";
+}
     if (r.id === "rech_courant") {
         const st = getStatsGlobales();
         const base = st.energieMax / Math.max(0.01, 1 + ((r.niveau || 0) * 10) / 100);
@@ -4162,8 +4162,8 @@ function getValeurEffetBatimentAuNiveau(bat, niv) {
         return capNiv.toLocaleString("fr-FR") + " max";
     }
     if (bat.id === "qg") {
-        return "Niv. max bâtiments : " + niv + " | Terrain +" + (niv * 10);
-    }
+    return "Niv. max bâtiments : " + niv + " | Terrain +" + (niv * 15);
+}
     if (bat.id === "grue") {
         return "Temps civils : " + Math.round(Math.pow(0.75, niv) * 100) + " %";
     }
