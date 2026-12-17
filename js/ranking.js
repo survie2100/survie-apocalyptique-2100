@@ -281,14 +281,16 @@ function getClassementComplet() {
     const bandesMap = Object.assign({}, toutesBandes);
 
     // Reconstruction automatique de toute Bande présente sur un joueur mais absente de survie2100_bandes
-    joueurs.forEach(function(j) {
+       joueurs.forEach(function(j) {
         if (!j.bandeId) return;
         if (!bandesMap[j.bandeId]) {
-            const matchTag = (j.bandeNom || "").match(/^(.+?)\s*\[([^\]]+)\]$/);
+            const idxCroch = (j.bandeNom || "").lastIndexOf("[");
+            const nomB = idxCroch > 0 ? j.bandeNom.substring(0, idxCroch).trim() : j.bandeNom;
+            const tagB = idxCroch > 0 ? j.bandeNom.substring(idxCroch + 1).replace("]", "").trim() : "BND";
             bandesMap[j.bandeId] = {
                 id: j.bandeId,
-                nom: matchTag ? matchTag[1].trim() : j.bandeNom,
-                tag: matchTag ? matchTag[2].trim() : "BND",
+                nom: nomB,
+                tag: tagB,
                 blason: null,
                 membres: []
             };
