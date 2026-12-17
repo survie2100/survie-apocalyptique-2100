@@ -452,6 +452,10 @@ function exclureMembreBande(membreEmail) {
         return (m.email || "").trim().toLowerCase() !== cibleNorm;
     });
     saveAllBandes(bandes);
+        if (typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
+        delete cloudDernierPush["survie2100_bandes"];
+        cloudPushRow("survie2100_bandes", bandes);
+    }
     const accounts = getAllAccounts();
     if (accounts[cibleNorm] && accounts[cibleNorm].gameState) {
         accounts[cibleNorm].gameState.bande = null;
