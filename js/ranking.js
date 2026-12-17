@@ -277,10 +277,35 @@ function getClassementComplet() {
     });
     joueursDefence.forEach(function(j, idx) { j.rangDefence = idx + 1; });
 
-    const toutesBandes = (typeof getAllBandes === "function") ? getAllBandes() : {};
+        const toutesBandes = (typeof getAllBandes === "function") ? getAllBandes() : {};
+    const bandesMap = Object.assign({}, toutesBandes);
+
+    // Reconstruction automatique de toute Bande présente sur un joueur mais absente de survie2100_bandes
+    joueurs.forEach(function(j) {
+        if (!j.bandeId) return;
+        if (!bandesMap[j.bandeId]) {
+            const matchTag = (j.bandeNom || "").match(/^(.+?)\s*\[([^\]]+)\]$/);
+            bandesMap[j.bandeId] = {
+                id: j.bandeId,
+                nom: matchTag ? matchTag[1].trim() : j.bandeNom,
+                tag: matchTag ? matchTag[2].trim() : "BND",
+                blason: null,
+                membres: []
+            };
+        }
+        const dejaMembre = (bandesMap[j.bandeId].membres || []).some(function(m) {
+            return (m.email || "").trim().toLowerCase() === j.email.trim().toLowerCase() ||
+                   (m.pseudo || "").trim().toLowerCase() === j.pseudo.trim().toLowerCase();
+        });
+        if (!dejaMembre) {
+            if (!Array.isArray(bandesMap[j.bandeId].membres)) bandesMap[j.bandeId].membres = [];
+            bandesMap[j.bandeId].membres.push({ email: j.email, pseudo: j.pseudo, rangId: "membre" });
+        }
+    });
+
     const bandesList = [];
-    Object.keys(toutesBandes).forEach(function(bId) {
-        const bd = toutesBandes[bId];
+    Object.keys(bandesMap).forEach(function(bId) {
+        const bd = bandesMap[bId];
         let totalPts = 0;
         let totalAtk = 0;
         let totalDef = 0;

@@ -57,6 +57,7 @@ function getMaBandeObj() {
             };
             bandes[maBande.id] = maBande;
             saveAllBandes(bandes);
+            delete cloudDernierPush["survie2100_bandes"];
         }
     }
 
