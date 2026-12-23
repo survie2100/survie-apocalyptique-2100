@@ -519,7 +519,8 @@ const vitDefMap = { canon_aa: 160, mitrailleuse_toit: 95, tour_garde: 70, bunker
 const journalCombat = [];
 journalCombat.push("=== RAPPORT DE COMBAT DÉTAILLÉ (MAX 20 TOURS) ===");
 journalCombat.push("Attaquant : " + gameState.joueur.pseudo + " (" + trajet.origine + ")");
-journalCombat.push("Défenseur : " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ")");
+journalCombat.push("Défenseur : " + cible.nom + " (" + (cible.pays || "Europe") + " - " + cible.ville + " #" + cible.quartier + ")"
+);
 if (aRadar) {
 atkForce.forEach(function(u) { u.def *= 0.95; });
 journalCombat.push("• Brouillage Radar défenseur actif : -5 % de défense pour l'attaquant.");
