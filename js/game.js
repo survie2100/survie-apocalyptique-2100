@@ -3046,6 +3046,10 @@ if (type === "defense" && fp.defense) { alert("Une production de défense est d�
 if (type !== "defense" && fp.armee) { alert("Un recrutement ou assemblage est déjà en cours !"); return; }
 const capReq = (item.capMilitaire || 1) * qty;
 if (stats.capMilitaireUsed + capReq > stats.capMilitaireMax) { alert("Capacité militaire insuffisante !"); return; }
+if (type !== "defense" && (ctx.ressources.nourriture || 0) <= 0) {
+    alert("Famine au campement ! Votre stock de Nourriture est à 0 ou en négatif : repassez en positif avant de recruter de nouvelles unités ou véhicules.");
+    return;
+}
 const totN = (item.coutNourriture || 0) * qty;
 const totM = (item.coutMetaux || 0) * qty;
 const totR = (item.coutMetauxRares || 0) * qty;
