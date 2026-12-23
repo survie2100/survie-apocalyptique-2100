@@ -417,29 +417,59 @@ liste.push(attaqueData);
 cloudPushRow(cle, liste);
 }).catch(function() {});
 }
+function getNiveauTourZoneCibleCloud(pays, ville, quartier) {
+    if (!gameState || !gameState.joueur) return 0;
+    let zone = gameState;
+    if (Number(quartier) !== Number(gameState.joueur.quartier) || ville !== gameState.joueur.ville) {
+        const col = (gameState.colonies || new Array()).find(function(c) {
+            return c.pays === pays && c.ville === ville && Number(c.quartier) === Number(quartier);
+        });
+        if (col) zone = col;
+    }
+    const bTour = (zone.batimentsMilitaires || new Array()).find(function(b) { return b.id === "tour_observation"; });
+    return bTour ? (bTour.niveau || 0) : 0;
+}
+
 function renderIncomingAttacksBanner() {
-let banner = document.getElementById("incoming-attack-banner");
-const now = Date.now();
-const actives = (cloudAttaquesEntrantes || new Array()).filter(function(a) { return a && a.impactTimestamp > now; });
-if (actives.length === 0) {
-if (banner) banner.style.display = "none";
-return;
-}
-if (!banner) {
-banner = document.createElement("div");
-banner.id = "incoming-attack-banner";
-banner.style.cssText = "position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:9999;background:linear-gradient(90deg,#7f1d1d,#b91c1c,#7f1d1d);color:#fff;border:2px solid #fca5a5;border-radius:8px;padding:10px 18px;box-shadow:0 4px 20px rgba(220,38,38,0.65);font-weight:bold;text-align:center;min-width:320px;max-width:92vw;";
-document.body.appendChild(banner);
-}
-banner.style.display = "block";
-banner.innerHTML = actives.map(function(a) {
-const sec = Math.max(0, Math.ceil((a.impactTimestamp - now) / 1000));
-const min = Math.floor(sec / 60);
-const rem = sec % 60;
-const chrono = (min < 10 ? "0" : "") + min + "m " + (rem < 10 ? "0" : "") + rem + "s";
-const typeTxt = (a.typeAction === "espionnage") ? "🕵️ ESPIONNAGE DÉTECTÉ" : "🚨 ALERTE ATTAQUE ENTRANTE";
-return "" + typeTxt + " — " + (a.attaquantPseudo || "Inconnu") + " " + (a.attaquantTag || "") + " approche de " + a.ville + " #" + a.quartier + " | Impact dans " + chrono + "";
-}).join("");
+    let banner = document.getElementById("incoming-attack-banner");
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    const actives = (cloudAttaquesEntrantes || new Array()).filter(function(a) {
+        return a && a.typeAction !== "espionnage" && a.impactTimestamp > now;
+    });
+    if (actives.length === 0) {
+        if (banner) banner.style.display = "none";
+        return;
+    }
+    if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "incoming-attack-banner";
+        banner.style.cssText = "position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:9999;background:linear-gradient(90deg,#7f1d1d,#b91c1c,#7f1d1d);color:#fff;border:2px solid #fca5a5;border-radius:8px;padding:10px 18px;box-shadow:0 4px 20px rgba(220,38,38,0.65);font-weight:bold;text-align:center;min-width:320px;max-width:92vw;";
+        document.body.appendChild(banner);
+    }
+    banner.style.display = "block";
+    banner.innerHTML = actives.map(function(a) {
+        const sec = Math.max(0, Math.ceil((a.impactTimestamp - now) / 1000));
+        const min = Math.floor(sec / 60);
+        const rem = sec % 60;
+        const chrono = (min < 10 ? "0" : "") + min + "m " + (rem < 10 ? "0" : "") + rem + "s";
+
+        const tourDef = getNiveauTourZoneCibleCloud(a.pays, a.ville, a.quartier);
+        const tourAtk = Number(a.tourAtkNiv || 0);
+        let intelTxt = "";
+
+        if (Array.isArray(a.unites) && a.unites.length > 0) {
+            if (tourDef >= tourAtk + 2) {
+                intelTxt = "<br><span style='font-size:0.86rem;color:#fde047;'>🔭 Radar Tour (Niv. +" + (tourDef - tourAtk) + ") — Composition exacte : " +
+                    a.unites.map(function(u) { return u.qty + "x " + u.nom; }).join(", ") + "</span>";
+            } else if (tourDef > tourAtk) {
+                intelTxt = "<br><span style='font-size:0.86rem;color:#fed7aa;'>🔭 Éclaireurs Tour (Niv. +" + (tourDef - tourAtk) + ") — Unités détectées : " +
+                    a.unites.map(function(u) { return u.nom; }).join(", ") + " (quantités inconnues)</span>";
+            }
+        }
+
+        return "<div>🚨 ALERTE ATTAQUE ENTRANTE — " + (a.attaquantPseudo || "Inconnu") + " " + (a.attaquantTag || "") +
+            " approche de " + a.ville + " #" + a.quartier + " | Impact dans " + chrono + intelTxt + "</div>";
+    }).join("");
 }
 function appliquerImpactCombatSubi(mDist) {
 if (!gameState || !mDist || !mDist.impactData) return;

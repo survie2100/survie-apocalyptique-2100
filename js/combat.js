@@ -329,93 +329,83 @@ dureeAllerMs: logi.tempsAllerSec * 1000,
 debutTimestamp: now,
 arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
 retourTimestamp: now + (logi.tempsAllerSec * 2000),
-espionsQty: logi.qty,
-butin: null,
-resoluAller: false
-};
-gameState.deplacementsEnCours.push(trajet);
-if (!currentTarget.estBot && currentTarget.email && typeof notifierAttaqueEntranteCloud === "function") {
-notifierAttaqueEntranteCloud(currentTarget.email, {
-id: trajet.id,
-attaquantEmail: currentAccountEmail,
-attaquantPseudo: gameState.joueur.pseudo,
-attaquantTag: gameState.bande ? "[" + gameState.bande.tag + "]" : "",
-typeAction: "espionnage",
-pays: currentTarget.pays,
-ville: currentTarget.ville,
-quartier: currentTarget.quartier,
-impactTimestamp: trajet.arriveeTimestamp
-});
+        espionsQty: logi.qty,
+        butin: null,
+        resoluAller: false
+    };
+    gameState.deplacementsEnCours.push(trajet);
+    saveCurrentPlayerState();
+    renderTout();
+    fermerCombatModal();
+    alert(logi.qty + " Espionne(s) envoyée(s) en infiltration ! Suivez le trajet sur la Vue d'ensemble.");
 }
-saveCurrentPlayerState();
-renderTout();
-fermerCombatModal();
-alert(logi.qty + " Espionne(s) envoyée(s) en infiltration ! Suivez le trajet sur la Vue d'ensemble.");
-}
+
 function executerRaid() {
-if (!currentTarget) return;
-const ctx = getZoneCombatActive();
-const logi = recalculerLogistiqueRaid();
-if (!logi || (logi.totalInf === 0 && logi.nbVehicules === 0)) { alert("Sélectionnez au moins une unité ou un véhicule !"); return; }
-if (ctx.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
-if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
-ctx.ressources.carburant -= logi.fuelReq;
-const unitesEnvoyees = [];
-(ctx.unitesSol || []).forEach(function(u) {
-if (u.id === "espion") return;
-const inp = document.getElementById("raid-inp-" + u.id);
-const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
-if (q > 0) {
-u.quantite -= q;
-unitesEnvoyees.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q });
-}
-});
-(ctx.vehicules || []).forEach(function(v) {
-const inp = document.getElementById("raid-inp-" + v.id);
-const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
-if (q > 0) {
-v.quantite -= q;
-unitesEnvoyees.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q });
-}
-});
-const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-const trajet = {
-id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
-type: "attaque",
-labelMission: "Attaque / Pillage",
-phase: "Aller",
-origineZoneId: ctx.id,
-origine: ctx.ville + " #" + ctx.quartier,
-destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
-cible: JSON.parse(JSON.stringify(currentTarget)),
-speedPct: logi.speedPct,
-fuel: logi.fuelReq,
-dureeAllerMs: logi.tempsAllerSec * 1000,
-debutTimestamp: now,
-arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
-retourTimestamp: now + (logi.tempsAllerSec * 2000),
-unites: unitesEnvoyees,
-butin: null,
-resoluAller: false
-};
-gameState.deplacementsEnCours.push(trajet);
-if (!currentTarget.estBot && currentTarget.email && typeof notifierAttaqueEntranteCloud === "function") {
-notifierAttaqueEntranteCloud(currentTarget.email, {
-id: trajet.id,
-attaquantEmail: currentAccountEmail,
-attaquantPseudo: gameState.joueur.pseudo,
-attaquantTag: gameState.bande ? "[" + gameState.bande.tag + "]" : "",
-typeAction: "attaque",
-pays: currentTarget.pays,
-ville: currentTarget.ville,
-quartier: currentTarget.quartier,
-impactTimestamp: trajet.arriveeTimestamp
-});
-}
-saveCurrentPlayerState();
-renderTout();
-fermerCombatModal();
-alert("Convoi d'attaque en route ! Suivez sa progression sur la Vue d'ensemble.");
+    if (!currentTarget) return;
+    const ctx = getZoneCombatActive();
+    const logi = recalculerLogistiqueRaid();
+    if (!logi || (logi.totalInf === 0 && logi.nbVehicules === 0)) { alert("Sélectionnez au moins une unité ou un véhicule !"); return; }
+    if (ctx.ressources.carburant < logi.fuelReq) { alert("Pas assez de Carburant (" + logi.fuelReq + " requis) !"); return; }
+    if (!verifierEtRompreProtection(currentTarget.nom, currentTarget.estBot)) return;
+    ctx.ressources.carburant -= logi.fuelReq;
+    const unitesEnvoyees = [];
+    (ctx.unitesSol || []).forEach(function(u) {
+        if (u.id === "espion") return;
+        const inp = document.getElementById("raid-inp-" + u.id);
+        const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            u.quantite -= q;
+            unitesEnvoyees.push({ id: u.id, nom: u.nom, categorie: "sol", qty: q });
+        }
+    });
+    (ctx.vehicules || []).forEach(function(v) {
+        const inp = document.getElementById("raid-inp-" + v.id);
+        const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            v.quantite -= q;
+            unitesEnvoyees.push({ id: v.id, nom: v.nom, categorie: "veh", qty: q });
+        }
+    });
+    const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
+    const trajet = {
+        id: "tr_" + now + "_" + Math.floor(Math.random() * 1000),
+        type: "attaque",
+        labelMission: "Attaque / Pillage",
+        phase: "Aller",
+        origineZoneId: ctx.id,
+        origine: ctx.ville + " #" + ctx.quartier,
+        destination: currentTarget.ville + " #" + currentTarget.quartier + " (" + currentTarget.nom + ")",
+        cible: JSON.parse(JSON.stringify(currentTarget)),
+        speedPct: logi.speedPct,
+        fuel: logi.fuelReq,
+        dureeAllerMs: logi.tempsAllerSec * 1000,
+        debutTimestamp: now,
+        arriveeTimestamp: now + (logi.tempsAllerSec * 1000),
+        retourTimestamp: now + (logi.tempsAllerSec * 2000),
+        unites: unitesEnvoyees,
+        butin: null,
+        resoluAller: false
+    };
+    gameState.deplacementsEnCours.push(trajet);
+    if (!currentTarget.estBot && currentTarget.email && typeof notifierAttaqueEntranteCloud === "function") {
+        notifierAttaqueEntranteCloud(currentTarget.email, {
+            id: trajet.id,
+            attaquantEmail: currentAccountEmail,
+            attaquantPseudo: gameState.joueur.pseudo,
+            attaquantTag: gameState.bande ? "[" + gameState.bande.tag + "]" : "",
+            typeAction: "attaque",
+            pays: currentTarget.pays,
+            ville: currentTarget.ville,
+            quartier: currentTarget.quartier,
+            impactTimestamp: trajet.arriveeTimestamp,
+            tourAtkNiv: getBatMilLevel("tour_observation"),
+            unites: unitesEnvoyees.map(function(u) { return { nom: u.nom, qty: u.qty }; })
+        });
+    }
+    saveCurrentPlayerState();
+    renderTout();
+    fermerCombatModal();
+    alert("Convoi d'attaque en route ! Suivez sa progression sur la Vue d'ensemble.");
 }
 async function resoudreImpactRaid(trajet) {
 const cible = trajet.cible;
@@ -760,88 +750,103 @@ joueurCibleState.bande.id,
 }
 }
 async function resoudreImpactEspionnage(trajet) {
-const cible = trajet.cible;
-const tourAtk = getBatMilLevel("tour_observation");
-let tourDef = 0;
-let resCible = { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 };
-let lignesArmee = [];
-let lignesDefenses = [];
-if (cible.estBot) {
-    const camps = getPillardsPourVille(cible.pays, cible.ville);
-    const botRef = camps[cible.quartier] || cible.botData;
-    resCible = botRef.ressources;
-    tourDef = 1;
-    Object.keys(botRef.unites || {}).forEach(function(uId) {
-        const q = botRef.unites[uId];
-        if (q > 0) {
-            const ref = gameState.unitesSol.find(function(x) { return x.id === uId; }) || gameState.vehicules.find(function(x) { return x.id === uId; });
-            lignesArmee.push("- " + (ref ? ref.nom : uId) + " : " + q);
+    const cible = trajet.cible;
+    const tourAtk = getBatMilLevel("tour_observation");
+    let tourDef = 0;
+    let resCible = { nourriture: 0, eau: 0, metaux: 0, metauxRares: 0, carburant: 0 };
+    let lignesArmee = [];
+    let lignesDefenses = [];
+    if (cible.estBot) {
+        const camps = getPillardsPourVille(cible.pays, cible.ville);
+        const botRef = camps[cible.quartier] || cible.botData;
+        resCible = botRef.ressources;
+        tourDef = 1;
+        Object.keys(botRef.unites || {}).forEach(function(uId) {
+            const q = botRef.unites[uId];
+            if (q > 0) {
+                const ref = gameState.unitesSol.find(function(x) { return x.id === uId; }) || gameState.vehicules.find(function(x) { return x.id === uId; });
+                lignesArmee.push("- " + (ref ? ref.nom : uId) + " : " + q);
+            }
+        });
+        Object.keys(botRef.defenses || {}).forEach(function(dId) {
+            const q = botRef.defenses[dId];
+            if (q > 0) {
+                const ref = gameState.defenses.find(function(x) { return x.id === dId; });
+                lignesDefenses.push("- " + (ref ? ref.nom : dId) + " : " + q);
+            }
+        });
+    } else {
+        const defCloud = (typeof chargerDefenseCibleCloud === "function")
+            ? await chargerDefenseCibleCloud(cible.email, cible)
+            : null;
+        if (!defCloud) {
+            ajouterRapportCourrier(
+                "Espionnage annulé : " + cible.nom,
+                "Votre commando d'Espionnes est arrivé sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + "), mais les données de ce quartier n'ont pas pu être synchronisées. Vos espionnes rentrent sans perte."
+            );
+            return;
         }
-    });
-    Object.keys(botRef.defenses || {}).forEach(function(dId) {
-        const q = botRef.defenses[dId];
-        if (q > 0) {
-            const ref = gameState.defenses.find(function(x) { return x.id === dId; });
-            lignesDefenses.push("- " + (ref ? ref.nom : dId) + " : " + q);
+        const zoneDef = (Number(cible.quartier) === Number(defCloud.principal.quartier) && cible.ville === defCloud.principal.ville)
+            ? defCloud.principal
+            : ((defCloud.colonies || []).find(function(c) { return c.pays === cible.pays && c.ville === cible.ville && Number(c.quartier) === Number(cible.quartier); }) || defCloud.principal);
+        resCible = zoneDef.ressources || resCible;
+        const bTour = (zoneDef.batimentsMilitaires || []).find(function(b) { return b.id === "tour_observation"; });
+        tourDef = bTour ? bTour.niveau : 0;
+        (zoneDef.unitesSol || []).forEach(function(u) {
+            if (u.quantite > 0) lignesArmee.push("- " + u.nom + " : " + u.quantite);
+        });
+        (zoneDef.vehicules || []).forEach(function(v) {
+            if (v.quantite > 0) lignesArmee.push("- " + v.nom + " : " + v.quantite);
+        });
+        (zoneDef.defenses || []).forEach(function(d) {
+            if (d.quantite > 0) lignesDefenses.push("- " + d.nom + " : " + d.quantite);
+        });
+    }
+    const nbEsp = Math.max(1, trajet.espionsQty || 1);
+    const chanceBrute = 50 + (nbEsp * 5) + (tourAtk * 10) - (tourDef * 10);
+    const chance = Math.min(99, Math.max(5, chanceBrute));
+    const reussi = (Math.random() * 100) <= chance;
+    if (reussi) {
+        const msg = "Infiltration réussie sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "% (50% base + " + (nbEsp * 5) + "% commando + " + (tourAtk * 10) + "% Tour - " + (tourDef * 10) + "% résistance ennemie, max 99%).\n\n" +
+            "📦 RESSOURCES REPÉRÉES :\n" +
+            "- Nourriture : " + Math.floor(resCible.nourriture || 0) + "\n" +
+            "- Eau : " + Math.floor(resCible.eau || 0) + "\n" +
+            "- Métaux : " + Math.floor(resCible.metaux || 0) + "\n" +
+            "- Métaux rares : " + Math.floor(resCible.metauxRares || 0) + "\n" +
+            "- Carburant : " + Math.floor(resCible.carburant || 0) + "\n\n" +
+            "🛡️ DÉFENSES EN PLACE :\n" + (lignesDefenses.length > 0 ? lignesDefenses.join("\n") : "- Aucune défense") + "\n\n" +
+            "⚔️ ARMÉE STATIONNÉE :\n" + (lignesArmee.length > 0 ? lignesArmee.join("\n") : "- Aucune troupe") + "\n\n" +
+            "Vos " + nbEsp + " Espionne(s) rentrent au camp.";
+        ajouterRapportCourrier("Rapport d'espionnage : " + cible.nom, msg);
+    } else {
+        const capturee = Math.random() < 0.5;
+        if (capturee) {
+            trajet.espionsQty = 0;
+            const msg = "Échec de l'infiltration sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "%.\n" +
+                "❌ Votre commando de " + nbEsp + " Espionne(s) a été repéré, capturé et définitivement perdu !";
+            ajouterRapportCourrier("Espionnes capturées : " + cible.nom, msg);
+        } else {
+            trajet.espionsQty = nbEsp;
+            const msg = "Échec de l'infiltration sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "%.\n" +
+                "🏃 Vos " + nbEsp + " Espionne(s) ont été repérées mais ont réussi à s'échapper ! Elles rentrent au camp bredouilles.";
+            ajouterRapportCourrier("Espionnage raté (Fuite) : " + cible.nom, msg);
         }
-    });
-} else {
-const defCloud = (typeof chargerDefenseCibleCloud === "function")
-? await chargerDefenseCibleCloud(cible.email, cible)
-: null;
-if (!defCloud) {
-ajouterRapportCourrier(
-"Espionnage annulé : " + cible.nom,
-"Votre commando d'Espionnes est arrivé sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + "), mais les données de ce quartier n'ont pas pu être synchronisées. Vos espionnes rentrent sans perte."
-);
-return;
-}
-const zoneDef = (Number(cible.quartier) === Number(defCloud.principal.quartier) && cible.ville === defCloud.principal.ville)
-? defCloud.principal
-: ((defCloud.colonies || []).find(function(c) { return c.pays === cible.pays && c.ville === cible.ville && Number(c.quartier) === Number(cible.quartier); }) || defCloud.principal);
-resCible = zoneDef.ressources || resCible;
-const bTour = (zoneDef.batimentsMilitaires || []).find(function(b) { return b.id === "tour_observation"; });
-tourDef = bTour ? bTour.niveau : 0;
-(zoneDef.unitesSol || []).forEach(function(u) {
-if (u.quantite > 0) lignesArmee.push("- " + u.nom + " : " + u.quantite);
-});
-(zoneDef.vehicules || []).forEach(function(v) {
-if (v.quantite > 0) lignesArmee.push("- " + v.nom + " : " + v.quantite);
-});
-(zoneDef.defenses || []).forEach(function(d) {
-if (d.quantite > 0) lignesDefenses.push("- " + d.nom + " : " + d.quantite);
-});
-}
-const nbEsp = Math.max(1, trajet.espionsQty || 1);
-const chanceBrute = 50 + (nbEsp * 5) + (tourAtk * 10) - (tourDef * 10);
-const chance = Math.min(99, Math.max(5, chanceBrute));
-const reussi = (Math.random() * 100) <= chance;
-if (reussi) {
-const msg = "Infiltration réussie sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "% (50% base + " + (nbEsp * 5) + "% commando + " + (tourAtk * 10) + "% Tour - " + (tourDef * 10) + "% résistance ennemie, max 99%).\n\n" +
-"📦 RESSOURCES REPÉRÉES :\n" +
-"- Nourriture : " + Math.floor(resCible.nourriture || 0) + "\n" +
-"- Eau : " + Math.floor(resCible.eau || 0) + "\n" +
-"- Métaux : " + Math.floor(resCible.metaux || 0) + "\n" +
-"- Métaux rares : " + Math.floor(resCible.metauxRares || 0) + "\n" +
-"- Carburant : " + Math.floor(resCible.carburant || 0) + "\n\n" +
-"🛡️ DÉFENSES EN PLACE :\n" + (lignesDefenses.length > 0 ? lignesDefenses.join("\n") : "- Aucune défense") + "\n\n" +
-"⚔️ ARMÉE STATIONNÉE :\n" + (lignesArmee.length > 0 ? lignesArmee.join("\n") : "- Aucune troupe") + "\n\n" +
-"Vos " + nbEsp + " Espionne(s) rentrent au camp.";
-ajouterRapportCourrier("Rapport d'espionnage : " + cible.nom, msg);
-} else {
-const capturee = Math.random() < 0.5;
-if (capturee) {
-trajet.espionsQty = 0;
-const msg = "Échec de l'infiltration sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "%.\n" +
-"❌ Votre commando de " + nbEsp + " Espionne(s) a été repéré, capturé et définitivement perdu !";
-ajouterRapportCourrier("Espionnes capturées : " + cible.nom, msg);
-} else {
-trajet.espionsQty = nbEsp;
-const msg = "Échec de l'infiltration sur " + cible.nom + " (" + cible.ville + " #" + cible.quartier + ") avec " + nbEsp + " Espionne(s) — Chances : " + chance + "%.\n" +
-"🏃 Vos " + nbEsp + " Espionne(s) ont été repérées mais ont réussi à s'échapper ! Elles rentrent au camp bredouilles.";
-ajouterRapportCourrier("Espionnage raté (Fuite) : " + cible.nom, msg);
-}
-}
+        if (!cible.estBot && cible.email && typeof cloudPosterCourrierDirect === "function") {
+            const sortEsp = capturee
+                ? "Votre garnison a repéré, capturé et éliminé le commando d'espionnes !"
+                : "Les espionnes ont été repérées par votre Tour d'observation et ont dû prendre la fuite !";
+            cloudPosterCourrierDirect(cible.email.trim().toLowerCase(), {
+                id: "rep_spy_fail_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+                categorie: "rapport",
+                expediteur: "Tour d'observation",
+                sujet: "🕵️ Tentative d'espionnage déjouée (" + gameState.joueur.pseudo + ") !",
+                contenu: "Alerte sécurité sur " + cible.ville + " #" + cible.quartier + " :\n\n" +
+                    "Une tentative d'espionnage menée par " + gameState.joueur.pseudo + " a heureusement ÉCHOUÉ !\n" + sortEsp,
+                date: new Date().toLocaleString("fr-FR"),
+                lu: false
+            });
+        }
+    }
 }
 async function executerTirMissiles() {
 if (!currentTarget) return;

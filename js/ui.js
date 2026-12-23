@@ -37,7 +37,7 @@
         ins.style.display = "inline-block";
         ins.style.width = widthPx + "px";
         ins.style.height = heightPx + "px";
-        ins.setAttribute("data-ad-client", "ca-pub-4161143778246128");
+        ins.setAttribute("data-ad-client", "ca-pub-4181143771368128");
         ins.setAttribute("data-ad-slot", slotId);
         container.appendChild(ins);
         if (parentBox) parentBox.classList.remove("ad-empty");
@@ -488,19 +488,20 @@ el("div", { className: "yield-toggle-bar" }, [
 el("button", { type: "button", id: "btn-toggle-yield", className: "random-btn", text: "Afficher le rendement des ressources (Heure / Jour)", onclick: function() { toggleYieldPanel(); } })
 ]),
 el("div", { id: "yield-panel", className: "yield-panel hidden" }, [
-el("table", { className: "yield-table" }, [
-el("thead", {}, [
-el("tr", {}, [
-el("th", { text: "Ressource" }),
-el("th", { text: "Base / h" }),
-el("th", { text: "Bâtiments / h" }),
-el("th", { text: "Bonus Recherche" }),
-el("th", { text: "Total / Heure" }),
-el("th", { text: "Total / Jour (24h)" })
-])
-]),
-el("tbody", { id: "yield-table-body" })
-])
+    el("table", { className: "yield-table" }, [
+        el("thead", {}, [
+            el("tr", {}, [
+                el("th", { text: "Ressource" }),
+                el("th", { text: "Base / h" }),
+                el("th", { text: "Bâtiments / h" }),
+                el("th", { text: "Bonus Recherche" }),
+                el("th", { text: "Conso Unités / h" }),
+                el("th", { text: "Total Net / Heure" }),
+                el("th", { text: "Total Net / Jour (24h)" })
+            ])
+        ]),
+        el("tbody", { id: "yield-table-body" })
+    ])
 ]),
 el("div", { className: "camp-visual-box" }, [
 el("div", { className: "camp-header-bar" }, [

@@ -740,6 +740,38 @@ function getProductionBatimentHoraire(bat) {
     if (!bat || bat.niveau <= 0) return 0;
     return Math.round(bat.valeurEffet * bat.niveau * Math.pow(1.1, bat.niveau));
 }
+const CONSO_NOURRITURE_UNITES = {
+    fous: 1,
+    espion: 1,
+    combattant: 2,
+    soldat: 2,
+    artilleur: 3,
+    buggy: 2,
+    camion: 3,
+    helicoptere: 4,
+    tank: 5,
+    convoi_exceptionnel: 100,
+    zeppelin: 15
+};
+
+function getConsommationNourritureUnitaire(id) {
+    return (typeof CONSO_NOURRITURE_UNITES[id] === "number") ? CONSO_NOURRITURE_UNITES[id] : 0;
+}
+
+function getConsommationNourritureUnitesZone(zone) {
+    const z = zone || getActiveQuartierContext();
+    if (!z) return 0;
+    let conso = 0;
+    (z.unitesSol || []).forEach(function(u) {
+        const q = Math.max(0, Number(u.quantite) || 0);
+        if (q > 0) conso += q * getConsommationNourritureUnitaire(u.id);
+    });
+    (z.vehicules || []).forEach(function(v) {
+        const q = Math.max(0, Number(v.quantite) || 0);
+        if (q > 0) conso += q * getConsommationNourritureUnitaire(v.id);
+    });
+    return conso;
+}
 
 function renderYieldTable() {
     const tbody = document.getElementById("yield-table-body");
@@ -752,6 +784,9 @@ function renderYieldTable() {
         { key: "metauxRares", label: "Métaux rares" },
         { key: "carburant", label: "Carburant" }
     ];
+    const consoNourrH = getConsommationNourritureUnitesZone(ctx);
+    const consoRenf = (typeof getConsommationRenfortsHoraire === "function") ? getConsommationRenfortsHoraire(ctx) : { eau: 0, carburant: 0 };
+
     tbody.innerHTML = "";
     listeRessources.forEach(function(res) {
         const baseH = ctx.productionBaseHoraire[res.key] || 0;
@@ -760,16 +795,35 @@ function renderYieldTable() {
             if (bat.niveau > 0 && bat.typeEffet === "prod_" + res.key) batH += getProductionBatimentHoraire(bat);
         });
         const bonusPct = getBonusRechRessource(res.key);
-        const totalH = Math.round((baseH + batH) * (1 + bonusPct / 100) * 10) / 10;
+        const brutH = (baseH + batH) * (1 + bonusPct / 100);
+        let consoH = 0;
+        if (res.key === "nourriture") consoH = consoNourrH;
+        else if (res.key === "eau") consoH = consoRenf.eau || 0;
+        else if (res.key === "carburant") consoH = consoRenf.carburant || 0;
+
+        const totalH = Math.round((brutH - consoH) * 10) / 10;
         const totalJ = Math.round(totalH * 24);
+
         const tr = document.createElement("tr");
         const tdNom = document.createElement("td"); tdNom.textContent = res.label;
         const tdBase = document.createElement("td"); tdBase.textContent = "+" + baseH + " / h";
         const tdBat = document.createElement("td"); tdBat.textContent = "+" + batH + " / h";
         const tdRech = document.createElement("td"); tdRech.textContent = "+" + bonusPct + " %";
-        const tdTotH = document.createElement("td"); tdTotH.className = "yield-total"; tdTotH.textContent = "+" + totalH + " / h";
-        const tdTotJ = document.createElement("td"); tdTotJ.className = "yield-total"; tdTotJ.textContent = "+" + totalJ + " / jour";
-        tr.appendChild(tdNom); tr.appendChild(tdBase); tr.appendChild(tdBat); tr.appendChild(tdRech); tr.appendChild(tdTotH); tr.appendChild(tdTotJ);
+        const tdConso = document.createElement("td");
+        tdConso.textContent = consoH > 0 ? ("-" + consoH + " / h") : "0 / h";
+        if (consoH > 0) tdConso.style.color = "#f87171";
+
+        const tdTotH = document.createElement("td");
+        tdTotH.className = "yield-total";
+        tdTotH.textContent = (totalH >= 0 ? "+" : "") + totalH + " / h";
+        if (totalH < 0) tdTotH.style.color = "#f87171";
+
+        const tdTotJ = document.createElement("td");
+        tdTotJ.className = "yield-total";
+        tdTotJ.textContent = (totalJ >= 0 ? "+" : "") + totalJ + " / jour";
+        if (totalJ < 0) tdTotJ.style.color = "#f87171";
+
+        tr.appendChild(tdNom); tr.appendChild(tdBase); tr.appendChild(tdBat); tr.appendChild(tdRech); tr.appendChild(tdConso); tr.appendChild(tdTotH); tr.appendChild(tdTotJ);
         tbody.appendChild(tr);
     });
 }
@@ -1492,6 +1546,8 @@ function rattraperTempsHorsLigne() {
         function crediterProductionAbsence(zone, sec) {
             if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
             const caps = getCapacitesStockageZone(zone);
+            const consoNourrH = getConsommationNourritureUnitesZone(zone);
+            const consoRenf = (typeof getConsommationRenfortsHoraire === "function") ? getConsommationRenfortsHoraire(zone) : { eau: 0, carburant: 0 };
             Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
                 const baseH = zone.productionBaseHoraire[resKey];
                 let batH = 0;
@@ -1499,14 +1555,19 @@ function rattraperTempsHorsLigne() {
                     if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += getProductionBatimentHoraire(bat);
                 });
                 const bonusPct = getBonusRechRessource(resKey);
-                const totalH = (baseH + batH) * (1 + bonusPct / 100);
+                const brutH = (baseH + batH) * (1 + bonusPct / 100);
+                let consoH = 0;
+                if (resKey === "nourriture") consoH = consoNourrH;
+                else if (resKey === "eau") consoH = consoRenf.eau || 0;
+                else if (resKey === "carburant") consoH = consoRenf.carburant || 0;
+
+                const netH = brutH - consoH;
                 const maxRes = caps[resKey] || 1000;
-                                                if (zone.ressources[resKey] < maxRes) {
-                    const avantRes = zone.ressources[resKey] || 0;
-                    zone.ressources[resKey] = Math.min(maxRes, avantRes + (totalH / 3600) * sec);
-                    const gainReel = Math.max(0, zone.ressources[resKey] - avantRes);
-                    if (gainReel > 0) enregistrerStat7Jours("ressources", gainReel);
-                }
+                const avantRes = zone.ressources[resKey] || 0;
+                const apresRes = Math.max(0, Math.min(maxRes, avantRes + (netH / 3600) * sec));
+                zone.ressources[resKey] = apresRes;
+                const gainReel = Math.max(0, apresRes - avantRes);
+                if (gainReel > 0) enregistrerStat7Jours("ressources", gainReel);
             });
         }
         crediterProductionAbsence(gameState, secEcoulees);
@@ -1528,6 +1589,8 @@ setInterval(function() {
         function produireDelta(zone, sec) {
             if (!zone || !zone.productionBaseHoraire || !zone.ressources) return;
             const caps = getCapacitesStockageZone(zone);
+            const consoNourrH = getConsommationNourritureUnitesZone(zone);
+            const consoRenf = (typeof getConsommationRenfortsHoraire === "function") ? getConsommationRenfortsHoraire(zone) : { eau: 0, carburant: 0 };
             Object.keys(zone.productionBaseHoraire).forEach(function(resKey) {
                 const baseH = zone.productionBaseHoraire[resKey];
                 let batH = 0;
@@ -1535,14 +1598,19 @@ setInterval(function() {
                     if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += getProductionBatimentHoraire(bat);
                 });
                 const bonusPct = getBonusRechRessource(resKey);
-                const totalH = (baseH + batH) * (1 + bonusPct / 100);
+                const brutH = (baseH + batH) * (1 + bonusPct / 100);
+                let consoH = 0;
+                if (resKey === "nourriture") consoH = consoNourrH;
+                else if (resKey === "eau") consoH = consoRenf.eau || 0;
+                else if (resKey === "carburant") consoH = consoRenf.carburant || 0;
+
+                const netH = brutH - consoH;
                 const maxRes = caps[resKey] || 1000;
-                                              if (zone.ressources[resKey] < maxRes) {
-                    const avantRes = zone.ressources[resKey] || 0;
-                    zone.ressources[resKey] = Math.min(maxRes, avantRes + (totalH / 3600) * sec);
-                    const gainReel = Math.max(0, zone.ressources[resKey] - avantRes);
-                    if (gainReel > 0) enregistrerStat7Jours("ressources", gainReel);
-                }
+                const avantRes = zone.ressources[resKey] || 0;
+                const apresRes = Math.max(0, Math.min(maxRes, avantRes + (netH / 3600) * sec));
+                zone.ressources[resKey] = apresRes;
+                const gainReel = Math.max(0, apresRes - avantRes);
+                if (gainReel > 0) enregistrerStat7Jours("ressources", gainReel);
             });
         }
         produireDelta(gameState, dtSec);
@@ -1552,10 +1620,9 @@ setInterval(function() {
     traiterFilesProductionTempsReel();
     traiterDeplacementsTempsReel();
     updateUI();
-        autoSaveCounter++;
+    autoSaveCounter++;
     if (autoSaveCounter >= 20) { autoSaveCounter = 0; saveCurrentPlayerState(); }
 }, 1000);
-
 
 function renderCampVisual() {
     initCampPanAndZoomEvents();
@@ -1590,6 +1657,7 @@ function renderCampVisual() {
         layer.appendChild(imgEl);
     });
 }
+
 function formaterGrandNombre(val) {
     const n = Math.floor(Number(val) || 0);
     const abs = Math.abs(n);
@@ -1606,14 +1674,14 @@ function updateUI() {
     const stats = getStatsGlobales();
     const j = gameState.joueur;
 
-        const mapResDom = {
+    const mapResDom = {
         "res-nourriture": ctx.ressources.nourriture,
         "res-eau": ctx.ressources.eau,
         "res-metaux": ctx.ressources.metaux,
         "res-metaux-rares": ctx.ressources.metauxRares,
         "res-carburant": ctx.ressources.carburant
     };
-        const capsActives = getCapacitesStockageZone(ctx);
+    const capsActives = getCapacitesStockageZone(ctx);
     Object.keys(mapResDom).forEach(function(domId) {
         const el = document.getElementById(domId);
         if (!el) return;
@@ -1626,6 +1694,8 @@ function updateUI() {
     });
 
     const mapRates = { nourriture: "rate-nourriture", eau: "rate-eau", metaux: "rate-metaux", metauxRares: "rate-metaux-rares", carburant: "rate-carburant" };
+    const consoNourrAct = getConsommationNourritureUnitesZone(ctx);
+    const consoRenfAct = (typeof getConsommationRenfortsHoraire === "function") ? getConsommationRenfortsHoraire(ctx) : { eau: 0, carburant: 0 };
     Object.keys(mapRates).forEach(function(resKey) {
         const rateEl = document.getElementById(mapRates[resKey]);
         if (!rateEl) return;
@@ -1635,8 +1705,14 @@ function updateUI() {
             if (bat.niveau > 0 && bat.typeEffet === "prod_" + resKey) batH += getProductionBatimentHoraire(bat);
         });
         const bonusPct = getBonusRechRessource(resKey);
-        const totalH = Math.round((baseH + batH) * (1 + bonusPct / 100) * 10) / 10;
-        rateEl.textContent = "(+" + totalH + "/h)";
+        const brutH = (baseH + batH) * (1 + bonusPct / 100);
+        let consoH = 0;
+        if (resKey === "nourriture") consoH = consoNourrAct;
+        else if (resKey === "eau") consoH = consoRenfAct.eau || 0;
+        else if (resKey === "carburant") consoH = consoRenfAct.carburant || 0;
+        const totalH = Math.round((brutH - consoH) * 10) / 10;
+        rateEl.textContent = "(" + (totalH >= 0 ? "+" : "") + totalH + "/h)";
+        rateEl.style.color = (totalH < 0) ? "#f87171" : "#4ade80";
     });
 
     document.getElementById("res-terrain").textContent = stats.terrainUsed + " / " + stats.terrainMax;
@@ -1648,102 +1724,92 @@ function updateUI() {
     if (armeeCapSync) armeeCapSync.textContent = stats.capMilitaireUsed + " / " + stats.capMilitaireMax;
 
     document.getElementById("qg-max-lvl").textContent = stats.qgLvl;
-    document.querySelectorAll(".qg-max-sync").forEach(function(el) { el.textContent = stats.qgLvl; });
-
-    const bandeEl = document.getElementById("player-bande-status");
-    if (bandeEl) bandeEl.textContent = gameState.bande ? (gameState.bande.nom + " [" + gameState.bande.tag + "] (" + gameState.bande.role + ")") : "Aucune bande";
-
-    if (typeof getClassementComplet === "function") {
-        const cl = getClassementComplet();
-        const monMail = (currentAccountEmail || "").trim().toLowerCase();
-        const moiCl = cl.joueurs.find(function(x) { return (x.email || "").trim().toLowerCase() === monMail; });
-        const rankEl = document.getElementById("player-rank-display");
-        const ptsEl = document.getElementById("player-points-display");
-        if (moiCl && rankEl && ptsEl) {
-            rankEl.textContent = "#" + moiCl.rang;
-            ptsEl.textContent = moiCl.points.toLocaleString("fr-FR");
-        }
-    }
-
-    const penaliteRestante = getTempsRestantPenalite10H();
-    const locEl = document.getElementById("player-location");
-    if (locEl) {
-        const nomCustomQG = j.nomCamp ? (j.nomCamp + " — ") : "";
-        const prefixZone = ctx.estPrincipal ? ("QG Principal : " + nomCustomQG) : ("Colonie : " + ctx.nom + " — ");
-        if (penaliteRestante) {
-            locEl.textContent = prefixZone + ctx.pays + " - " + ctx.ville + " - Quartier #" + ctx.quartier + " [Pénalité installation : " + penaliteRestante + "]";
-            locEl.style.color = "#f87171";
-        } else {
-            locEl.textContent = prefixZone + ctx.pays + " - " + ctx.ville + " - Quartier #" + ctx.quartier + " (" + (1 + (gameState.colonies || new Array()).length) + " quartier(s))";
-            locEl.style.color = "";
-        }
-    }
-
-    const protRestante = getTempsRestantProtection();
-    const protEl = document.getElementById("player-protection-status");
-    if (protEl) {
-        if (protRestante) {
-            protEl.textContent = "Protection anti-agression active (" + protRestante + ")";
-            protEl.style.color = "#4ade80";
-        } else {
-            protEl.textContent = "Exposé aux attaques (Protection terminée)";
-            protEl.style.color = "#f87171";
-        }
-    }
-
-    const biblioLvl = getBatCivilLevel("bibliotheque");
-    const biblioInfo = document.getElementById("biblio-bonus-info");
-    if (biblioInfo) {
-        biblioInfo.textContent = biblioLvl > 0
-            ? "Bibliothèque Niv. " + biblioLvl + " active : recherches partagées débloquées (Niv. max " + biblioLvl + ", temps réduit à " + Math.round(Math.pow(0.9, biblioLvl) * 100) + "%)."
-            : "Construisez la Bibliothèque municipale (Niv. 1) pour profiter du réseau de recherches partagées.";
-    }
-
-    const bunkerLvl = getBatMilLevel("bunker");
-    const bunkerInfo = document.getElementById("bunker-status-info");
-        if (bunkerInfo) {
-        bunkerInfo.textContent = bunkerLvl > 0
-            ? "Bunker Niv. " + bunkerLvl + " actif : défenses débloquées (temps réduit à " + Math.round(Math.pow(0.9, bunkerLvl) * 100) + " %) | Cap. militaire : " + stats.capMilitaireUsed + " / " + stats.capMilitaireMax
-            : "Construisez le Bunker (Bâtiments militaires) pour débloquer les défenses.";
-    }
-
-    const marcheLvl = getBatCivilLevel("marche");
-    const taxeMarche = Math.max(0, Math.round((10 - marcheLvl * 0.2) * 10) / 10);
-    const marketInfo = document.getElementById("market-status-info");
-    if (marketInfo) {
-        marketInfo.textContent = marcheLvl > 0
-            ? "Le marché Niv. " + marcheLvl + " actif : taxe des marchands = " + taxeMarche + " %."
-            : "Construisez Le marché (Bâtiments civils) pour troquer vos ressources.";
-    }
-    const marketBanner = document.getElementById("market-locked-banner");
-    const marketPanel = document.getElementById("market-panel");
-    if (marketBanner && marketPanel) {
-        marketBanner.classList.toggle("hidden", marcheLvl > 0);
-        marketPanel.classList.toggle("hidden", marcheLvl <= 0);
-    }
-
-    const nonLus = (gameState.courrier || new Array()).filter(function(m) { return !m.lu; }).length;
-    const navMail = document.getElementById("nav-courrier");
-    if (navMail) navMail.textContent = nonLus > 0 ? ("Courrier (" + nonLus + ")") : "Courrier";
-
-    const totalCiv = ctx.batimentsCivils.reduce(function(sum, b) { return sum + b.niveau; }, 0);
-    const totalMil = ctx.batimentsMilitaires.reduce(function(sum, b) { return sum + b.niveau; }, 0);
-    document.getElementById("camp-level").textContent = totalCiv + totalMil;
-
-        const btnAdminPanel = document.getElementById("btn-admin-panel");
-    if (btnAdminPanel) btnAdminPanel.style.display = estCompteAdminPerso() ? "inline-block" : "none";
-    const timersRespawn = document.querySelectorAll(".pillard-respawn-timer");
-    if (timersRespawn.length > 0) {
-        const nowRespawn = Date.now();
-        let doitRafraichirCarte = false;
-        timersRespawn.forEach(function(el) {
-            const fin = Number(el.getAttribute("data-respawn") || 0);
-            const reste = Math.ceil((fin - nowRespawn) / 1000);
-            if (reste <= 0) doitRafraichirCarte = true;
-            else el.textContent = "Régénération dans " + formatDureeSecondes(reste);
-        });
-        if (doitRafraichirCarte && typeof updateMap === "function") updateMap();
-    }
+document.querySelectorAll(".qg-max-sync").forEach(function(el) { el.textContent = stats.qgLvl; });
+const bandeEl = document.getElementById("player-bande-status");
+if (bandeEl) bandeEl.textContent = gameState.bande ? (gameState.bande.nom + " [" + gameState.bande.tag + "] (" + gameState.bande.role + ")") : "Aucune bande";
+if (typeof getClassementComplet === "function") {
+const cl = getClassementComplet();
+const monMail = (currentAccountEmail || "").trim().toLowerCase();
+const moiCl = cl.joueurs.find(function(x) { return (x.email || "").trim().toLowerCase() === monMail; });
+const rankEl = document.getElementById("player-rank-display");
+const ptsEl = document.getElementById("player-points-display");
+if (moiCl && rankEl && ptsEl) {
+rankEl.textContent = "#" + moiCl.rang;
+ptsEl.textContent = moiCl.points.toLocaleString("fr-FR");
+}
+}
+const penaliteRestante = getTempsRestantPenalite10H();
+const locEl = document.getElementById("player-location");
+if (locEl) {
+const nomCustomQG = j.nomCamp ? (j.nomCamp + " — ") : "";
+const prefixZone = ctx.estPrincipal ? ("QG Principal : " + nomCustomQG) : ("Colonie : " + ctx.nom + " — ");
+if (penaliteRestante) {
+locEl.textContent = prefixZone + ctx.pays + " - " + ctx.ville + " - Quartier #" + ctx.quartier + " [Pénalité installation : " + penaliteRestante + "]";
+locEl.style.color = "#f87171";
+} else {
+locEl.textContent = prefixZone + ctx.pays + " - " + ctx.ville + " - Quartier #" + ctx.quartier + " (" + (1 + (gameState.colonies || new Array()).length) + " quartier(s))";
+locEl.style.color = "";
+}
+}
+const protRestante = getTempsRestantProtection();
+const protEl = document.getElementById("player-protection-status");
+if (protEl) {
+if (protRestante) {
+protEl.textContent = "Protection anti-agression active (" + protRestante + ")";
+protEl.style.color = "#4ade80";
+} else {
+protEl.textContent = "Exposé aux attaques (Protection terminée)";
+protEl.style.color = "#f87171";
+}
+}
+const biblioLvl = getBatCivilLevel("bibliotheque");
+const biblioInfo = document.getElementById("biblio-bonus-info");
+if (biblioInfo) {
+biblioInfo.textContent = biblioLvl > 0
+? "Bibliothèque Niv. " + biblioLvl + " active : recherches partagées débloquées (Niv. max " + biblioLvl + ", temps réduit à " + Math.round(Math.pow(0.9, biblioLvl) * 100) + "%)."
+: "Construisez la Bibliothèque municipale (Niv. 1) pour profiter du réseau de recherches partagées.";
+}
+const bunkerLvl = getBatMilLevel("bunker");
+const bunkerInfo = document.getElementById("bunker-status-info");
+if (bunkerInfo) {
+bunkerInfo.textContent = bunkerLvl > 0
+? "Bunker Niv. " + bunkerLvl + " actif : défenses débloquées (temps réduit à " + Math.round(Math.pow(0.9, bunkerLvl) * 100) + " %) | Cap. militaire : " + stats.capMilitaireUsed + " / " + stats.capMilitaireMax
+: "Construisez le Bunker (Bâtiments militaires) pour débloquer les défenses.";
+}
+const marcheLvl = getBatCivilLevel("marche");
+const taxeMarche = Math.max(0, Math.round((10 - marcheLvl * 0.2) * 10) / 10);
+const marketInfo = document.getElementById("market-status-info");
+if (marketInfo) {
+marketInfo.textContent = marcheLvl > 0
+? "Le marché Niv. " + marcheLvl + " actif : taxe des marchands = " + taxeMarche + " %."
+: "Construisez Le marché (Bâtiments civils) pour troquer vos ressources.";
+}
+const marketBanner = document.getElementById("market-locked-banner");
+const marketPanel = document.getElementById("market-panel");
+if (marketBanner && marketPanel) {
+marketBanner.classList.toggle("hidden", marcheLvl > 0);
+marketPanel.classList.toggle("hidden", marcheLvl <= 0);
+}
+const nonLus = (gameState.courrier || new Array()).filter(function(m) { return !m.lu; }).length;
+const navMail = document.getElementById("nav-courrier");
+if (navMail) navMail.textContent = nonLus > 0 ? ("Courrier (" + nonLus + ")") : "Courrier";
+const totalCiv = ctx.batimentsCivils.reduce(function(sum, b) { return sum + b.niveau; }, 0);
+const totalMil = ctx.batimentsMilitaires.reduce(function(sum, b) { return sum + b.niveau; }, 0);
+document.getElementById("camp-level").textContent = totalCiv + totalMil;
+const btnAdminPanel = document.getElementById("btn-admin-panel");
+if (btnAdminPanel) btnAdminPanel.style.display = estCompteAdminPerso() ? "inline-block" : "none";
+const timersRespawn = document.querySelectorAll(".pillard-respawn-timer");
+if (timersRespawn.length > 0) {
+const nowRespawn = Date.now();
+let doitRafraichirCarte = false;
+timersRespawn.forEach(function(el) {
+const fin = Number(el.getAttribute("data-respawn") || 0);
+const reste = Math.ceil((fin - nowRespawn) / 1000);
+if (reste <= 0) doitRafraichirCarte = true;
+else el.textContent = "Régénération dans " + formatDureeSecondes(reste);
+});
+if (doitRafraichirCarte && typeof updateMap === "function") updateMap();
+}
 }
 function toggleYieldPanel() {
 
