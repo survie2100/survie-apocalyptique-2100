@@ -281,6 +281,13 @@ if (!gameState.filesProduction) gameState.filesProduction = { batiments: new Arr
 if (!Array.isArray(gameState.filesProduction.batiments)) gameState.filesProduction.batiments = new Array();
 const bQg = (gameState.batimentsCivils || new Array()).find(function(b) { return b.id === "qg"; });
 if (bQg) bQg.coutEnergie = 0;
+[gameState].concat(gameState.colonies || new Array()).forEach(function(z) {
+    const dRad = (z.defenses || new Array()).find(function(d) { return d.id === "radar"; });
+    if (dRad) {
+        delete dRad.maxQuantite;
+        dRad.effetTexte = "Cumulable : -5% défense ennemie par Radar (max -50%) | Détruit à 100% par frappe de Missile";
+    }
+});
 def.recherches.forEach(function(rDef) {
 const existante = gameState.recherches.find(function(r) { return r.id === rDef.id; });
 if (!existante) {
