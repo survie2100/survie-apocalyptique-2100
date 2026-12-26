@@ -354,59 +354,21 @@ async function handleLogout() {
     document.getElementById("auth-modal").classList.remove("hidden");
 }
 function handleAdminAddTestResources() {
-if (!estAdminAutorise(currentAccountEmail)) return;
-gameState.ressources.nourriture += 50000;
-gameState.ressources.eau += 50000;
-gameState.ressources.metaux += 99999;
-gameState.ressources.metauxRares += 9999;
-gameState.ressources.carburant += 10000;
-saveCurrentPlayerState();
-updateUI();
+    if (!estAdminAutorise(currentAccountEmail)) return;
+    const ctx = (typeof getActiveQuartierContext === "function") ? getActiveQuartierContext() : gameState;
+    ctx.ressources.nourriture += 50000;
+    ctx.ressources.eau += 50000;
+    ctx.ressources.metaux += 99999;
+    ctx.ressources.metauxRares += 9999;
+    ctx.ressources.carburant += 10000;
+    saveCurrentPlayerState();
+    updateUI();
 }
 function handleAdminFinishTimers() {
-if (!estAdminAutorise(currentAccountEmail)) return;
-const fp = gameState.filesProduction || { batiments: new Array(), recherche: null, armee: null, defense: null };
-while (fp.batiments && fp.batiments.length > 0) {
-const actif = fp.batiments.shift();
-const liste = (actif.categorie === "civil") ? gameState.batimentsCivils : gameState.batimentsMilitaires;
-const bat = liste.find(function(b) { return b.id === actif.id; });
-if (bat) {
-bat.niveau++;
-const mult = bat.multCout || 1.6;
-bat.coutMetaux = Math.floor(bat.coutMetaux * mult);
-if (bat.coutMetauxRares > 0) bat.coutMetauxRares = Math.ceil(bat.coutMetauxRares * (mult - 0.1));
-}
-}
-if (fp.recherche) {
-const rech = gameState.recherches.find(function(r) { return r.id === fp.recherche.id; });
-if (rech) {
-rech.niveau++;
-rech.coutMetaux = Math.floor(rech.coutMetaux * 1.65);
-rech.coutMetauxRares = Math.ceil(rech.coutMetauxRares * 1.55);
-}
-fp.recherche = null;
-}
-if (fp.armee) {
-const listeA = (fp.armee.type === "sol") ? gameState.unitesSol : gameState.vehicules;
-const objA = listeA.find(function(x) { return x.id === fp.armee.id; });
-if (objA) objA.quantite += fp.armee.restants;
-fp.armee = null;
-}
-if (fp.defense) {
-const defObj = gameState.defenses.find(function(x) { return x.id === fp.defense.id; });
-if (defObj) defObj.quantite += fp.defense.restants;
-fp.defense = null;
-}
-if (Array.isArray(gameState.deplacementsEnCours) && gameState.deplacementsEnCours.length > 0) {
-const now = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-gameState.deplacementsEnCours.forEach(function(tr) {
-tr.arriveeTimestamp = now - 1000;
-tr.retourTimestamp = now - 1000;
-});
-traiterDeplacementsTempsReel();
-}
-saveCurrentPlayerState();
-renderTout();
+    if (!estAdminAutorise(currentAccountEmail)) return;
+    if (typeof adminTerminerFilesInstantanement === "function") {
+        adminTerminerFilesInstantanement();
+    }
 }
 function handleAdminResetWorld() {
 if (!estAdminAutorise(currentAccountEmail)) return;
