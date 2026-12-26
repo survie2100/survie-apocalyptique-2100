@@ -152,25 +152,36 @@
                             el("li", { text: "🛡️ Création de Bandes avec blason personnalisé, alliances, guerres et 3 jours de protection débutant" })
                         ]),
                         el("div", { className: "landing-links-row" }, [
-                            el("button", {
-                                type: "button",
-                                className: "landing-wip-btn",
-                                text: "🎬 Vidéo explicative complète (En cours de construction)",
-                                onclick: function() { alert("🚧 La vidéo explicative complète du gameplay est actuellement en cours de construction ! Revenez très bientôt."); }
-                            }),
-                            el("button", {
-                                type: "button",
-                                className: "landing-wip-btn",
-                                text: "💬 Discord officiel (En cours de construction)",
-                                onclick: function() { alert("🚧 Le serveur Discord communautaire est en cours de construction ! En attendant, contactez-nous par e-mail : casualgamerbelge@gmail.com"); }
-                            }),
-                            el("button", {
-                                type: "button",
-                                className: "landing-wip-btn",
-                                text: "📺 Chaîne YouTube (En cours de construction)",
-                                onclick: function() { alert("🚧 La chaîne YouTube officielle est en cours de construction ! En attendant, contactez-nous par e-mail : casualgamerbelge@gmail.com"); }
-                            })
-                        ])
+    el("a", {
+        href: "guide.html",
+        className: "start-game-btn",
+        style: "text-decoration:none;width:auto;padding:8px 16px;margin:0;",
+        text: "📖 Guide Officiel & Wiki"
+    }),
+    el("a", {
+        href: "https://discord.gg/rdAdanPzsE",
+        target: "_blank",
+        rel: "noopener noreferrer",
+        className: "random-btn",
+        style: "text-decoration:none;padding:8px 14px;border-color:#5865F2;color:#c7d2fe;",
+        text: "💬 Rejoindre le Discord"
+    }),
+    el("a", {
+        href: "https://www.youtube.com/watch?v=hZyZpJLn_pM&list=PLMuL02h-MWjs",
+        target: "_blank",
+        rel: "noopener noreferrer",
+        className: "random-btn",
+        style: "text-decoration:none;padding:8px 14px;border-color:#ef4444;color:#fecaca;",
+        text: "📺 Chaîne YouTube"
+    }),
+    el("a", {
+        href: "confidentialite.html",
+        className: "random-btn",
+        style: "text-decoration:none;padding:8px 14px;",
+        text: "🔒 Confidentialité"
+    })
+])
+
                     ]),
                     el("div", { className: "landing-video-card" }, [
                         teaserVideo,
@@ -727,7 +738,6 @@ root.appendChild(adminModal);
 root.appendChild(topBar);
 root.appendChild(mainContainer);
 injecterPubAdSense("ad-slot-landing-728x90", "ad-landing-footer", "4828847279", 728, 90);
-injecterPubAdSense("ad-slot-game-728x90", "ad-game-footer", "4828847279", 728, 90);
 injecterPubAdSense("ad-slot-left-160x600", "ad-rail-left", "3424229241", 160, 600);
 injecterPubAdSense("ad-slot-right-160x600", "ad-rail-right", "3424229241", 160, 600);
 try {
