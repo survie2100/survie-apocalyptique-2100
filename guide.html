@@ -3,158 +3,907 @@
 	<head>
 		<meta charset="UTF-8">
 			<meta name="viewport" content="width=device-width, initial-scale=1.0">
-				<title>Guide Officiel & Wiki — Survie Apocalyptique : Europe 2100</title>
-				<meta name="description" content="Guide complet du survivant pour Survie Apocalyptique : Europe 2100. Découvrez les 26 bâtiments, les 24 technologies, les unités militaires, le commerce et les Bandes.">
+				<title>Guide Officiel & Wiki Complet — Survie Apocalyptique : Europe 2100</title>
+				<meta name="description" content="Wiki officiel de Survie Apocalyptique : Europe 2100. Guide visuel des 3 premiers jours, liste des 26 bâtiments, 24 recherches, unités, véhicules et défenses.">
 					<meta name="google-adsense-account" content="ca-pub-4181143771368128">
 						<script async="" src="https://googlesyndication.com" crossorigin="anonymous"></script>
 						<style>
-							body { background:#141210; color:#e7e5e4; font-family:'Segoe UI',sans-serif; line-height:1.7; margin:0; padding:0; }
-							.wrap { max-width:960px; margin:0 auto; padding:28px 20px; }
-							header { border-bottom:2px solid #d97706; padding-bottom:16px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
-							h1 { color:#fbbf24; margin:0; font-size:1.8rem; }
-							h2 { color:#f59e0b; border-left:4px solid #f59e0b; padding-left:12px; margin-top:32px; }
-							h3 { color:#fde047; margin-top:20px; }
-							.card { background:#1c1917; border:1px solid #44403c; border-radius:10px; padding:18px; margin:16px 0; }
+							body { background:#141210; color:#e7e5e4; font-family:'Segoe UI',sans-serif; line-height:1.65; margin:0; padding:0; }
+							.wrap { max-width:1080px; margin:0 auto; padding:26px 20px; }
+							header { border-bottom:2px solid #d97706; padding-bottom:16px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+							h1 { color:#fbbf24; margin:0; font-size:1.75rem; }
+							h2 { color:#f59e0b; border-left:4px solid #f59e0b; padding-left:12px; margin-top:28px; }
+							h3 { color:#fde047; margin-top:0; }
+							.card { background:#1c1917; border:1px solid #44403c; border-radius:10px; padding:18px; margin:14px 0; }
+							.tabs-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:22px; background:#1c1917; padding:10px; border-radius:10px; border:1px solid #44403c; position:sticky; top:8px; z-index:50; }
+							.tab-btn { background:#292524; color:#d6d3d1; border:1px solid #57534e; padding:9px 15px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:0.9rem; transition:0.15s; }
+							.tab-btn:hover { border-color:#f59e0b; color:#fbbf24; }
+							.tab-btn.active { background:#d97706; color:#fff; border-color:#fbbf24; }
+							.tab-panel { display:block; }
+							.tab-panel.hidden { display:none; }
+							.day-card { display:grid; grid-template-columns:150px 1fr; gap:18px; align-items:center; background:#1c1917; border:1px solid #44403c; border-left:5px solid #4ade80; border-radius:10px; padding:18px; margin:16px 0; }
+							.day-card img { width:140px; height:140px; object-fit:cover; border-radius:8px; border:1px solid #57534e; background:#141210; }
+							.day-card ul { margin:8px 0 0 0; padding-left:20px; }
+							.day-card li { margin-bottom:6px; }
+							.bilan-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-top:14px; }
+							.bilan-item { background:#141210; border:1px solid #d97706; border-radius:8px; padding:14px; text-align:center; }
+							.bilan-item img { width:72px; height:72px; object-fit:cover; border-radius:8px; margin-bottom:8px; border:1px solid #57534e; }
+							.bilan-item strong { display:block; color:#fbbf24; font-size:1.05rem; margin-bottom:4px; }
+							.bilan-item span { font-size:0.88rem; color:#d6d3d1; }
 							table { width:100%; border-collapse:collapse; margin:14px 0; background:#1c1917; }
-							th, td { border:1px solid #44403c; padding:10px; text-align:left; font-size:0.92rem; }
+							th, td { border:1px solid #44403c; padding:10px; text-align:left; font-size:0.9rem; vertical-align:top; }
 							th { background:#292524; color:#fbbf24; }
+							tr:nth-child(even) td { background:#181513; }
+							.badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:0.78rem; font-weight:bold; background:#292524; color:#fbbf24; border:1px solid #57534e; }
 							a.btn { display:inline-block; background:#d97706; color:#fff; text-decoration:none; padding:9px 16px; border-radius:6px; font-weight:bold; }
 							footer { margin-top:40px; padding-top:18px; border-top:1px solid #44403c; font-size:0.88rem; color:#a8a29e; text-align:center; }
 							footer a { color:#fbbf24; margin:0 10px; }
+							@media (max-width:650px) { .day-card { grid-template-columns:1fr; } .day-card img { width:100%; height:160px; } }
 						</style>
 					</head>
 	<body>
 		<div class="wrap">
 			<header>
 				<div>
-					<h1>📖 Guide Officiel — Survie Apocalyptique : Europe 2100</h1>
-					<p style="margin:4px 0 0 0;color:#a8a29e;">Manuel complet de stratégie, gestion de campement et tactique militaire</p>
+					<h1>📖 Guide Officiel &amp; Wiki — Survie Apocalyptique : Europe 2100</h1>
+					<p style="margin:4px 0 0 0;color:#a8a29e;">Feuille de route des 3 premiers jours, bâtiments, technologies et tactique militaire</p>
 				</div>
 				<a href="index.html" class="btn">⬅️ Retourner au Jeu</a>
 			</header>
 
 			<div class="card">
-				<p>
-					<strong>Survie Apocalyptique : Europe 2100</strong> est un jeu de stratégie et de gestion multijoueur en temps réel jouable gratuitement sur navigateur, sans téléchargement et garanti sans mécaniques Pay-to-Win. Plongé dans une Europe dévastée en l'an 2100, chaque joueur prend la tête d'un quartier de survivants parmi 44 pays européens et des centaines de villes réelles.
+				<p style="margin:0;">
+					<strong>Survie Apocalyptique : Europe 2100</strong> est un jeu de stratégie et de gestion multijoueur en temps réel jouable gratuitement sur navigateur PC, sans téléchargement et garanti sans mécaniques Pay-to-Win. Prenez les commandes d'un quartier de survivants parmi <strong>44 pays d'Europe</strong> et développez votre empire à votre rythme.
 				</p>
 			</div>
 
-			<h2>1. Débuter dans les Terres Désolées : les premiers pas</h2>
-			<p>
-				À votre arrivée sur la carte d'Europe, vous disposez d'un quartier de départ protégé pendant <strong>72 heures contre toute agression extérieure</strong>. Cette période initiale est essentielle pour poser les bases de votre économie avant d'entrer dans l'arène multijoueur :
-			</p>
-			<ul>
-				<li>
-					<strong>Construisez immédiatement votre Quartier Général (QG) :</strong> Chaque niveau du QG débloque le niveau maximum de vos autres infrastructures et octroie <strong>+15 cases de terrain constructible</strong>.
-				</li>
-				<li>
-					<strong>Sécurisez l'énergie et la main-d'œuvre :</strong> Érigez des <em>Panneaux solaires</em> pour alimenter vos machines et des <em>Cabanes de gamin</em> pour héberger les survivants nécessaires au fonctionnement de vos chantiers.
-				</li>
-				<li>
-					<strong>Lancez vos premières lignes de production :</strong> Le <em>Champ de tomates</em>, le <em>Puits rafistolé</em> et le <em>Centre de tri</em> assurent un flux continu de Nourriture, d'Eau et de Métaux.
-				</li>
-				<li>
-					<strong>Protégez vos réserves :</strong> Dès que vos stocks approchent du plafond, construisez un <em>Garde-manger & Citernes</em>, un <em>Entrepôt de ferraille</em> et des <em>Réservoirs blindés</em> afin d'éviter toute perte de production.
-				</li>
-			</ul>
+			<nav class="tabs-bar" aria-label="Sections du guide">
+				<button type="button" class="tab-btn active" onclick="openGuideTab('tab-premiers-pas', this)">🚀 Mes Premiers Pas (3 Jours)</button>
+				<button type="button" class="tab-btn" onclick="openGuideTab('tab-batiments', this)">🏗️ Les 26 Bâtiments</button>
+				<button type="button" class="tab-btn" onclick="openGuideTab('tab-recherches', this)">🔬 Les 24 Recherches</button>
+				<button type="button" class="tab-btn" onclick="openGuideTab('tab-unites', this)">⚔️ Armée, Véhicules &amp; Défenses</button>
+				<button type="button" class="tab-btn" onclick="openGuideTab('tab-diplomatie', this)">🏴 Marché, Bandes &amp; Colonies</button>
+			</nav>
 
-			<h2>2. Les 5 Ressources Vitales et l'Économie</h2>
-			<table>
-				<thead>
-					<tr>
-						<th>Ressource</th>
-						<th>Bâtiments de production</th>
-						<th>Rôle principal</th>
-						<th>Taux Marché</th>
-					</tr>
-				</thead>
-				<tbody>
-					<tr>
-						<td>
-							<strong>Nourriture</strong>
-						</td>
-						<td>Champ de tomates, Abattoir du boucher</td>
-						<td>Recrutement et solde alimentaire horaire des troupes</td>
-						<td>Valeur 1</td>
-					</tr>
-					<tr>
-						<td>
-							<strong>Eau</strong>
-						</td>
-						<td>Puits rafistolé, Station d'épuration</td>
-						<td>Construction des bâtiments et entretien des renforts</td>
-						<td>Valeur 1</td>
-					</tr>
-					<tr>
-						<td>
-							<strong>Métaux</strong>
-						</td>
-						<td>Centre de tri</td>
-						<td>Structure de tous les bâtiments, blindages et recherches</td>
-						<td>Valeur 3</td>
-					</tr>
-					<tr>
-						<td>
-							<strong>Métaux rares</strong>
-						</td>
-						<td>Mine condamnée</td>
-						<td>Technologies avancées, véhicules lourds et missiles</td>
-						<td>Valeur 7</td>
-					</tr>
-					<tr>
-						<td>
-							<strong>Carburant</strong>
-						</td>
-						<td>Pompe à essence</td>
-						<td>Déplacements des convois, raids, colonisation et missiles</td>
-						<td>Valeur 5</td>
-					</tr>
-				</tbody>
-			</table>
+			<!-- ONGLET 1 : MES PREMIERS PAS -->
+			<section id="tab-premiers-pas" class="tab-panel">
+				<h2>🚀 Guide de survie des 3 premiers jours (72h de protection)</h2>
+				<p>
+					À la création de votre survivant, vous bénéficiez d'une <strong>protection anti-agression de 72 heures (3 jours)</strong>. Aucun joueur ne peut vous attaquer durant cette période (sauf si vous attaquez vous-même un autre joueur).
+				</p>
 
-			<h2>3. La Bibliothèque Municipale & l'Arbre Technologique</h2>
-			<p>
-				Dès que votre Quartier Général atteint le niveau 2, la construction de la <strong>Bibliothèque municipale</strong> ouvre l'accès aux <strong>24 technologies scientifiques</strong> du jeu. Chaque niveau de Bibliothèque augmente le plafond maximal de vos recherches et réduit leur durée de 10 %.
-			</p>
-			<ul>
-				<li>
-					<strong>Technologies économiques :</strong> <em>Production de vivres</em>, <em>Production d'eau potable</em>, <em>Fonderie</em>, <em>Détecteur de métaux</em> et <em>Pompe à pétrole</em> augmentent chacune de +10 % par niveau le rendement horaire de la ressource associée.
-				</li>
-				<li>
-					<strong>Urbanisme et logistique :</strong> <em>Baliser</em> (+20 % de terrain par niveau), <em>Planification de chantier</em> (+1 file de construction tous les 2 niveaux) et <em>Souveraineté Territoriale</em> (+1 colonie supplémentaire par niveau).
-				</li>
-				<li>
-					<strong>Technologies militaires :</strong> <em>Club de tir</em>, <em>Salle de musculation</em>, <em>Terrain d'athlétisme</em>, <em>Blindage</em> et <em>Amélioration des munitions</em> renforcent directement l'attaque, la défense et la vitesse de vos divisions.
-				</li>
-			</ul>
+				<div class="day-card">
+					<img src="assets/images/bat_qg.png" alt="Quartier Général">
+						<div>
+							<h3>📅 Jour 1 (0h → 24h) : L'étincelle de civilisation</h3>
+							<ul>
+								<li>
+									<strong>Posez les fondations :</strong> Construisez le <strong>Quartier Général (Niv. 1)</strong>, puis <strong>Panneaux solaires (Niv. 1)</strong> et <strong>Cabane de gamin (Niv. 1)</strong> pour avoir de l'énergie et des travailleurs.
+								</li>
+								<li>
+									<strong>Lancez la production :</strong> Montez <strong>Champ de tomates (Niv. 1-2)</strong>, <strong>Puits rafistolé (Niv. 1-2)</strong> et <strong>Centre de tri (Niv. 1-2)</strong>.
+								</li>
+								<li>
+									<strong>Débloquez la science :</strong> Passez le <strong>QG au Niv. 2</strong>, construisez <strong>La grue (Niv. 1)</strong> puis la <strong>Bibliothèque municipale (Niv. 1)</strong> pour lancer <em>Production de vivres</em> et <em>Fonderie</em>.
+								</li>
+								<li>
+									<strong>Préparez la nuit :</strong> Construisez <strong>Garde-manger &amp; Citernes</strong> et <strong>Entrepôt de ferraille</strong> pour ne rien perdre pendant votre sommeil.
+								</li>
+							</ul>
+						</div>
+					</div>
 
-			<h2>4. Stratégie Militaire, Espionnage et Combats Tactiques</h2>
-			<p>
-				Les affrontements dans <em>Survie Apocalyptique : Europe 2100</em> se déroulent en <strong>20 tours maximum</strong> où chaque type d'unité agit selon son initiative (vitesse) et sa cadence de tir :
-			</p>
-			<ul>
-				<li>
-					<strong>Infanterie :</strong> <em>Les Fous</em> (rapides et économiques), le <em>Combattant</em> (robuste), le <em>Soldat</em> (polyvalent, bonus contre l'infanterie légère) et l'<em>Artilleur</em> (+50 % de dégâts contre les véhicules blindés).
-				</li>
-				<li>
-					<strong>Véhicules blindés :</strong> Le <em>Camion mitrailleuse</em> (transport de 50 soldats et 2 000 de fret), le <em>Buggy à lames</em> (rapide, redoutable contre l'infanterie), le <em>Tank</em> (char lourd à fort blindage), l'<em>Hélicoptère Vietnam</em> (+100 % contre l'infanterie) et le <em>Convoi exceptionnel</em> (permet de fonder de nouvelles colonies).
-				</li>
-				<li>
-					<strong>Renseignement :</strong> La <em>Tour d'observation</em> et les commandos d'<em>Espionnes</em> permettent de sonder les ressources et garnisons adverses avant d'engager un raid, ou de détecter la composition d'une attaque entrante.
-				</li>
-			</ul>
+				<div class="day-card">
+					<img src="assets/images/unit_fous.png" alt="Les Fous">
+						<div>
+							<h3>📅 Jour 2 (24h → 48h) : Industrialisation &amp; Premiers Pillards</h3>
+							<ul>
+								<li>
+									<strong>Montez en puissance :</strong> Passez le <strong>QG au Niv. 3</strong>, débloquez la <strong>Mine condamnée</strong> (Métaux rares) et l'<strong>Hôtel barricadé</strong> (+60 civils/niv).
+								</li>
+								<li>
+									<strong>Ouvrez la Caserne :</strong> Construisez la <strong>Caserne (Niv. 1 → 3)</strong> et recrutez vos premiers <strong>Fous</strong> (15 à 25 unités).
+								</li>
+								<li>
+									<strong>Premiers raids PvE (sans casser votre bouclier) :</strong> Ouvrez la <strong>Carte (Europe)</strong> et attaquez les camps marqués <strong>« Pillard Faiblard »</strong> dans votre ville pour récolter de gros butins !
+								</li>
+								<li>
+									<strong>Lancez le Carburant :</strong> Passez le <strong>QG au Niv. 4</strong> et construisez la <strong>Pompe à essence (Niv. 1)</strong> et les <strong>Réservoirs blindés (Niv. 1)</strong>.
+								</li>
+							</ul>
+						</div>
+					</div>
 
-			<h2>5. Diplomatie, Bandes et Alliances</h2>
-			<p>
-				En fondant ou rejoignant une <strong>Bande</strong>, les joueurs bénéficient d'une taxe commerciale réduite à 5 % entre membres, d'un canal radio privé, d'un blason personnalisé, de garnisons de coalition pour défendre leurs quartiers mutuellement, ainsi que de pactes d'alliance ou déclarations de guerre à l'échelle européenne.
-			</p>
+				<div class="day-card">
+					<img src="assets/images/veh_camion.png" alt="Camion mitrailleuse">
+						<div>
+							<h3>📅 Jour 3 (48h → 72h) : Blindés, Défenses &amp; Fin de protection</h3>
+							<ul>
+								<li>
+									<strong>Sécurisez votre quartier :</strong> Montez le <strong>QG au Niv. 5-6</strong>, construisez la <strong>Muraille (Niv. 2)</strong>, la <strong>Tour d'observation (Niv. 1-2)</strong> et le <strong>Bunker (Niv. 1-2)</strong>.
+								</li>
+								<li>
+									<strong>Installez vos défenses :</strong> Produisez quelques <strong>Tours de garde</strong> et <strong>Bunkers à ras de sol</strong> dans l'onglet <em>Défenses</em>.
+								</li>
+								<li>
+									<strong>Débloquez les véhicules :</strong> Montez la <strong>Caserne au Niv. 5</strong> et construisez les <strong>Hangars (Niv. 1-2)</strong> pour assembler des <strong>Camions mitrailleuse</strong> et des <strong>Buggys à lames</strong>.
+								</li>
+								<li>
+									<strong>Rejoignez ou fondez une Bande :</strong> Rendez-vous dans <strong>Ma Bande</strong> pour intégrer un clan actif ou fonder le vôtre.
+								</li>
+							</ul>
+						</div>
+					</div>
+
+				<div class="card" style="border:2px solid #f59e0b;background:linear-gradient(180deg,#1c1917,#292524);">
+					<h3 style="color:#fbbf24;font-size:1.25rem;margin-bottom:6px;">🏆 Où pouvez-vous arriver après ces 3 premiers jours (Bilan à 72h) ?</h3>
+					<p style="margin-bottom:12px;">En jouant régulièrement (2 à 3 passages de 10 minutes par jour), voici l'empire que vous aurez bâti à la fin de votre bouclier débutant :</p>
+					<div class="bilan-grid">
+						<div class="bilan-item">
+							<img src="assets/images/bat_qg.png" alt="QG 5-6">
+								<strong>QG Niveau 5 à 6</strong>
+								<span>160 à 200 cases de terrain exploitées et tous les bâtiments débloqués.</span>
+							</div>
+						<div class="bilan-item">
+							<img src="assets/images/bat_abattoir.png" alt="Production">
+								<strong>+350 à +600 / heure</strong>
+								<span>Production nette en Nourriture, Eau &amp; Métaux (+100/h en Rares &amp; Carburant).</span>
+							</div>
+						<div class="bilan-item">
+							<img src="assets/images/bat_biblio.png" alt="Technologies">
+								<strong>10 à 14 Technologies</strong>
+								<span>Recherches Niv. 2 à 4 (Baliser, Imprimerie, Club de tir, Blindage).</span>
+							</div>
+						<div class="bilan-item">
+							<img src="assets/images/veh_tank.png" alt="Armée">
+								<strong>40 à 60 Unités &amp; Véhicules</strong>
+								<span>Infanterie, Camions, Buggys et une première ligne de Tours &amp; Bunkers.</span>
+							</div>
+						<div class="bilan-item">
+							<img src="assets/images/veh_convoi.png" alt="Colonie">
+								<strong>Cap sur la 1ère Colonie</strong>
+								<span>Prêt à débloquer le Convoi exceptionnel pour fonder votre 2e quartier !</span>
+							</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- ONGLET 2 : LES 26 BÂTIMENTS -->
+			<section id="tab-batiments" class="tab-panel hidden">
+				<h2>🏗️ Les 18 Bâtiments Civils</h2>
+				<p>
+					Le niveau maximum de tous vos bâtiments est égal au niveau actuel de votre <strong>Quartier Général</strong>.
+				</p>
+				<table>
+					<thead>
+						<tr>
+							<th>Bâtiment Civil</th>
+							<th>Prérequis</th>
+							<th>Utilité &amp; Bonus</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<strong>Quartier général (QG)</strong>
+							</td>
+							<td>Aucun</td>
+							<td>
+								Débloque le niveau max des bâtiments et octroie <strong>+15 terrains / niv</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>La grue</strong>
+							</td>
+							<td>QG Niv. 2</td>
+							<td>
+								Réduit de <strong>-25 % par niveau</strong> le temps de construction des bâtiments civils.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Cabane de gamin</strong>
+							</td>
+							<td>Aucun</td>
+							<td>
+								Augmente la capacité civile de <strong>+10 places / niv</strong> pour alimenter vos chantiers.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Hôtel barricadé</strong>
+							</td>
+							<td>QG 3, Cabane 3</td>
+							<td>
+								Logement collectif offrant <strong>+60 places civiles / niv</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Champ de tomates</strong>
+							</td>
+							<td>Aucun</td>
+							<td>
+								Produit de la <strong>Nourriture</strong> progressivement (base 15/h × niv × 1,1^niv).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Abattoir du boucher</strong>
+							</td>
+							<td>QG 3, Tomates 3, Puits 2</td>
+							<td>
+								Production massive de <strong>Nourriture</strong> (base 65/h × niv × 1,1^niv).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Puits rafistolé</strong>
+							</td>
+							<td>Aucun</td>
+							<td>
+								Produit de l'<strong>Eau</strong> progressivement (base 15/h × niv × 1,1^niv).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Station d'épuration</strong>
+							</td>
+							<td>QG 3, Puits 3, Solaire 2</td>
+							<td>
+								Production avancée d'<strong>Eau</strong> (base 65/h × niv × 1,1^niv).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Centre de tri</strong>
+							</td>
+							<td>Aucun</td>
+							<td>
+								Produit des <strong>Métaux</strong> (base 35/h × niv × 1,1^niv).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Mine condamnée</strong>
+							</td>
+							<td>QG 3, Centre de tri 3</td>
+							<td>
+								Extrait des <strong>Métaux rares</strong> (base 15/h × niv × 1,1^niv).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Pompe à essence</strong>
+							</td>
+							<td>QG 4, Mine 2</td>
+							<td>
+								Produit du <strong>Carburant</strong> indispensable aux véhicules et missiles (base 20/h).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Garde-manger &amp; Citernes</strong>
+							</td>
+							<td>QG Niv. 1</td>
+							<td>Augmente la capacité de stockage de Nourriture et Eau (+60 % / niv, base 1 000).</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Entrepôt de ferraille</strong>
+							</td>
+							<td>QG Niv. 1</td>
+							<td>Augmente la capacité de stockage de Métaux et Métaux rares (+60 % / niv, base 2 500).</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Réservoirs blindés</strong>
+							</td>
+							<td>QG 2, Pompe 1</td>
+							<td>Augmente la capacité de stockage de Carburant (+60 % / niv, base 500).</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Panneaux solaires</strong>
+							</td>
+							<td>Aucun</td>
+							<td>Fournit +30 Énergie fixe / niv sans consommer de travailleurs.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Centrale nucléaire</strong>
+							</td>
+							<td>QG 6, Solaire 5, Courant 3</td>
+							<td>Fournit +250 Énergie fixe / niv pour les grands empires.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Bibliothèque municipale</strong>
+							</td>
+							<td>QG 2, Solaire 1</td>
+							<td>Débloque les recherches (plafond = niv. Bibliothèque) et réduit leur durée de -10 % / niv.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Le marché</strong>
+							</td>
+							<td>QG 5, Bibliothèque 3</td>
+							<td>Permet le troc entre vos propres ressources et réduit la taxe marchande de -0,2 % / niv (base 10 %).</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<h2>🛡️ Les 8 Bâtiments Militaires</h2>
+				<table>
+					<thead>
+						<tr>
+							<th>Bâtiment Militaire</th>
+							<th>Prérequis</th>
+							<th>Utilité &amp; Bonus</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<strong>Caserne</strong>
+							</td>
+							<td>QG 2, Grue 2, Biblio 2</td>
+							<td>
+								Débloque l'infanterie et ajoute <strong>+30 Capacité militaire / niv</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Centre d'entraînement</strong>
+							</td>
+							<td>Caserne 3, Athlétisme 1</td>
+							<td>
+								Réduit de <strong>-10 % / niv</strong> le temps de recrutement de l'infanterie.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Hangars</strong>
+							</td>
+							<td>Caserne Niv. 5</td>
+							<td>
+								Débloque les véhicules blindés et réduit leur assemblage de <strong>-10 % / niv</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Tour d'observation</strong>
+							</td>
+							<td>QG 5, Caserne 3</td>
+							<td>Débloque L'Espionne, +10 % réussite espionnage, +10 % contre-espionnage et détecte les attaques entrantes.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Muraille</strong>
+							</td>
+							<td>QG 5, Caserne 2</td>
+							<td>
+								Renforce visuellement le camp et accorde <strong>+20 % de défense globale / niv</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Bunker</strong>
+							</td>
+							<td>QG 6, Muraille 2, Blindage 1</td>
+							<td>
+								Débloque l'onglet <em>Défenses</em> et réduit de <strong>-10 % / niv</strong> la construction des tourelles.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Garnison de Coalition</strong>
+							</td>
+							<td>QG 4, Caserne 3, Tour 2</td>
+							<td>
+								Accueille des troupes de renfort des membres de votre <strong>Bande</strong> (50 places au Niv. 1).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Camp d'Accueil d'Ami</strong>
+							</td>
+							<td>QG 3, Caserne 2, Tour 1</td>
+							<td>
+								Accueille les renforts d'<strong>1 Ami hors-bande</strong> (25 places au Niv. 1).
+							</td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
+
+			<!-- ONGLET 3 : LES 24 RECHERCHES -->
+			<section id="tab-recherches" class="tab-panel hidden">
+				<h2>🔬 Les 24 Recherches Scientifiques</h2>
+				<p>
+					Les recherches sont <strong>globales à tout votre empire</strong> : elles s'appliquent simultanément à votre QG Principal et à toutes vos Colonies.
+				</p>
+				<table>
+					<thead>
+						<tr>
+							<th>Catégorie</th>
+							<th>Recherche</th>
+							<th>Effet par niveau</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<span class="badge">Économie</span>
+							</td>
+							<td>
+								<strong>Production de vivres</strong>
+							</td>
+							<td>+10 % de production horaire de Nourriture par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Économie</span>
+							</td>
+							<td>
+								<strong>Production d'eau potable</strong>
+							</td>
+							<td>+10 % de production horaire d'Eau par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Économie</span>
+							</td>
+							<td>
+								<strong>Au courant</strong>
+							</td>
+							<td>+10 % de production totale d'Énergie par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Économie</span>
+							</td>
+							<td>
+								<strong>Fonderie</strong>
+							</td>
+							<td>+10 % de production horaire de Métaux par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Économie</span>
+							</td>
+							<td>
+								<strong>Détecteur de métaux</strong>
+							</td>
+							<td>+10 % de production horaire de Métaux rares par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Économie</span>
+							</td>
+							<td>
+								<strong>Pompe à pétrole</strong>
+							</td>
+							<td>+10 % de production horaire de Carburant par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Urbanisme</span>
+							</td>
+							<td>
+								<strong>Baliser</strong>
+							</td>
+							<td>
+								<strong>+20 % de capacité de Terrain</strong> par niveau sur chaque quartier.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Urbanisme</span>
+							</td>
+							<td>
+								<strong>Planification de chantier</strong>
+							</td>
+							<td>+1 chantier de construction simultané tous les niveaux pairs (Niv. 2, 4, 6…).</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Urbanisme</span>
+							</td>
+							<td>
+								<strong>Urbanisme &amp; Logement</strong>
+							</td>
+							<td>+15 % de Capacité civile maximale par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Urbanisme</span>
+							</td>
+							<td>
+								<strong>Imprimerie</strong>
+							</td>
+							<td>Réduit de -10 % par niveau le coût en ressources des recherches.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Logistique</span>
+							</td>
+							<td>
+								<strong>Optimisation logistique</strong>
+							</td>
+							<td>Réduit de -10 % par niveau le coût des bâtiments de stockage.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Expansion</span>
+							</td>
+							<td>
+								<strong>Souveraineté Territoriale</strong>
+							</td>
+							<td>Autorise +1 colonie supplémentaire par niveau (base : 2 colonies max).</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Coalition</span>
+							</td>
+							<td>
+								<strong>Intendance de Coalition</strong>
+							</td>
+							<td>Réduit de -10 % / niv l'entretien en Eau et Carburant des troupes alliées en garnison.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Coalition</span>
+							</td>
+							<td>
+								<strong>Accords de Garnison Privée</strong>
+							</td>
+							<td>+20 % de capacité d'accueil sur le Camp d'Accueil d'Ami par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Militaire</span>
+							</td>
+							<td>
+								<strong>Logistique &amp; Casernement</strong>
+							</td>
+							<td>+15 % de Capacité militaire maximale par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Militaire</span>
+							</td>
+							<td>
+								<strong>Qualité chaîne de production</strong>
+							</td>
+							<td>Réduit de -10 % / niv le coût de fabrication de l'infanterie et des véhicules.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Infanterie</span>
+							</td>
+							<td>
+								<strong>On s'engage !</strong>
+							</td>
+							<td>Réduit le temps de recrutement des unités terrestres par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Infanterie</span>
+							</td>
+							<td>
+								<strong>Club de tir</strong>
+							</td>
+							<td>+10 % d'Attaque sur toutes les unités terrestres par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Infanterie</span>
+							</td>
+							<td>
+								<strong>Salle de musculation</strong>
+							</td>
+							<td>+10 % de Défense sur toutes les unités terrestres par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Infanterie</span>
+							</td>
+							<td>
+								<strong>Terrain athlétisme</strong>
+							</td>
+							<td>+20 % de Vitesse sur toutes les unités terrestres par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Véhicules</span>
+							</td>
+							<td>
+								<strong>Travail pour tous</strong>
+							</td>
+							<td>Réduit de -10 % / niv le temps de fabrication des véhicules.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Véhicules</span>
+							</td>
+							<td>
+								<strong>Amélioration des munitions</strong>
+							</td>
+							<td>+10 % d'Attaque sur tous les véhicules par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Véhicules</span>
+							</td>
+							<td>
+								<strong>Blindage</strong>
+							</td>
+							<td>+10 % de Défense sur tous les véhicules par niveau.</td>
+						</tr>
+						<tr>
+							<td>
+								<span class="badge">Véhicules</span>
+							</td>
+							<td>
+								<strong>Salle de munitions</strong>
+							</td>
+							<td>+20 % de Vitesse sur tous les véhicules par niveau.</td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
+
+			<!-- ONGLET 4 : ARMÉE, VÉHICULES & DÉFENSES -->
+			<section id="tab-unites" class="tab-panel hidden">
+				<h2>⚔️ Unités Terrestres (Infanterie)</h2>
+				<p>
+					Toutes les unités stationnées dans un quartier consomment une <strong>solde alimentaire horaire</strong>. Si votre stock de Nourriture tombe à 0, repassez en positif pour recruter de nouvelles troupes.
+				</p>
+				<table>
+					<thead>
+						<tr>
+							<th>Unité</th>
+							<th>Stats (ATQ / DEF / VIT)</th>
+							<th>Solde / h</th>
+							<th>Spécialité Tactique</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<strong>Les Fous</strong>
+							</td>
+							<td>15 / 10 / 90 (Cad. 2)</td>
+							<td>1 Nourr/h</td>
+							<td>Très rapides et économiques, attaquent deux fois par tour.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Combattant</strong>
+							</td>
+							<td>40 / 35 / 45 (Cad. 1)</td>
+							<td>2 Nourr/h</td>
+							<td>Infanterie lourde résistante idéale pour encaisser les tirs.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Soldat</strong>
+							</td>
+							<td>65 / 55 / 80 (Cad. 2)</td>
+							<td>2 Nourr/h</td>
+							<td>
+								Polyvalent, inflige <strong>+10 % de dégâts</strong> contre Les Fous et Combattants.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Artilleur</strong>
+							</td>
+							<td>90 / 30 / 50 (Cad. 1)</td>
+							<td>3 Nourr/h</td>
+							<td>
+								Spécialiste antichar : inflige <strong>+50 % de dégâts contre les Véhicules</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>L'Espionne</strong>
+							</td>
+							<td>2 / 5 / 120 (Cad. 1)</td>
+							<td>1 Nourr/h</td>
+							<td>Dédiée à l'espionnage (+5 % de réussite par espionne envoyée, max 99 %).</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<h2>🚜 Véhicules Blindés &amp; Logistique</h2>
+				<table>
+					<thead>
+						<tr>
+							<th>Véhicule</th>
+							<th>Stats (ATQ / DEF / VIT)</th>
+							<th>Transport / Fret</th>
+							<th>Solde / h</th>
+							<th>Spécialité Tactique</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<strong>Camion mitrailleuse</strong>
+							</td>
+							<td>85 / 120 / 70</td>
+							<td>50 soldats / 2 000 fret</td>
+							<td>3 Nourr/h</td>
+							<td>Indispensable pour piller de gros butins et transporter l'infanterie.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Buggy à lames</strong>
+							</td>
+							<td>130 / 90 / 130 (Cad. 3)</td>
+							<td>5 soldats / 50 fret</td>
+							<td>2 Nourr/h</td>
+							<td>
+								Très rapide, tire 3 fois/tour et inflige <strong>+30 % vs infanterie</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Tank</strong>
+							</td>
+							<td>450 / 600 / 40</td>
+							<td>5 soldats / 50 fret</td>
+							<td>5 Nourr/h</td>
+							<td>Char lourd quasi indestructible, redoutable contre les blindés et hélicos.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Hélicoptère Vietnam</strong>
+							</td>
+							<td>320 / 220 / 150 (Cad. 3)</td>
+							<td>5 soldats / 50 fret</td>
+							<td>4 Nourr/h</td>
+							<td>
+								Frappe en premier et inflige <strong>+100 % vs infanterie</strong> (vulnérable aux Canons AA).
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Convoi exceptionnel</strong>
+							</td>
+							<td>10 / 40 / 35</td>
+							<td>5 soldats / 50 fret</td>
+							<td>100 Nourr/h</td>
+							<td>
+								Permet de <strong>fonder une colonie</strong> sur un quartier libre (solde élevée : ne pas stocker inutilement).
+							</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<h2>🛡️ Systèmes de Défense du Camp</h2>
+				<table>
+					<thead>
+						<tr>
+							<th>Défense</th>
+							<th>Stats (ATQ / DEF / INIT)</th>
+							<th>Utilité &amp; Contre</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>
+								<strong>Tour de garde</strong>
+							</td>
+							<td>35 / 50 / Init. 70</td>
+							<td>Défense périmétrique économique de première ligne.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Bunker à ras de sol</strong>
+							</td>
+							<td>70 / 180 / Init. 30</td>
+							<td>Très haute résistance, bénéficie d'un bonus défensif face à l'infanterie.</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Mitrailleuse sur les toits</strong>
+							</td>
+							<td>110 / 90 / Init. 95 (Cad. 2)</td>
+							<td>
+								Cadence rapide, inflige <strong>+10 % de dégâts contre l'infanterie</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Canon antiaérien</strong>
+							</td>
+							<td>260 / 70 / Init. 160 (Cad. 2)</td>
+							<td>
+								Initiative maximale (160) : tire avant les Hélicoptères avec <strong>+50 % de dégâts</strong>.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Radar</strong>
+							</td>
+							<td>0 / 150 (Max 1 / quartier)</td>
+							<td>
+								Brouille les communications ennemies : réduit de <strong>-5 % la défense</strong> de l'armée attaquante.
+							</td>
+						</tr>
+						<tr>
+							<td>
+								<strong>Missile</strong>
+							</td>
+							<td>500 / 20 / Balistique</td>
+							<td>Bombarde un quartier ennemi (-15 % forces) OU intercepte les missiles adverses (50 % / missile).</td>
+						</tr>
+					</tbody>
+				</table>
+			</section>
+
+			<!-- ONGLET 5 : MARCHÉ, BANDES & COLONIES -->
+			<section id="tab-diplomatie" class="tab-panel hidden">
+				<h2>⚖️ Le Marché &amp; le Troc entre Joueurs</h2>
+				<div class="card">
+					<ul>
+						<li>
+							<strong>Le Marché local :</strong> Échange instantanément vos propres ressources (1 Eau = 1 Nourriture = 1/3 Métaux = 1/5 Carburant = 1/7 Métaux rares). Taxe de base 10 %, réduite de -0,2 % par niveau.
+						</li>
+						<li>
+							<strong>Le Troc via le Courrier :</strong> Échangez directement avec vos amis ou membres de votre Bande (taxe réduite à <strong>5 % entre membres d'une même Bande</strong>).
+						</li>
+					</ul>
+				</div>
+
+				<h2>🏴 Bandes, Alliances &amp; Guerres</h2>
+				<div class="card">
+					<ul>
+						<li>
+							<strong>Créer ou rejoindre une Bande :</strong> Créez votre blason personnalisé, vos grades et vos permissions depuis l'onglet <em>Ma Bande</em>.
+						</li>
+						<li>
+							<strong>Garnisons de coalition :</strong> Stationnez des renforts chez vos alliés pour défendre mutuellement vos quartiers.
+						</li>
+						<li>
+							<strong>Alliances &amp; Guerres :</strong> Signez des pactes d'alliance avec tchat commun ou déclarez des guerres officielles.
+						</li>
+					</ul>
+				</div>
+
+				<h2>🚩 Colonisation &amp; Convois Inter-Quartiers</h2>
+				<div class="card">
+					<ul>
+						<li>
+							<strong>Fonder une colonie :</strong> Avec <em>Souveraineté Territoriale</em> et un <strong>Convoi exceptionnel</strong>, cliquez sur un quartier libre d'Europe pour fonder une nouvelle colonie.
+						</li>
+						<li>
+							<strong>Convois internes :</strong> Transférez vos ressources et troupes entre vos quartiers depuis le <strong>Poste de commandement</strong>.
+						</li>
+					</ul>
+				</div>
+			</section>
 
 			<footer>
-				<a href="index.html">Accueil & Jeu</a> |
+				<a href="index.html">Accueil &amp; Jeu</a> |
 				<a href="guide.html">Guide Officiel</a> |
-				<a href="confidentialite.html">Politique de Confidentialité & Mentions Légales</a>
+				<a href="confidentialite.html">Politique de Confidentialité &amp; Mentions Légales</a>
 				<p>Survie Apocalyptique : Europe 2100 — Jeu indépendant développé en Belgique. Contact : casualgamerbelge@gmail.com</p>
 			</footer>
 		</div>
+
+		<script>
+			function openGuideTab(panelId, btnEl) {
+			document.querySelectorAll(".tab-panel").forEach(function(p) { p.classList.add("hidden"); });
+			document.querySelectorAll(".tab-btn").forEach(function(b) { b.classList.remove("active"); });
+			var target = document.getElementById(panelId);
+			if (target) target.classList.remove("hidden");
+			if (btnEl) btnEl.classList.add("active");
+			}
+		</script>
 	</body>
 </html>
