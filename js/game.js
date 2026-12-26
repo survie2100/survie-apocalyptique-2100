@@ -4177,37 +4177,38 @@ saveCurrentPlayerState();
 updateUI();
 }
 function adminTerminerFilesInstantanement() {
-const now = Date.now() - 1000;
-function viderZone(z) {
-if (!z || !z.filesProduction) return;
-while (z.filesProduction.batiments && z.filesProduction.batiments.length > 0) {
-z.filesProduction.batiments[0].finTimestamp = now;
-traiterFilesPourZone(z, Date.now());
-}
-if (z.filesProduction.armee) {
-z.filesProduction.armee.restants = 1;
-z.filesProduction.armee.finUniteTimestamp = now;
-traiterFilesPourZone(z, Date.now());
-}
-if (z.filesProduction.defense) {
-z.filesProduction.defense.restants = 1;
-z.filesProduction.defense.finUniteTimestamp = now;
-traiterFilesPourZone(z, Date.now());
-}
-}
-viderZone(gameState);
-(gameState.colonies || new Array()).forEach(viderZone);
-if (gameState.filesProduction && gameState.filesProduction.recherche) {
-gameState.filesProduction.recherche.finTimestamp = now;
-}
-(gameState.deplacementsEnCours || new Array()).forEach(function(tr) {
-if (!tr.resoluAller) tr.arriveeTimestamp = now;
-else tr.retourTimestamp = now;
-});
-traiterFilesProductionTempsReel();
-traiterDeplacementsTempsReel();
-saveCurrentPlayerState();
-renderTout();
+    if (!estCompteAdminPerso()) return;
+    const now = Date.now() - 1000;
+    function viderZone(z) {
+        if (!z || !z.filesProduction) return;
+        while (z.filesProduction.batiments && z.filesProduction.batiments.length > 0) {
+            z.filesProduction.batiments[0].finTimestamp = now;
+            traiterFilesPourZone(z, Date.now());
+        }
+        if (z.filesProduction.armee) {
+            const totSecA = (z.filesProduction.armee.restants || 1) * (z.filesProduction.armee.dureeUniteSec || 10);
+            z.filesProduction.armee.finUniteTimestamp = now - (totSecA * 1000);
+            traiterFilesPourZone(z, Date.now());
+        }
+        if (z.filesProduction.defense) {
+            const totSecD = (z.filesProduction.defense.restants || 1) * (z.filesProduction.defense.dureeUniteSec || 10);
+            z.filesProduction.defense.finUniteTimestamp = now - (totSecD * 1000);
+            traiterFilesPourZone(z, Date.now());
+        }
+    }
+    viderZone(gameState);
+    (gameState.colonies || new Array()).forEach(viderZone);
+    if (gameState.filesProduction && gameState.filesProduction.recherche) {
+        gameState.filesProduction.recherche.finTimestamp = now;
+    }
+    (gameState.deplacementsEnCours || new Array()).forEach(function(tr) {
+        if (!tr.resoluAller) tr.arriveeTimestamp = now;
+        else tr.retourTimestamp = now;
+    });
+    traiterFilesProductionTempsReel();
+    traiterDeplacementsTempsReel();
+    saveCurrentPlayerState();
+    renderTout();
 }
 // =========================================================
 // FICHE TECHNIQUE DÉTAILLÉE D'UN BÂTIMENT (10 PROCHAINS NIVEAUX)
