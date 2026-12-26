@@ -98,6 +98,25 @@ let cloudCarteVilleCache = new Object();
 let lastProfilsPullMs = 0;
 let lastCarteSignaturePubliee = "";
 let serverTimeOffsetMs = 0;
+let cloudInitialPullDone = false;
+let cloudMaxScoreStructurelServeur = 0;
+
+function calculerScoreStructurelJoueur(st) {
+    if (!st) return 0;
+    let score = (Array.isArray(st.colonies) ? st.colonies.length : 0) * 10000;
+    (st.batimentsCivils || []).concat(st.batimentsMilitaires || []).forEach(function(b) {
+        score += (Number(b.niveau) || 0) * 100;
+    });
+    (st.colonies || []).forEach(function(col) {
+        (col.batimentsCivils || []).concat(col.batimentsMilitaires || []).forEach(function(b) {
+            score += (Number(b.niveau) || 0) * 100;
+        });
+    });
+    (st.recherches || []).forEach(function(r) {
+        score += (Number(r.niveau) || 0) * 100;
+    });
+    return score;
+}
 
 function getServerNow() {
     return Date.now() + serverTimeOffsetMs;
@@ -528,6 +547,7 @@ headers: getCloudHeaders(false)
 });
 if (!res.ok) return;
 majHorlogeServeurDepuisHeader(res);
+cloudInitialPullDone = true;
 const rows = await res.json();
 const localAccountsStr = localStorage.getItem("survie2100_accounts");
 const accountsObj = localAccountsStr ? JSON.parse(localAccountsStr) : new Object();
@@ -545,6 +565,10 @@ const locAcc = accountsObj[monEmail];
 const distValide = estCompteValidePourCloud(distAcc);
 const locValide = estCompteValidePourCloud(locAcc);
 if (!distValide && locValide) return;
+const distScore = calculerScoreStructurelJoueur(distAcc.gameState);
+if (distScore > cloudMaxScoreStructurelServeur) {
+    cloudMaxScoreStructurelServeur = distScore;
+}
 const distRev = (distAcc.gameState && distAcc.gameState.saveRevision) || 0;
 const locRev = (locAcc && locAcc.gameState && locAcc.gameState.saveRevision) || 0;
 const distTick = (distAcc.gameState && distAcc.gameState.lastTickTimestamp) || 0;
@@ -793,26 +817,39 @@ cloudSyncEnCours = false;
 }
 }
 async function cloudPushRow(cle, valeurObj) {
-// VERROU ANTI-ÉCRASEMENT : interdit d'envoyer un compte vierge ou Survivant_01 vers Supabase
-if (cle && (cle.indexOf("joueur_") === 0 || cle.indexOf("profil_") === 0 || cle.indexOf("defense_") === 0)) {
-const pCheck = (valeurObj && valeurObj.gameState && valeurObj.gameState.joueur && valeurObj.gameState.joueur.pseudo) || (valeurObj && valeurObj.pseudo);
-const creeCheck = (valeurObj && valeurObj.gameState) ? (valeurObj.personnageCree === true) : true;
-if (!pCheck || pCheck === "Survivant_01" || !creeCheck) {
-return;
+    // VERROU ANTI-ÉCRASEMENT : interdit d'envoyer un compte vierge, Survivant_01, ou une régression structurelle
+    if (cle && (cle.indexOf("joueur_") === 0 || cle.indexOf("profil_") === 0 || cle.indexOf("defense_") === 0)) {
+        const pCheck = (valeurObj && valeurObj.gameState && valeurObj.gameState.joueur && valeurObj.gameState.joueur.pseudo) || (valeurObj && valeurObj.pseudo);
+        const creeCheck = (valeurObj && valeurObj.gameState) ? (valeurObj.personnageCree === true) : true;
+        if (!pCheck || pCheck === "Survivant_01" || !creeCheck) {
+            return;
+        }
+        if (cle.indexOf("joueur_") === 0) {
+            if (!cloudInitialPullDone) return;
+            const localScore = (typeof calculerScoreStructurelJoueur === "function") ? calculerScoreStructurelJoueur(valeurObj.gameState) : 0;
+            if (cloudMaxScoreStructurelServeur > 0 && localScore < cloudMaxScoreStructurelServeur) {
+                console.warn("Envoi cloud bloqué (protection anti-régression) :", localScore, "<", cloudMaxScoreStructurelServeur);
+                cloudPullAll({ forcer: true, inclureJoueur: true });
+                return;
+            }
+            if (localScore > cloudMaxScoreStructurelServeur) {
+                cloudMaxScoreStructurelServeur = localScore;
+            }
+        }
+    }
+    if (!cloudEstConfigure()) return;
+    const str = JSON.stringify(valeurObj);
+    if (cloudDernierPush[cle] === str) return;
+    try {
+        const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
+            method: "POST",
+            headers: getCloudHeaders(true),
+            body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
+        });
+        if (res.ok) cloudDernierPush[cle] = str;
+    } catch (e) {}
 }
-}
-if (!cloudEstConfigure()) return;
-const str = JSON.stringify(valeurObj);
-if (cloudDernierPush[cle] === str) return;
-try {
-const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
-method: "POST",
-headers: getCloudHeaders(true),
-body: JSON.stringify({ cle: cle, valeur: valeurObj, updated_at: new Date().toISOString() })
-});
-if (res.ok) cloudDernierPush[cle] = str;
-} catch (e) {}
-}
+
 let lastCloudAccountPushMs = 0;
 const origLocalSetItem = localStorage.setItem.bind(localStorage);
 localStorage.setItem = function(k, v) {
@@ -848,13 +885,29 @@ localStorage.setItem = function(k, v) {
         } catch (e) {}
     }
 };
-window.addEventListener("beforeunload", function() {
-if (typeof saveCurrentPlayerState === "function") {
-window._forceImmediateCloudPush = true;
-saveCurrentPlayerState();
-}
+
+window.addEventListener("storage", function(e) {
+    if (e.key === "survie2100_accounts" && e.newValue && currentAccountEmail) {
+        try {
+            const obj = JSON.parse(e.newValue);
+            const mail = currentAccountEmail.trim().toLowerCase();
+            if (obj[mail] && obj[mail].gameState && (obj[mail].gameState.saveRevision || 0) > (gameState.saveRevision || 0)) {
+                gameState = obj[mail].gameState;
+                if (typeof renderTout === "function") renderTout();
+            }
+        } catch (err) {}
+    }
 });
+
+window.addEventListener("beforeunload", function() {
+    if (typeof saveCurrentPlayerState === "function") {
+        window._forceImmediateCloudPush = true;
+        saveCurrentPlayerState();
+    }
+});
+
 setInterval(function() {
-if (!document.hidden) cloudPullAll();
+    if (!document.hidden) cloudPullAll();
 }, 25000);
+
 setInterval(renderIncomingAttacksBanner, 1000);
