@@ -29,7 +29,7 @@ const emplacementsCamp = {
     stockage_metaux: { top: 48, left: 79, width: 7 },
     stockage_carburant: { top: 57, left: 78, width: 6.5 },
     garnison_alliee: { top: 36, left: 48, width: 8 },
-    accueil_ami: { top: 37, left: 66, width: 7.5 },
+    accueil_ami: { top: 37, left: 66, width: 7.5 }
 };
 
 const pointsCombatUnites = {
@@ -43,6 +43,7 @@ const pointsCombatUnites = {
     camion: 8,
     tank: 30,
     helicoptere: 40,
+    zeppelin: 150,
     tour_garde: 2,
     bunker_sol: 5,
     mitrailleuse_toit: 6,
@@ -51,10 +52,88 @@ const pointsCombatUnites = {
     radar: 25
 };
 
+const catalogueBatimentsBande = [
+    {
+        id: "bande_centre_recherche",
+        nom: "Centre de Recherche Collectif",
+        image: "assets/images/bande_centre_recherche.png",
+        blague: "Des savants en blouse trouée qui relient trois cafetières et un oscilloscope pour enchaîner les découvertes.",
+        effetTexte: "+1 emplacement en file d'attente de recherches / niv (Niv. 20 max)",
+        typeEffet: "file_recherche_bande",
+        valeurEffet: 1,
+        niveauMax: 20,
+        multCout: 2.5,
+        coutNourriture: 10000,
+        coutEau: 10000,
+        coutMetaux: 25000,
+        coutMetauxRares: 8000,
+        coutCarburant: 5000
+    },
+    {
+        id: "bande_chantier_logistique",
+        nom: "Chantier Logistique de Bande",
+        image: "assets/images/bande_chantier_logistique.png",
+        blague: "Deux fois plus de grues, trois fois plus de jurons, mais les murs montent en même temps.",
+        effetTexte: "+1 construction simultanée réalisable en parallèle / niv (Niv. 20 max)",
+        typeEffet: "file_construction_bande",
+        valeurEffet: 1,
+        niveauMax: 20,
+        multCout: 2.5,
+        coutNourriture: 12000,
+        coutEau: 12000,
+        coutMetaux: 30000,
+        coutMetauxRares: 9000,
+        coutCarburant: 6000
+    },
+    {
+        id: "bande_hangar_dirigeable",
+        nom: "Hangar à Dirigeables",
+        image: "assets/images/bande_hangar_dirigeable.png",
+        blague: "Un hangar si haut que les pigeons y font escale avant de traverser la Manche.",
+        effetTexte: "Débloque le Zeppelin (Niv. 1) & -2% temps de fabrication Zeppelin / niv (Niv. 20 max)",
+        typeEffet: "debloque_zeppelin",
+        valeurEffet: 2,
+        niveauMax: 20,
+        multCout: 2.5,
+        coutNourriture: 15000,
+        coutEau: 15000,
+        coutMetaux: 35000,
+        coutMetauxRares: 12000,
+        coutCarburant: 10000
+    },
+    {
+        id: "bande_cachette_souterraine",
+        nom: "Cachette Souterraine",
+        image: "assets/images/bande_cachette_souterraine.png",
+        blague: "Un double-fond sous le double-fond : même les espionnes y perdent leur boussole.",
+        effetTexte: "Cache & protège 6 % des ressources au Niv. 1 (+1 % / niv jusqu'à 25 % au Niv. 20, par quartier)",
+        typeEffet: "cachette_ressources",
+        valeurEffet: 1,
+        niveauMax: 20,
+        multCout: 2.5,
+        coutNourriture: 10000,
+        coutEau: 10000,
+        coutMetaux: 20000,
+        coutMetauxRares: 7500,
+        coutCarburant: 4000
+    }
+];
+
 function createDefaultGameState() {
     return {
         joueur: { pseudo: "Survivant_01", sexe: "H", avatarVariant: 1, pays: "Belgique", ville: "Bruxelles", quartier: 7, nomCamp: "" },
         bande: null,
+        batimentsBandePerso: {
+            bande_centre_recherche: 0,
+            bande_chantier_logistique: 0,
+            bande_hangar_dirigeable: 0,
+            cachettesParZone: { main: 0 },
+            dernierUpgradeBandeTimestamp: 0
+        },
+        bossBandeParticipation: {
+            semaineCle: "",
+            aParticipe: false
+        },
         statsCombat: { attaque: 0, defence: 0 },
         amis: [],
         demandesAmisEnvoyees: [],
@@ -68,6 +147,7 @@ function createDefaultGameState() {
         filesProduction: {
             batiments: [],
             recherche: null,
+            fileRecherches: [],
             armee: null,
             defense: null
         },
@@ -96,24 +176,24 @@ function createDefaultGameState() {
             { id: "station_epuration", nom: "Station d'épuration", image: "assets/images/bat_epuration.png", niveau: 0, blague: "Eau verte fluo avec des poissons à trois yeux.", effetTexte: "Production progressive d'Eau (base 65/h × 1,1^Niv)", typeEffet: "prod_eau", valeurEffet: 65, multCout: 1.6, coutMetaux: 500, coutMetauxRares: 55, coutTerrain: 4, coutEnergie: 16, coutCivils: 6 },
             { id: "centre_tri", nom: "Centre de tri", image: "assets/images/bat_tri.png", niveau: 0, blague: "Décharge géante remplie de frigos rouillés.", effetTexte: "Production progressive de Métaux (base 35/h × 1,1^Niv)", typeEffet: "prod_metaux", valeurEffet: 35, multCout: 1.55, coutMetaux: 110, coutMetauxRares: 15, coutTerrain: 3, coutEnergie: 6, coutCivils: 3 },
             { id: "mine_condamnee", nom: "Mine condamnée", image: "assets/images/bat_mine.png", niveau: 0, blague: "Panneaux danger, dynamite et squelette militaire.", effetTexte: "Production progressive de Métaux rares (base 15/h × 1,1^Niv)", typeEffet: "prod_metauxRares", valeurEffet: 15, multCout: 1.6, coutMetaux: 240, coutMetauxRares: 30, coutTerrain: 3, coutEnergie: 14, coutCivils: 5 },
-            { id: "pompe_essence", nom: "Pompe à essence", image: "assets/images/bat_pompe.png", niveau: 0, blague: "Vieille station-service envahie par les ronces.", effetTexte: "Production progressive de Carburant (base 20/h × 1,1^Niv)", typeEffet: "prod_carburant", valeurEffet: 20, multCout: 1.6, coutMetaux: 320, coutMetauxRares: 45, coutTerrain: 2, coutEnergie: 14, coutCivils: 4 },
-            { id: "stockage_vivres", nom: "Garde-manger & Citernes", image: "assets/images/bat_stock_vivres.png", niveau: 0, blague: "Conserves cabossées et citernes rouillées cadenassées contre les gourmands.", effetTexte: "Plafond Nourriture & Eau : 1 000 de base (+60 % / niv)", typeEffet: "stock_vivres", valeurEffet: 1000, multCout: 1.65, coutMetaux: 120, coutMetauxRares: 15, coutTerrain: 2, coutEnergie: 2, coutCivils: 1 },
-            { id: "stockage_metaux", nom: "Entrepôt de ferraille & Coffres", image: "assets/images/bat_stock_metaux.png", niveau: 0, blague: "Conteneurs blindés et coffre-fort de banque récupéré dans les ruines.", effetTexte: "Plafond Métaux & Métaux rares : 2 500 de base (+60 % / niv)", typeEffet: "stock_metaux", valeurEffet: 2500, multCout: 1.65, coutMetaux: 180, coutMetauxRares: 20, coutTerrain: 3, coutEnergie: 4, coutCivils: 2 },
-            { id: "stockage_carburant", nom: "Réservoirs blindés", image: "assets/images/bat_stock_carburant.png", niveau: 0, blague: "Cuves d'essence soudées avec panneau « Défense absolue de fumer ».", effetTexte: "Plafond Carburant : 500 de base (+60 % / niv)", typeEffet: "stock_carburant", valeurEffet: 500, multCout: 1.65, coutMetaux: 260, coutMetauxRares: 35, coutTerrain: 2, coutEnergie: 6, coutCivils: 2 },
-            { id: "panneaux_solaires", nom: "Panneaux solaires", image: "assets/images/bat_solaire.png", niveau: 0, blague: "Panneau gadget assemblé comme un Lego.", effetTexte: "+30 Énergie fixe par niv", typeEffet: "energieProd", valeurEffet: 30, multCout: 1.5, coutMetaux: 90, coutMetauxRares: 10, coutTerrain: 1, coutEnergie: 0, coutCivils: 1 },
-            { id: "centrale_nucleaire", nom: "Centrale nucléaire", image: "assets/images/bat_nucleaire.png", niveau: 0, blague: "Centrale à l'abandon prête à exploser.", effetTexte: "+250 Énergie fixe par niv", typeEffet: "energieProd", valeurEffet: 250, multCout: 1.75, coutMetaux: 1400, coutMetauxRares: 220, coutTerrain: 6, coutEnergie: 0, coutCivils: 15 },
-            { id: "bibliotheque", nom: "Bibliothèque municipale", image: "assets/images/bat_biblio.png", niveau: 0, blague: "Vieux fou barbu tendant un livre vers le ciel.", effetTexte: "Active le réseau de recherches (Niv. 1 min) & -10% temps / niv", typeEffet: "recherche", valeurEffet: 10, multCout: 1.75, coutMetaux: 280, coutMetauxRares: 50, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
-            { id: "marche", nom: "Le marché", image: "assets/images/bat_marche.png", niveau: 0, blague: "Souk poussiéreux façon Mad Max où tout se troque.", effetTexte: "Commerce & -0,2% taxe / niv (base 10%)", typeEffet: "commerce", valeurEffet: 0.2, multCout: 1.65, coutMetaux: 450, coutMetauxRares: 80, coutTerrain: 3, coutEnergie: 10, coutCivils: 5 }
-        ],
-        batimentsMilitaires: [
-            { id: "caserne", nom: "Caserne", image: "assets/images/bat_caserne.png", niveau: 0, blague: "Caserne militaire vétuste avec des lits superposés rouillés.", effetTexte: "+30 Capacité militaire par niveau", typeEffet: "capMilitaire", valeurEffet: 30, multCout: 1.65, coutMetaux: 240, coutMetauxRares: 25, coutTerrain: 3, coutEnergie: 8, coutCivils: 3 },
-            { id: "hangars", nom: "Hangars", image: "assets/images/bat_hangars.png", niveau: 0, blague: "Hangar de véhicules de guerre à la Mad Max.", effetTexte: "Débloque véhicules & -10% temps fabrication / niv", typeEffet: "vitesseVehicule", valeurEffet: 10, multCout: 1.75, coutMetaux: 550, coutMetauxRares: 90, coutTerrain: 4, coutEnergie: 16, coutCivils: 5 },
-            { id: "tour_observation", nom: "Tour d'observation", image: "assets/images/bat_tour_obs.png", niveau: 0, blague: "Une vieille tour en haut d'une église en ruine.", effetTexte: "+10% réussite espionnage, +20% résistance, +1 espionnage simultané tous les 2 niv", typeEffet: "espionnage", valeurEffet: 10, multCout: 1.7, coutMetaux: 320, coutMetauxRares: 50, coutTerrain: 2, coutEnergie: 8, coutCivils: 2 },
-            { id: "centre_entrainement", nom: "Centre d'entraînement", image: "assets/images/bat_entrainement.png", niveau: 0, blague: "Combat en cage boueux sous les cris des survivants.", effetTexte: "-10% temps de construction des unités terrestres / niv", typeEffet: "vitesseInfanterie", valeurEffet: 10, multCout: 1.7, coutMetaux: 380, coutMetauxRares: 45, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
+{ id: "pompe_essence", nom: "Pompe à essence", image: "assets/images/bat_pompe.png", niveau: 0, blague: "Vieille station-service envahie par les ronces.", effetTexte: "Production progressive de Carburant (base 20/h × 1,1^Niv)", typeEffet: "prod_carburant", valeurEffet: 20, multCout: 1.6, coutMetaux: 320, coutMetauxRares: 45, coutTerrain: 2, coutEnergie: 14, coutCivils: 4 },
+{ id: "stockage_vivres", nom: "Garde-manger & Citernes", image: "assets/images/bat_stock_vivres.png", niveau: 0, blague: "Conserves cabossées et citernes rouillées cadenassées contre les gourmands.", effetTexte: "Plafond Nourriture & Eau : 1 000 de base (+60 % / niv)", typeEffet: "stock_vivres", valeurEffet: 1000, multCout: 1.65, coutMetaux: 120, coutMetauxRares: 15, coutTerrain: 2, coutEnergie: 2, coutCivils: 1 },
+{ id: "stockage_metaux", nom: "Entrepôt de ferraille & Coffres", image: "assets/images/bat_stock_metaux.png", niveau: 0, blague: "Conteneurs blindés et coffre-fort de banque récupéré dans les ruines.", effetTexte: "Plafond Métaux & Métaux rares : 2 500 de base (+60 % / niv)", typeEffet: "stock_metaux", valeurEffet: 2500, multCout: 1.65, coutMetaux: 180, coutMetauxRares: 20, coutTerrain: 3, coutEnergie: 4, coutCivils: 2 },
+{ id: "stockage_carburant", nom: "Réservoirs blindés", image: "assets/images/bat_stock_carburant.png", niveau: 0, blague: "Cuves d'essence soudées avec panneau « Défense absolue de fumer ».", effetTexte: "Plafond Carburant : 500 de base (+60 % / niv)", typeEffet: "stock_carburant", valeurEffet: 500, multCout: 1.65, coutMetaux: 260, coutMetauxRares: 35, coutTerrain: 2, coutEnergie: 6, coutCivils: 2 },
+{ id: "panneaux_solaires", nom: "Panneaux solaires", image: "assets/images/bat_solaire.png", niveau: 0, blague: "Panneau gadget assemblé comme un Lego.", effetTexte: "+30 Énergie fixe par niv", typeEffet: "energieProd", valeurEffet: 30, multCout: 1.5, coutMetaux: 90, coutMetauxRares: 10, coutTerrain: 1, coutEnergie: 0, coutCivils: 1 },
+{ id: "centrale_nucleaire", nom: "Centrale nucléaire", image: "assets/images/bat_nucleaire.png", niveau: 0, blague: "Centrale à l'abandon prête à exploser.", effetTexte: "+250 Énergie fixe par niv", typeEffet: "energieProd", valeurEffet: 250, multCout: 1.75, coutMetaux: 1400, coutMetauxRares: 220, coutTerrain: 6, coutEnergie: 0, coutCivils: 15 },
+{ id: "bibliotheque", nom: "Bibliothèque municipale", image: "assets/images/bat_biblio.png", niveau: 0, blague: "Vieux fou barbu tendant un livre vers le ciel.", effetTexte: "Active le réseau de recherches (Niv. 1 min) & -10% temps / niv", typeEffet: "recherche", valeurEffet: 10, multCout: 1.75, coutMetaux: 280, coutMetauxRares: 50, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
+{ id: "marche", nom: "Le marché", image: "assets/images/bat_marche.png", niveau: 0, blague: "Souk poussiéreux façon Mad Max où tout se troque.", effetTexte: "Commerce & -0,2% taxe / niv (base 10%)", typeEffet: "commerce", valeurEffet: 0.2, multCout: 1.65, coutMetaux: 450, coutMetauxRares: 80, coutTerrain: 3, coutEnergie: 10, coutCivils: 5 }
+],
+batimentsMilitaires: [
+{ id: "caserne", nom: "Caserne", image: "assets/images/bat_caserne.png", niveau: 0, blague: "Caserne militaire vétuste avec des lits superposés rouillés.", effetTexte: "+30 Capacité militaire par niveau", typeEffet: "capMilitaire", valeurEffet: 30, multCout: 1.65, coutMetaux: 240, coutMetauxRares: 25, coutTerrain: 3, coutEnergie: 8, coutCivils: 3 },
+{ id: "hangars", nom: "Hangars", image: "assets/images/bat_hangars.png", niveau: 0, blague: "Hangar de véhicules de guerre à la Mad Max.", effetTexte: "Débloque véhicules & -10% temps fabrication / niv", typeEffet: "vitesseVehicule", valeurEffet: 10, multCout: 1.75, coutMetaux: 550, coutMetauxRares: 90, coutTerrain: 4, coutEnergie: 16, coutCivils: 5 },
+{ id: "tour_observation", nom: "Tour d'observation", image: "assets/images/bat_tour_obs.png", niveau: 0, blague: "Une vieille tour en haut d'une église en ruine.", effetTexte: "+10% réussite espionnage, +20% résistance, +1 espionnage simultané tous les 2 niv", typeEffet: "espionnage", valeurEffet: 10, multCout: 1.7, coutMetaux: 320, coutMetauxRares: 50, coutTerrain: 2, coutEnergie: 8, coutCivils: 2 },
+{ id: "centre_entrainement", nom: "Centre d'entraînement", image: "assets/images/bat_entrainement.png", niveau: 0, blague: "Combat en cage boueux sous les cris des survivants.", effetTexte: "-10% temps de construction des unités terrestres / niv", typeEffet: "vitesseInfanterie", valeurEffet: 10, multCout: 1.7, coutMetaux: 380, coutMetauxRares: 45, coutTerrain: 3, coutEnergie: 10, coutCivils: 4 },
 { id: "muraille", nom: "Muraille", image: "assets/images/bat_muraille.png", niveau: 0, blague: "Muraille faite de carcasses de voitures empilées et de barbelés.", effetTexte: "Débloque muraille du camp & +20% défense totale / niv", typeEffet: "bonusDefCamp", valeurEffet: 20, multCout: 1.75, coutMetaux: 650, coutMetauxRares: 75, coutTerrain: 4, coutEnergie: 8, coutCivils: 4 },
 { id: "bunker", nom: "Bunker", image: "assets/images/bat_bunker.png", niveau: 0, blague: "Un vieux bunker en béton rempli de mousse.", effetTexte: "Débloque l'onglet Défenses & -10% temps défenses / niv", typeEffet: "vitesseDefense", valeurEffet: 10, multCout: 1.75, coutMetaux: 750, coutMetauxRares: 110, coutTerrain: 3, coutEnergie: 14, coutCivils: 4 },
-            { id: "garnison_alliee", nom: "Garnison de Coalition", image: "assets/images/bat_garnison_alliee.png", niveau: 0, blague: "Dortoirs et parking blindé où les potes de la Bande garent leurs chars (et vident votre frigo).", effetTexte: "Renforts de Bande (multi-membres) : 50 places au Niv. 1 (+20 % / niv)", typeEffet: "garnisonAlliee", valeurEffet: 50, multCout: 1.75, coutMetaux: 600, coutMetauxRares: 80, coutTerrain: 4, coutEnergie: 12, coutCivils: 4 },
-            { id: "accueil_ami", nom: "Camp d'Accueil d'Ami", image: "assets/images/bat_accueil_ami.png", niveau: 0, blague: "Baraquement VIP pour 1 ami hors-bande : il amène ses flingues, mais il boit 25 % d'eau en plus !", effetTexte: "Renforts de 1 Ami (hors Bande) : 25 places au Niv. 1 (+20 % / niv, entretien +25 %)", typeEffet: "accueilAmi", valeurEffet: 25, multCout: 1.75, coutMetaux: 500, coutMetauxRares: 65, coutTerrain: 3, coutEnergie: 10, coutCivils: 3 }
+{ id: "garnison_alliee", nom: "Garnison de Coalition", image: "assets/images/bat_garnison_alliee.png", niveau: 0, blague: "Dortoirs et parking blindé où les potes de la Bande garent leurs chars (et vident votre frigo).", effetTexte: "Renforts de Bande (multi-membres) : 50 places au Niv. 1 (+20 % / niv)", typeEffet: "garnisonAlliee", valeurEffet: 50, multCout: 1.75, coutMetaux: 600, coutMetauxRares: 80, coutTerrain: 4, coutEnergie: 12, coutCivils: 4 },
+{ id: "accueil_ami", nom: "Camp d'Accueil d'Ami", image: "assets/images/bat_accueil_ami.png", niveau: 0, blague: "Baraquement VIP pour 1 ami hors-bande : il amène ses flingues, mais il boit 25 % d'eau en plus !", effetTexte: "Renforts de 1 Ami (hors Bande) : 25 places au Niv. 1 (+20 % / niv, entretien +25 %)", typeEffet: "accueilAmi", valeurEffet: 25, multCout: 1.75, coutMetaux: 500, coutMetauxRares: 65, coutTerrain: 3, coutEnergie: 10, coutCivils: 3 }
 ],
 recherches: [
 { id: "rech_planification", nom: "Planification de chantier", image: "assets/images/rech_planification.png", niveau: 0, effetTexte: "+1 file de construction de bâtiments tous les niveaux pairs", typeEffet: "file_construction", valeur: 1, coutMetaux: 300, coutMetauxRares: 40 },
@@ -153,13 +233,14 @@ vehicules: [
     { id: "buggy", nom: "Buggy à lames", image: "assets/images/veh_buggy.png", quantite: 0, blague: "Buggy avec des lames dépliables sur les côtés pour découper l'infanterie.", effetTexte: "+30% dégâts sur toutes les unités terrestres", reqBatId: "hangars", reqNiv: 2, attaque: 130, defence: 90, vitesse: 130, cadence: 3, fret: 50, transportCap: 5, consoCarburant: 15, consoNourriture: 2, capMilitaire: 4, coutMetaux: 550, coutMetauxRares: 75, coutCarburant: 0, coutCivils: 0 },
     { id: "tank", nom: "Tank", image: "assets/images/veh_tank.png", quantite: 0, blague: "Char de combat rafistolé aux dégâts énormes et à la grosse résistance.", effetTexte: "Dégâts énormes & grosse résistance", reqBatId: "hangars", reqNiv: 4, attaque: 450, defence: 600, vitesse: 40, cadence: 1, fret: 50, transportCap: 5, consoCarburant: 45, consoNourriture: 5, capMilitaire: 10, coutMetaux: 2400, coutMetauxRares: 480, coutCarburant: 0, coutCivils: 0 },
     { id: "helicoptere", nom: "Hélicoptère Vietnam", image: "assets/images/veh_helico.png", quantite: 0, blague: "Hélicoptère de combat style Vietnam armé jusqu'aux pales.", effetTexte: "+100% dégâts vs infanterie | -50% défense vs Tanks", reqBatId: "hangars", reqNiv: 6, attaque: 320, defence: 220, vitesse: 150, cadence: 3, fret: 50, transportCap: 5, consoCarburant: 60, consoNourriture: 4, capMilitaire: 8, coutMetaux: 3000, coutMetauxRares: 700, coutCarburant: 0, coutCivils: 0 },
-    { id: "convoi_exceptionnel", nom: "Convoi exceptionnel", image: "assets/images/veh_convoi.png", quantite: 0, blague: "Gigantesque convoi transportant tout le matériel pour fonder un camp.", effetTexte: "Permet de réclamer une zone inoccupée (vitesse 2x plus lente qu'un camion)", reqBatId: "hangars", reqNiv: 3, attaque: 10, defence: 40, vitesse: 35, cadence: 1, fret: 50, transportCap: 5, consoCarburant: 120, consoNourriture: 100, capMilitaire: 10, coutMetaux: 3500, coutMetauxRares: 650, coutCarburant: 0, coutCivils: 0 }
+    { id: "convoi_exceptionnel", nom: "Convoi exceptionnel", image: "assets/images/veh_convoi.png", quantite: 0, blague: "Gigantesque convoi transportant tout le matériel pour fonder un camp.", effetTexte: "Permet de réclamer une zone inoccupée (vitesse 2x plus lente qu'un camion)", reqBatId: "hangars", reqNiv: 3, attaque: 10, defence: 40, vitesse: 35, cadence: 1, fret: 50, transportCap: 5, consoCarburant: 120, consoNourriture: 100, capMilitaire: 10, coutMetaux: 3500, coutMetauxRares: 650, coutCarburant: 0, coutCivils: 0 },
+    { id: "zeppelin", nom: "Zeppelin", image: "assets/images/unite_zeppelin.png", quantite: 0, blague: "Forteresse volante blindée bourrée de tourelles qui fait trembler les nuages (et vide les cuves de carburant).", effetTexte: "Fret 50 000 | Transporte 500 unités | Cadence 4 | Avantage vs tout sauf Canons AA | Conso 10× Hélico", reqBatId: "hangar_dirigeable", reqNiv: 1, attaque: 680, defence: 1400, vitesse: 85, cadence: 4, fret: 50000, transportCap: 500, consoCarburant: 600, consoNourriture: 15, capMilitaire: 25, coutNourriture: 8000, coutEau: 8000, coutMetaux: 25000, coutMetauxRares: 7500, coutCarburant: 0, coutCivils: 0 }
 ],
 defenses: [
 { id: "tour_garde", nom: "Tour de garde", image: "assets/images/def_tour.png", quantite: 0, blague: "Tour en échafaudages avec un guetteur armé d'un vieux fusil.", effetTexte: "Défense périmétrique de base (Initiative : 70)", attaque: 35, defence: 50, vitesse: 70, cadence: 1, capMilitaire: 1, coutMetaux: 150, coutMetauxRares: 0, coutCivils: 0 },
 { id: "bunker_sol", nom: "Bunker à ras de sol", image: "assets/images/def_bunker_sol.png", quantite: 0, blague: "Casemate enterrée quasiment invisible au ras du sol.", effetTexte: "+10% défense contre les unités terrestres (Initiative : 30)", attaque: 70, defence: 180, vitesse: 30, cadence: 1, capMilitaire: 2, coutMetaux: 400, coutMetauxRares: 40, coutCivils: 0 },
 { id: "mitrailleuse_toit", nom: "Mitrailleuse sur les toits", image: "assets/images/def_mitrailleuse.png", quantite: 0, blague: "Mitrailleuse lourde installée sur les toits du camp.", effetTexte: "+10% dégâts contre les unités terrestres (Initiative : 95)", attaque: 110, defence: 90, vitesse: 95, cadence: 2, capMilitaire: 2, coutMetaux: 500, coutMetauxRares: 60, coutCivils: 0 },
-{ id: "canon_aa", nom: "Canon antiaérien", image: "assets/images/def_canon_aa.png", quantite: 0, blague: "Quadritube rouillé pointé vers le ciel.", effetTexte: "+50% dégâts vs Hélicoptères (Initiative : 160 — tire avant les hélicos)", attaque: 260, defence: 70, vitesse: 160, cadence: 2, capMilitaire: 4, coutMetaux: 900, coutMetauxRares: 140, coutCivils: 0 },
+{ id: "canon_aa", nom: "Canon antiaérien", image: "assets/images/def_canon_aa.png", quantite: 0, blague: "Quadritube rouillé pointé vers le ciel.", effetTexte: "+50% dégâts vs Hélicoptères & Zeppelins (Initiative : 160)", attaque: 260, defence: 70, vitesse: 160, cadence: 2, capMilitaire: 4, coutMetaux: 900, coutMetauxRares: 140, coutCivils: 0 },
 { id: "radar", nom: "Radar", image: "assets/images/def_radar.png", quantite: 0, blague: "Antenne parabolique bricolée qui brouille les communications ennemies.", effetTexte: "Cumulable : -5% défense ennemie par Radar (max -50%) | Détruit à 100% par frappe de Missile", attaque: 0, defence: 150, vitesse: 10, cadence: 0, capMilitaire: 5, coutMetaux: 1800, coutMetauxRares: 400, coutCivils: 0 },
 { id: "missile", nom: "Missile", image: "assets/images/def_missile.png", quantite: 0, blague: "Silo artisanal prêt à frapper ou à intercepter en plein vol.", effetTexte: "Frappe une zone ennemie OU intercepte individuellement (50% chance/missile)", attaque: 500, defence: 20, vitesse: 200, cadence: 1, capMilitaire: 3, coutMetaux: 1200, coutMetauxRares: 250, coutCivils: 0 }
 ]
@@ -195,8 +276,8 @@ rech_diplomatie_armee: [
 { type: "mil", id: "accueil_ami", nom: "Camp d'Accueil d'Ami", niv: 1 }
 ],
 rech_colonisation: [
-    { type: "civil", id: "qg", nom: "Quartier général", niv: 5 },
-    { type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 4 }
+{ type: "civil", id: "qg", nom: "Quartier général", niv: 5 },
+{ type: "civil", id: "bibliotheque", nom: "Bibliothèque", niv: 4 }
 ],
 grue: [{ type: "civil", id: "qg", nom: "Quartier général", niv: 2 }],
 bibliotheque: [
@@ -357,6 +438,10 @@ helicoptere: [
 { type: "rech", id: "rech_salle_mun", nom: "Salle de munitions", niv: 4 },
 { type: "rech", id: "rech_courant", nom: "Au courant", niv: 3 }
 ],
+zeppelin: [
+{ type: "bande", id: "hangar_dirigeable", nom: "Hangar à Dirigeables (Bande)", niv: 1 },
+{ type: "mil", id: "hangars", nom: "Hangars", niv: 6 }
+],
 tour_garde: [
 { type: "mil", id: "bunker", nom: "Bunker", niv: 1 },
 { type: "mil", id: "tour_observation", nom: "Tour d'observation", niv: 1 }
@@ -393,22 +478,22 @@ rech_cap_militaire: [
 ]
 };
 function createDefaultColonyState(pays, ville, quartier, nomColonie) {
-    const base = createDefaultGameState();
-    return {
-        id: "col_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
-        nom: nomColonie || ("Colonie de " + ville + " #" + quartier),
-        pays: pays,
-        ville: ville,
-        quartier: quartier,
-        ressources: { nourriture: 100, eau: 100, metaux: 500, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
-        productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
-        batimentsCivils: base.batimentsCivils,
-        batimentsMilitaires: base.batimentsMilitaires,
-        unitesSol: base.unitesSol,
-        vehicules: base.vehicules,
-        defenses: base.defenses,
-        garnisonAlliee: [],
-        accueilAmi: null,
-        filesProduction: { batiments: [], armee: null, defense: null }
-    };
+const base = createDefaultGameState();
+return {
+id: "col_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+nom: nomColonie || ("Colonie de " + ville + " #" + quartier),
+pays: pays,
+ville: ville,
+quartier: quartier,
+ressources: { nourriture: 100, eau: 100, metaux: 500, metauxRares: 50, carburant: 0, terrainBase: 100, energieBase: 50, capCivileBase: 20, capMilitaireBase: 30 },
+productionBaseHoraire: { nourriture: 15, eau: 15, metaux: 30, metauxRares: 5, carburant: 0 },
+batimentsCivils: base.batimentsCivils,
+batimentsMilitaires: base.batimentsMilitaires,
+unitesSol: base.unitesSol,
+vehicules: base.vehicules,
+defenses: base.defenses,
+garnisonAlliee: [],
+accueilAmi: null,
+filesProduction: { batiments: [], armee: null, defense: null }
+};
 }

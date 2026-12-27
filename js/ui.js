@@ -37,7 +37,7 @@
         ins.style.display = "inline-block";
         ins.style.width = widthPx + "px";
         ins.style.height = heightPx + "px";
-        ins.setAttribute("data-ad-client", "ca-pub-4181143771368128");
+                ins.setAttribute("data-ad-client", "ca-pub-4181143771368128");
         ins.setAttribute("data-ad-slot", slotId);
         container.appendChild(ins);
         if (parentBox) parentBox.classList.remove("ad-empty");
@@ -134,7 +134,7 @@
             el("div", { className: "landing-topbar" }, [
                 el("div", { className: "landing-brand" }, [
                     el("h1", { text: "SURVIE APOCALYPTIQUE : EUROPE 2100" }),
-                    el("span", { className: "beta-stamp", text: "BÊTA OUVERTE — 75 % VERS LA V1.0" })
+                    el("span", { className: "beta-stamp", text: "BÊTA OUVERTE — 90 % VERS LA V1.0" })
                 ]),
                 el("div", { className: "landing-auth-box" }, authBoxChildren)
             ]),
@@ -151,37 +151,36 @@
                             el("li", { text: "🚩 Convois logistiques, colonisation de quartiers, liste WANTED & classement général" }),
                             el("li", { text: "🛡️ Création de Bandes avec blason personnalisé, alliances, guerres et 3 jours de protection débutant" })
                         ]),
-                        el("div", { className: "landing-links-row" }, [
-    el("a", {
-        href: "guide.html",
-        className: "start-game-btn",
-        style: "text-decoration:none;width:auto;padding:8px 16px;margin:0;",
-        text: "📖 Guide Officiel & Wiki"
-    }),
-    el("a", {
-        href: "https://discord.gg/rdAdanPzsE",
-        target: "_blank",
-        rel: "noopener noreferrer",
-        className: "random-btn",
-        style: "text-decoration:none;padding:8px 14px;border-color:#5865F2;color:#c7d2fe;",
-        text: "💬 Rejoindre le Discord"
-    }),
-    el("a", {
-        href: "https://www.youtube.com/watch?v=hZyZpJLn_pM&list=PLMuL02h-MWjs",
-        target: "_blank",
-        rel: "noopener noreferrer",
-        className: "random-btn",
-        style: "text-decoration:none;padding:8px 14px;border-color:#ef4444;color:#fecaca;",
-        text: "📺 Chaîne YouTube"
-    }),
-    el("a", {
-        href: "confidentialite.html",
-        className: "random-btn",
-        style: "text-decoration:none;padding:8px 14px;",
-        text: "🔒 Confidentialité"
-    })
-])
-
+                                                el("div", { className: "landing-links-row" }, [
+                            el("a", {
+                                href: "guide.html",
+                                className: "start-game-btn",
+                                style: "text-decoration:none;width:auto;padding:8px 16px;margin:0;",
+                                text: "📖 Guide Officiel & Wiki"
+                            }),
+                            el("a", {
+                                href: "https://discord.gg/rdAdanPzsE",
+                                target: "_blank",
+                                rel: "noopener noreferrer",
+                                className: "random-btn",
+                                style: "text-decoration:none;padding:8px 14px;border-color:#5865F2;color:#c7d2fe;",
+                                text: "💬 Rejoindre le Discord"
+                            }),
+                            el("a", {
+                                href: "https://www.youtube.com/watch?v=E-TFsNiJ2bk&list=PLMuL02h-MWjs&index=2",
+                                target: "_blank",
+                                rel: "noopener noreferrer",
+                                className: "random-btn",
+                                style: "text-decoration:none;padding:8px 14px;border-color:#ef4444;color:#fecaca;",
+                                text: "📺 Chaîne YouTube"
+                            }),
+                                                         el("a", {
+                                href: "confidentialite.html",
+                                className: "random-btn",
+                                style: "text-decoration:none;padding:8px 14px;",
+                                text: "🔒 Confidentialité"
+                            })
+                        ])
                     ]),
                     el("div", { className: "landing-video-card" }, [
                         teaserVideo,
@@ -190,24 +189,24 @@
                 ]),
 
                 el("div", { className: "landing-grid-2" }, [
-                    el("div", { className: "landing-card" }, [
-                        el("h3", { text: "🗺️ Feuille de route — Avancement V1.0 : 75 %" }),
-el("div", { style: "background:#1c1917;border:1px solid #f59e0b;border-radius:8px;overflow:hidden;margin-bottom:12px;" }, [
-el("div", { style: "width:75%;background:linear-gradient(90deg,#d97706,#4ade80);color:#141210;font-weight:bold;font-size:0.82rem;text-align:center;padding:3px 0;", text: "75 % VERS LA VERSION 1.0" })
-]),
-el("div", { className: "roadmap-item" }, [
-el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — CONVOIS, COLONIES & NOUVEAUTÉS BÊTA" }),
-el("p", { text: "Campement visuel zoomable, 26 bâtiments (entrepôts blindés, garnisons de Bande & d'Ami), 22 recherches, convois logistiques inter-quartiers, colonies, commandos d'espionnes, Poste de commandement (Liste WANTED, graphique 7J), combats PvP/PvE, marché, amis, classement et sécurité serveur." })
-]),
-el("div", { className: "roadmap-item" }, [
-el("span", { className: "roadmap-badge-wip", text: "🚧 ÉTAPE 2 (EN COURS) — BÂTIMENTS DE BANDE" }),
-el("p", { text: "Repaire collectif de Bande évolutif : infrastructures communes, ateliers, infirmerie et défenses partagées entre membres." })
-]),
-el("div", { className: "roadmap-item" }, [
-el("span", { className: "roadmap-badge-next", text: "🏆 ÉTAPES 3 & 4 — ÉVÉNEMENTS ALÉATOIRES, DERNIÈRE MERVEILLE & V1.0" }),
-el("p", { text: "Événements mondiaux aléatoires en Europe, construction de la Dernière Merveille, lancement officiel de la V1.0 et ouverture des saisons compétitives." })
-])
-]),
+                                        el("div", { className: "landing-card" }, [
+                        el("h3", { text: "🗺️ Feuille de route — Avancement V1.0 : 90 %" }),
+                        el("div", { style: "background:#1c1917;border:1px solid #f59e0b;border-radius:8px;overflow:hidden;margin-bottom:12px;" }, [
+                            el("div", { style: "width:90%;background:linear-gradient(90deg,#d97706,#4ade80);color:#141210;font-weight:bold;font-size:0.82rem;text-align:center;padding:3px 0;", text: "90 % VERS LA VERSION 1.0" })
+                        ]),
+                        el("div", { className: "roadmap-item" }, [
+                            el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — ÉTAPE 1 : CONVOIS, COLONIES & NOUVEAUTÉS BÊTA" }),
+                            el("p", { text: "Campement visuel zoomable, 26 bâtiments, 24 recherches, convois logistiques inter-quartiers, colonies, commandos d'espionnes, Poste de commandement (Liste WANTED, graphique 7J), combats PvP/PvE, marché, amis, classement et sécurité serveur." })
+                        ]),
+                        el("div", { className: "roadmap-item" }, [
+                            el("span", { className: "roadmap-badge-done", text: "✅ TERMINÉ — ÉTAPE 2 : SPHÉRIER, BÂTIMENTS DE BANDE, ZEPPELIN & BOSS" }),
+                            el("p", { text: "Donations collectives & Sphérier de Bande (20 paliers), 4 bâtiments personnels de Bande (Centre de Recherche, Chantier Logistique, Hangar à Dirigeables, Cachette Souterraine), Zeppelin blindé (500 places / 50 000 fret) et Boss hebdomadaire Araignée Mécanique." })
+                        ]),
+                        el("div", { className: "roadmap-item" }, [
+                            el("span", { className: "roadmap-badge-wip", text: "🚧 ÉTAPES 3 & 4 — ÉVÉNEMENTS ALÉATOIRES, DERNIÈRE MERVEILLE & V1.0" }),
+                            el("p", { text: "Événements mondiaux aléatoires en Europe, construction de la Dernière Merveille, lancement officiel de la V1.0 et ouverture des saisons compétitives." })
+                        ])
+                    ]),
 el("div", { className: "landing-card donation-box" }, [
 el("div", {}, [
 el("h3", { text: "☕ Soutenir le développement du projet" }),

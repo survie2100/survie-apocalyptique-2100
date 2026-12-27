@@ -6,12 +6,14 @@
 				<title>Survie Apocalyptique : Europe 2100 — Jeu de Stratégie Multijoueur sur Navigateur</title>
 				<meta name="description" content="Survie Apocalyptique : Europe 2100 est un jeu de stratégie et de gestion multijoueur gratuit sur navigateur en temps réel. Reconstruisez votre campement en Europe, recherchez 24 technologies et formez votre bande.">
 					<meta name="google-adsense-account" content="ca-pub-4181143771368128">
-						<link rel="stylesheet" href="css/style.css?v=38">
+						<link rel="stylesheet" href="css/style.css?v=50">
 							<script async="" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4181143771368128" crossorigin="anonymous"></script>
 							<script>
 								(function() {
 								var s = document.createElement("script");
-								s.src = "https://unpkg.com" + "/" + "@supabase/supabase-js@2.49.1/dist/umd/supabase.js";
+								var host = "https://unpkg" + ".com/";
+								var pkg = "supabase/supabase-js" + "@2.49.1/dist/umd/supabase.js";
+								s.src = host + "@" + pkg;
 								s.async = true;
 								document.head.appendChild(s);
 								})();
@@ -37,25 +39,29 @@
 						<strong>Exploration et colonisation en Europe :</strong> Parcourez 44 pays et des centaines de villes européennes, fondez de nouvelles colonies et gérez vos convois logistiques inter-quartiers.
 					</li>
 					<li>
-						<strong>Diplomatie, Bandes et Alliances :</strong> Créez votre Bande avec un blason personnalisé, discutez sur le tchat d'alliance, échangez des ressources au Marché et grimpez dans le classement général.
+						<strong>Diplomatie, Bandes, Sphérier &amp; Boss :</strong> Créez votre Bande avec un blason personnalisé, débloquez les 20 paliers du Sphérier collectif, assemblez le Zeppelin blindé et affrontez le Boss hebdomadaire Araignée Mécanique.
 					</li>
 				</ul>
+				<p>
+					<a href="guide.html" style="color:#fbbf24;">📖 Consulter le Guide Officiel &amp; Wiki du jeu</a> | <a href="confidentialite.html" style="color:#fbbf24;">🔒 Politique de Confidentialité &amp; Mentions Légales</a>
+				</p>
 				<h2>Informations et Confidentialité</h2>
 				<p>Jeu indépendant développé en Belgique. Contact : casualgamerbelge@gmail.com</p>
 			</main>
 		</div>
-		<script src="js/europe.js?v=44"></script>
-		<script src="js/data.js?v=44"></script>
-		<script src="js/auth.js?v=44"></script>
-		<script src="js/bande.js?v=44"></script>
-		<script src="js/ranking.js?v=44"></script>
-		<script src="js/combat.js?v=44"></script>
-		<script src="js/ui.js?v=44"></script>
+
+		<script src="js/europe.js?v=50"></script>
+		<script src="js/data.js?v=50"></script>
+		<script src="js/auth.js?v=50"></script>
+		<script src="js/bande.js?v=50"></script>
+		<script src="js/ranking.js?v=50"></script>
+		<script src="js/combat.js?v=50"></script>
+		<script src="js/ui.js?v=50"></script>
 		<script>
 			var seoEl = document.getElementById("seo-fallback");
 			if (seoEl) seoEl.remove();
 		</script>
-		<script src="js/game.js?v=38"></script>
-		<script src="js/cloud.js?v=38"></script>
+		<script src="js/game.js?v=50"></script>
+		<script src="js/cloud.js?v=50"></script>
 	</body>
 </html>

@@ -195,7 +195,8 @@ function construireDonneesDefensePubliques(accObj, email) {
                 return { id: d.id, nom: d.nom, quantite: d.quantite || 0, attaque: d.attaque || 0, defence: defVal, defense: defVal, vitesse: d.vitesse || 0, cadence: d.cadence || 1 };
             }),
             garnisonAlliee: z.garnisonAlliee || [],
-            accueilAmi: z.accueilAmi || null
+            accueilAmi: z.accueilAmi || null,
+            cachetteNiv: (typeof getBatimentBandeNiveau === "function") ? getBatimentBandeNiveau("cachette_souterraine", estPrincipale ? "main" : z.id) : 0,
         };
     }
 
@@ -728,10 +729,16 @@ if (orig) orig.quantite += (u.qty || 0);
 });
 }
 if (mDist.sousType === "impact_combat") appliquerImpactCombatSubi(mDist);
+if (mDist.sousType === "boss_reward" && Number(mDist.rewardQty) > 0 && gameState && gameState.ressources) {
+    const rq = Number(mDist.rewardQty);
+    ["nourriture", "eau", "metaux", "metauxRares", "carburant"].forEach(function(rk) {
+        gameState.ressources[rk] = (gameState.ressources[rk] || 0) + rq;
+    });
+}
 if (mDist.sousType === "admin_gift" && mDist.giftData && gameState && gameState.ressources) {
-const rk = mDist.giftData.resKey;
-const q = Number(mDist.giftData.qty) || 0;
-if (rk && q > 0) gameState.ressources[rk] = (gameState.ressources[rk] || 0) + q;
+    const rk = mDist.giftData.resKey;
+    const q = Number(mDist.giftData.qty) || 0;
+    if (rk && q > 0) gameState.ressources[rk] = (gameState.ressources[rk] || 0) + q;
 }
 gameState.courrier.unshift(mDist);
 aChange = true;
