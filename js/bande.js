@@ -1183,23 +1183,36 @@ async function attaquerBossAraigneeBande() {
     }
 
     const ctx = getActiveQuartierContext();
-    const atkForce = new Array();
+    const atkForce = [];
     const bonusAtkInf = 1 + getRechLevel("rech_tir") * 0.1;
     const bonusDefInf = 1 + getRechLevel("rech_muscu") * 0.1;
     const bonusAtkVeh = 1 + getRechLevel("rech_munitions") * 0.1;
     const bonusDefVeh = 1 + getRechLevel("rech_blindage") * 0.1;
+    const bonusBandeMil = (typeof getBonusSpherierBande === "function") ? getBonusSpherierBande("mil_global") : 0;
 
-    (ctx.unitesSol || new Array()).forEach(function(u) {
+    (ctx.unitesSol || []).forEach(function(u) {
         if (u.id === "espion" || u.quantite <= 0) return;
-        atkForce.push({ id: u.id, nom: u.nom, type: "inf", qty: u.quantite, atk: u.attaque * bonusAtkInf, def: (u.defence || 10) * bonusDefInf, refObj: u });
+        const inp = document.getElementById("boss-unit-qty-" + u.id);
+        const q = Math.max(0, Math.min(u.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            const bonusElem = (typeof getBonusSpherierBande === "function") ? getBonusSpherierBande("elem_effet", u.id) : 0;
+            const multS = 1 + (bonusBandeMil + bonusElem) / 100;
+            atkForce.push({ id: u.id, nom: u.nom, type: "inf", qty: q, atk: u.attaque * bonusAtkInf * multS, def: (u.defence || 10) * bonusDefInf * multS, refObj: u });
+        }
     });
-    (ctx.vehicules || new Array()).forEach(function(v) {
+    (ctx.vehicules || []).forEach(function(v) {
         if (v.quantite <= 0 || v.id === "convoi_exceptionnel") return;
-        atkForce.push({ id: v.id, nom: v.nom, type: "veh", qty: v.quantite, atk: v.attaque * bonusAtkVeh, def: (v.defence || 20) * bonusDefVeh, refObj: v });
+        const inp = document.getElementById("boss-unit-qty-" + v.id);
+        const q = Math.max(0, Math.min(v.quantite, parseInt(inp ? inp.value : "0", 10) || 0));
+        if (q > 0) {
+            const bonusElem = (typeof getBonusSpherierBande === "function") ? getBonusSpherierBande("elem_effet", v.id) : 0;
+            const multS = 1 + (bonusBandeMil + bonusElem) / 100;
+            atkForce.push({ id: v.id, nom: v.nom, type: "veh", qty: q, atk: v.attaque * bonusAtkVeh * multS, def: (v.defence || 20) * bonusDefVeh * multS, refObj: v });
+        }
     });
 
     if (atkForce.length === 0) {
-        alert("Vous n'avez aucune troupe ni véhicule sur ce quartier pour affronter l'Araignée Mécanique !");
+        alert("Sélectionnez au moins 1 unité ou véhicule à envoyer contre l'Araignée Mécanique !");
         return;
     }
 const bandes = getAllBandes();
@@ -1541,7 +1554,63 @@ const barInner = mk("div", "width:" + pctHp + "%;background:linear-gradient(90de
 "PV : " + boss.hpActuels.toLocaleString("fr-FR") + " / " + boss.hpMax.toLocaleString("fr-FR") + " (" + pctHp + " %)");
 barOuter.appendChild(barInner);
 infoB.appendChild(barOuter);
-const btnAtkBoss = mk("button", "width:auto;padding:10px 20px;", dejaFait ? "✅ Assaut hebdomadaire déjà effectué cette semaine" : "⚔️ Lancer mon assaut hebdomadaire (Quartier actif)");
+if (!dejaFait) {
+    const ctxBoss = getActiveQuartierContext();
+    const dispoList = [];
+    (ctxBoss.unitesSol || []).forEach(function(u) {
+        if (u.id !== "espion" && u.quantite > 0) dispoList.push({ id: u.id, nom: u.nom, max: u.quantite });
+    });
+    (ctxBoss.vehicules || []).forEach(function(v) {
+        if (v.id !== "convoi_exceptionnel" && v.quantite > 0) dispoList.push({ id: v.id, nom: v.nom, max: v.quantite });
+    });
+
+    const selBox = mk("div", "background:#141210;border:1px solid #57534e;border-radius:8px;padding:12px;margin:10px 0;");
+    const headSel = mk("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;");
+    headSel.appendChild(mk("strong", "color:#fbbf24;font-size:0.92rem;", "🎯 Choisissez les forces à engager (Quartier actif) :"));
+    const btnsQuick = mk("div", "display:flex;gap:6px;");
+    const btnAll = mk("button", "padding:4px 10px;background:#292524;color:#fbbf24;border:1px solid #f59e0b;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:bold;", "Tout sélectionner");
+    btnAll.type = "button";
+    btnAll.onclick = function() {
+        dispoList.forEach(function(item) {
+            const inp = document.getElementById("boss-unit-qty-" + item.id);
+            if (inp) inp.value = String(item.max);
+        });
+    };
+    const btnZero = mk("button", "padding:4px 10px;background:#292524;color:#a8a29e;border:1px solid #57534e;border-radius:4px;cursor:pointer;font-size:0.8rem;", "Remettre à 0");
+    btnZero.type = "button";
+    btnZero.onclick = function() {
+        dispoList.forEach(function(item) {
+            const inp = document.getElementById("boss-unit-qty-" + item.id);
+            if (inp) inp.value = "0";
+        });
+    };
+    btnsQuick.appendChild(btnAll);
+    btnsQuick.appendChild(btnZero);
+    headSel.appendChild(btnsQuick);
+    selBox.appendChild(headSel);
+
+    if (dispoList.length === 0) {
+        selBox.appendChild(mk("p", "color:#f87171;font-size:0.86rem;margin:0;", "Aucune unité ni véhicule combatif disponible sur ce quartier."));
+    } else {
+        const uGrid = mk("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;");
+        dispoList.forEach(function(item) {
+            const row = mk("div", "background:#1c1917;border:1px solid #44403c;border-radius:6px;padding:6px 8px;");
+            row.appendChild(mk("label", "display:block;font-size:0.8rem;color:#e7e5e4;margin-bottom:4px;", item.nom + " (Dispo: " + item.max + ")"));
+            const inp = mk("input", "width:100%;padding:5px;background:#141210;color:#fbbf24;border:1px solid #57534e;border-radius:4px;font-weight:bold;");
+            inp.type = "number";
+            inp.min = "0";
+            inp.max = String(item.max);
+            inp.value = "0";
+            inp.id = "boss-unit-qty-" + item.id;
+            row.appendChild(inp);
+            uGrid.appendChild(row);
+        });
+        selBox.appendChild(uGrid);
+    }
+    infoB.appendChild(selBox);
+}
+
+const btnAtkBoss = mk("button", "width:auto;padding:10px 20px;", dejaFait ? "✅ Assaut hebdomadaire déjà effectué cette semaine" : "⚔️ Lancer mon assaut hebdomadaire avec ces troupes");
 btnAtkBoss.type = "button"; btnAtkBoss.className = "start-game-btn";
 if (dejaFait) { btnAtkBoss.disabled = true; btnAtkBoss.style.background = "#44403c"; }
 else { btnAtkBoss.onclick = attaquerBossAraigneeBande; }
