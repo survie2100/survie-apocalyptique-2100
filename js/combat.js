@@ -742,6 +742,21 @@ ptsDefenceGagnes: ptsGagnesDefenseur
 if (typeof cloudPosterCourrierDirect === "function") {
 cloudPosterCourrierDirect(cibleMail, rapportDefObj);
 }
+if (ptsGagnesDefenseur > 0 && typeof getPublicIdPourEmail === "function" && typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
+    const pubIdDef = getPublicIdPourEmail(cibleMail);
+    const cleProfDef = "profil_" + pubIdDef;
+    fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleProfDef) + "&select=valeur", {
+        headers: getCloudHeaders(false)
+    }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
+        const first = rows.at(0);
+        if (first && first.valeur) {
+            const profObj = first.valeur;
+            if (!profObj.statsCombat) profObj.statsCombat = { attaque: 0, defence: 0 };
+            profObj.statsCombat.defence = (profObj.statsCombat.defence || 0) + ptsGagnesDefenseur;
+            cloudPushRow(cleProfDef, profObj);
+        }
+    }).catch(function() {});
+}
 if (gameState.bande && joueurCibleState.bande && typeof declencherGuerreAllianceAutomatique === "function") {
 declencherGuerreAllianceAutomatique(
 gameState.bande.id,
@@ -1025,6 +1040,21 @@ ptsDefenceGagnes: ptsDefenceMissiles
 };
 if (typeof cloudPosterCourrierDirect === "function") {
 cloudPosterCourrierDirect(cibleMail, rapportDefMissile);
+}
+if (ptsDefenceMissiles > 0 && typeof getPublicIdPourEmail === "function" && typeof cloudEstConfigure === "function" && cloudEstConfigure()) {
+    const pubIdDef = getPublicIdPourEmail(cibleMail);
+    const cleProfDef = "profil_" + pubIdDef;
+    fetch(SUPABASE_URL + "/rest/v1/survie_kv?cle=eq." + encodeURIComponent(cleProfDef) + "&select=valeur", {
+        headers: getCloudHeaders(false)
+    }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
+        const first = rows.at(0);
+        if (first && first.valeur) {
+            const profObj = first.valeur;
+            if (!profObj.statsCombat) profObj.statsCombat = { attaque: 0, defence: 0 };
+            profObj.statsCombat.defence = (profObj.statsCombat.defence || 0) + ptsDefenceMissiles;
+            cloudPushRow(cleProfDef, profObj);
+        }
+    }).catch(function() {});
 }
 if (gameState.bande && defCloud.bande && typeof declencherGuerreAllianceAutomatique === "function") {
 declencherGuerreAllianceAutomatique(
