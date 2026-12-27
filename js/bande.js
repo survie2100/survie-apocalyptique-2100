@@ -1746,8 +1746,7 @@ maBande.guerres.forEach(function(g) {
 const pWar = mk("p", "color:#ef4444;font-weight:bold;margin:4px 0;", "⚔️ ENNEMI : " + g.contreNom + " [" + g.contreTag + "] (" + g.date + ") ");
 if (g.totale) { pWar.appendChild(mk("span", "color:#ef4444;font-size:0.82rem;border:1px solid #ef4444;padding:2px 6px;border-radius:4px;", "[GUERRE TOTALE]")); }
 else if (perms.guerre) {
-const btnPaix = mk("button", "margin-left:8px;padding:3px 9px;background:#15803d;color:#fff;border:none;border-radius:4px;font-size:0.82rem;cursor
-:pointer;", "🕊️ Proposer la paix");
+const btnPaix = mk("button", "margin-left:8px;padding:3px 9px;background:#15803d;color:#fff;border:none;border-radius:4px;font-size:0.82rem;cursor:pointer;", "🕊️ Proposer la paix");
 btnPaix.type = "button"; btnPaix.onclick = function() { demanderAnnulationGuerre(g.contreId); };
 pWar.appendChild(btnPaix);
 }
