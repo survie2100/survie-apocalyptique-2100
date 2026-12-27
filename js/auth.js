@@ -344,8 +344,13 @@ document.getElementById("creation-modal").classList.remove("hidden");
 async function handleLogout() {
     if (gameState && gameState.joueur && gameState.joueur.pseudo && gameState.joueur.pseudo !== "Survivant_01") {
         gameState.lastTickTimestamp = (typeof getServerNow === "function") ? getServerNow() : Date.now();
-        window._forceImmediateCloudPush = true;
         saveCurrentPlayerState();
+        const monEmail = (currentAccountEmail || "").trim().toLowerCase();
+        const accObj = (typeof getAllAccounts === "function") ? getAllAccounts()[monEmail] : null;
+        if (monEmail && accObj && typeof cloudPushRow === "function") {
+            delete cloudDernierPush["joueur_" + monEmail];
+            await cloudPushRow("joueur_" + monEmail, purgerDonneesPriveesPourCloud(accObj));
+        }
     }
     const sb = (typeof getSupabaseClient === "function") ? getSupabaseClient() : null;
     if (sb) {
@@ -356,7 +361,6 @@ async function handleLogout() {
     currentAccountEmail = null;
     localStorage.removeItem("survie2100_jwt");
     localStorage.removeItem("survie2100_active_user");
-    localStorage.removeItem("survie2100_accounts");
     document.getElementById("creation-modal").classList.add("hidden");
     document.getElementById("auth-modal").classList.remove("hidden");
 }

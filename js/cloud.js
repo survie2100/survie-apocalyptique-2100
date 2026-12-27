@@ -847,7 +847,7 @@ async function cloudPushRow(cle, valeurObj) {
     if (!cloudEstConfigure()) return;
     const str = JSON.stringify(valeurObj);
     if (cloudDernierPush[cle] === str) return;
-    try {
+       try {
         const res = await fetch(SUPABASE_URL + "/rest/v1/survie_kv?on_conflict=cle", {
             method: "POST",
             headers: getCloudHeaders(true),
