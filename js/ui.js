@@ -174,6 +174,14 @@
                                 style: "text-decoration:none;padding:8px 14px;border-color:#ef4444;color:#fecaca;",
                                 text: "📺 Chaîne YouTube"
                             }),
+                             el("a", {
+                                href: "https://www.facebook.com/profile.php?id=61596583846667",
+                                target: "_blank",
+                                rel: "noopener noreferrer",
+                                className: "random-btn",
+                                style: "text-decoration:none;padding:8px 14px;border-color:#3b82f6;color:#bfdbfe;",
+                                text: "📘 Facebook"
+                            }),
                                                          el("a", {
                                 href: "confidentialite.html",
                                 className: "random-btn",
